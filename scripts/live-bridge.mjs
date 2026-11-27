@@ -946,7 +946,16 @@ async function update(){try{const data=await(await fetch('/api/status')).json();
 $('connect').onclick=async()=>{await fetch('/api/connect',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({app:$('app').value,agent:$('agent').value})});update()};$('disconnect').onclick=async()=>{await fetch('/api/disconnect',{method:'POST'});update()};update();setInterval(update,1000);
 </script></html>`;
 
+// `::` below listens on every interface, and a request from another machine
+// carries no Origin to refuse. Only this machine may drive the bridge.
+const fromLoopback = (address = "") =>
+  address === "::1" || /^(::ffff:)?127\./.test(address);
+
 const server = createServer(async (request, response) => {
+  if (!fromLoopback(request.socket.remoteAddress)) {
+    json(response, 403, { error: "Local connections only" });
+    return;
+  }
   const origin = request.headers.origin;
   if (origin) {
     let allowed = false;
