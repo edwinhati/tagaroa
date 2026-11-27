@@ -122,7 +122,9 @@ export class DrizzleNotificationQuery implements NotificationQuery {
 
   async tallies(seriesDays: number): Promise<DeliveryTallies> {
     const since = sql`now() - interval '24 hours'`;
-    const seriesFrom = sql`now() - interval '${sql.raw(String(seriesDays - 1))} days'`;
+    // From the first charted day's UTC midnight, not this time that day: the
+    // chart's first bucket is a whole day like the rest.
+    const seriesFrom = sql`date_trunc('day', now() at time zone 'UTC') - make_interval(days => ${seriesDays - 1}::int)`;
 
     const [recent, queued, suppressed, series] = await Promise.all([
       this.database
