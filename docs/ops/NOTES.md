@@ -13,32 +13,32 @@ Raw notes on where Tagaroa runs and the tools around it. Workflow specs live in
 ## Machines
 
 - **Proxmox host** `root@10.10.10.2`. LXCs (all Alpine unless noted, DNS pinned to 8.8.8.8):
-  - 103 `network` (10.10.10.3): Pangolin site agent (`pangolin-site`), the tunnel to the edge.
-  - 105 `dev-server` (10.10.10.5): dev stacks of other projects (TMS, PCS, IFRS16,
-    ERP gateway, TSI-AM), GitLab runners, Arcane edge agent. 4 cores, 8 GB, 48 GB disk,
-    load already 4-7. Tagaroa dev and its GitHub runner ran here until ISSUE-117.
+  - 103 `network` (10.10.10.3): Pangolin site agent (`pangolin-site`), the tunnel to the
+    edge, and NetBird routing peer `pve-home-router`.
+  - 105 `dev-server` (10.10.10.5): not used by Tagaroa. Tagaroa dev and its GitHub runner
+    ran here until ISSUE-117.
   - 107 `multica` (10.10.10.7): Multica.
-  - 114 `zot-registry` (10.10.10.14): Zot registry on `:8080` (plain HTTP, LAN only).
-    Images are named `10.10.10.14:8080/<group>/<name>:<tag>`. Tagaroa no longer uses it.
-  - 115 `gitlab` (10.10.10.15): GitLab at git.engineering.tagaroa.cc. Not used by Tagaroa.
-  - 116 `postgres-node-1`, 106 `nextcloud`, 120 `service`.
+  - 106 `nextcloud`, 108 `rustdesk`, 116 `postgres-node-1`, 120 `service`.
+  - Gone: 114 `zot-registry` (Zot, removed 2026-11-26) and 115 `gitlab` (GitLab now runs
+    on BytePlus).
 - **OCI edge VM** `ubuntu@168.107.65.35`, Singapore, Ampere A1 **arm64**, 2 cores,
   12 GB RAM (~8 GB available), 48 GB disk (37 GB free), Ubuntu 26.04. Runs Pangolin
   (+ Gerbil, Traefik), NetBird server/dashboard/gateway, Arcane manager, monitoring
-  (VictoriaMetrics, vmalert, VictoriaLogs, VictoriaTraces, Grafana, Vector, exporters,
-  blackbox exporter), Valkey, the shared Postgres and Artifact Keeper (the dev
-  registry). Prod goes here.
+  (VictoriaMetrics, vmalert, Alertmanager, VictoriaLogs, VictoriaTraces, Grafana,
+  Vector, exporters, blackbox exporter), Infisical, Valkey, the shared Postgres and
+  Artifact Keeper (the image registry: Tagaroa dev and other projects). Prod goes here.
   Cannot reach the home LAN (10.10.10.0/24) directly.
-- **DigitalOcean droplet** `168.144.104.237`, Singapore, amd64. Runs TMS as `root`, and
-  Tagaroa dev as user `tagaroa` in `/home/tagaroa/apps`. Pangolin site "DigitalOcean
-  Droplet SG"; NetBird peer `tagaroa-dev-droplet` for pulling from Artifact Keeper.
+- **DigitalOcean droplet** `168.144.104.237`, Singapore, amd64. Runs Tagaroa dev as user
+  `tagaroa` in `/home/tagaroa/apps`. Pangolin site "DigitalOcean Droplet SG"; NetBird
+  peer `tagaroa-dev-droplet` for pulling from Artifact Keeper.
 
 ## Shared Postgres on the OCI VM
 
 - Container `postgres`, image `tagaroa-postgres-pgbackrest:18-alpine`, compose in
   `/home/docker/postgres` (root-owned). Networks `postgres_backend`, `oci_egress`.
   PgBouncer in front; postgres/pgbouncer exporters feed Grafana.
-- Databases today: arcane, gitlab, netbird(+activity, idp), pangolin, plane, tagaroa, tms.
+- Databases today include arcane, artifact_keeper, gitlab, infisical,
+  netbird(+activity, idp), pangolin, plane, tagaroa.
 - Backups already work: pgBackRest stanza `main`, rendered config `/run/pgbackrest.conf`
   (from `pgbackrest.conf.template`), WAL archiving on, repo in OCI Object Storage bucket
   `tagaroa-postgres-backups` (ap-singapore-1). `pgbackrest-housekeeping.timer` (host
@@ -46,19 +46,6 @@ Raw notes on where Tagaroa runs and the tools around it. Workflow specs live in
   Daily diff, retention 1 full / 4 diff. Cluster-level, so a new database is covered.
 - Known gaps (not yet decided): `cipher: none`, one full kept, backups in the same OCI
   account as the VM, no recorded restore test.
-
-## Existing dev-stack pattern on CT 105 (TMS is the reference)
-
-- Linux user per project (`tms`, in group `docker`), files in `/home/<user>/apps`:
-  `compose.yml`, `.env` (0600, secrets), `.release.env` (image refs, written by deploy),
-  `Caddyfile`, `deploy.sh`.
-- `deploy.sh <server-image> <web-image>`: writes `.release.env`, `compose pull`, starts
-  db, runs a one-shot `migrate` service, then `up -d --wait --remove-orphans` the rest.
-- Project's own `caddy:2-alpine` on a unique host port (TMS: 22816) routes `/api/*` to
-  the API and everything else to web. Pangolin resource `tms.dev.tagaroa.cc` →
-  10.10.10.5:<port>.
-- CI (GitLab) builds images tagged with the full commit sha, pushes to Zot, and calls
-  `deploy.sh` over SSH.
 
 ## Tagaroa specifics
 
@@ -110,12 +97,13 @@ Raw notes on where Tagaroa runs and the tools around it. Workflow specs live in
 - Approving a release = merging the release PR (ISSUE-128). Development then starts
   `production.yml`, which promotes, runs the migration and config gates, tags and
   deploys. A failed release rolls back and opens a Multica issue.
-- Alerts: vmalert uses `-notifier.blackhole` (nobody is notified). The Alertmanager
-  route to an "Ops alert" Multica autopilot was removed in ISSUE-108.
+- Alerts: vmalert sends firing alerts to Alertmanager, which pushes them to a private
+  ntfy topic on the IT administrators' phones (the topic is a secret on the VM). The
+  earlier route to an "Ops alert" Multica autopilot was removed in ISSUE-108.
 - Weekly point-in-time restore test of the pgBackRest backups; the result is in the
   journal and a metric only.
 - Each new hostname needs a Cloudflare DNS record → 168.107.65.35 unless a wildcard
-  already covers it (`tms.dev.tagaroa.cc` resolves, so check for `*.dev` first).
+  already covers it (check for `*.dev` first).
 - Out of scope for now: encrypting backups, keeping more than one full, copying
   backups outside the OCI account.
 - Hostnames: prod `auth.` `admin.` `app.tagaroa.cc` plus the API at `tagaroa.cc/api`,
@@ -131,8 +119,9 @@ Raw notes on where Tagaroa runs and the tools around it. Workflow specs live in
   Dev runs `X.Y.Z-alpha-<sha7>` for pending changesets, prod the released `X.Y.Z`.
   The apps work out their URLs from the host, so one image runs everywhere.
 - Registries: dev images in Artifact Keeper on the OCI VM
-  (`registry.engineering.tagaroa.cc`, NetBird only, `/home/docker/artifact-keeper`). Prod
-  images in OCI Container Registry (Singapore), pulled by the VM locally.
+  (`registry.engineering.tagaroa.cc`, NetBird only, `/home/docker/artifact-keeper`), in
+  the `tagaroa` repository. Prod images in OCI Container Registry (Singapore), pulled by
+  the VM locally.
 - Ingress: every hostname is a Pangolin resource. Prod: on the OCI VM's local site,
   public. Dev: site "DigitalOcean Droplet SG" → `tagaroa-dev-<app>-1:80` per host, with
   `app.`'s `/engineering` and the API's `/api` routed by path, VPN-only (NetBird),
