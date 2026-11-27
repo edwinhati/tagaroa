@@ -35,6 +35,13 @@ cp servers/core/.env.example servers/core/.env                     # then set BE
 bun dev
 ```
 
+`infra/docker/init-database.sh` creates the `tagaroa` role and database only when
+the Postgres volume is first initialised. If core or `bun run test:integration`
+fails with `role "tagaroa" does not exist`, the volume is older than that script:
+run it once with
+`docker compose -f infra/docker/docker-compose.yml exec postgres bash /docker-entrypoint-initdb.d/init-database.sh`
+(it is idempotent), or remove the volume to start afresh.
+
 Each app has its own `.env.example`. `bun dev` runs every workspace through
 Turborepo; `bun dev --filter=@apps/admin` runs one. The frontends attach
 impeccable live when it is installed; `dev:plain` runs Vite without it.
