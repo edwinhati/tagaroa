@@ -127,7 +127,7 @@ test("an edit that moves a draft onto a version its new wording already has is a
   const audited: string[] = [];
   const templates = {
     updateDraft: async () => {
-      throw new Error("insert failed", { cause: { code: "23505" } });
+      throw new Error("insert failed", { cause: { errno: "23505" } });
     },
   } as unknown as TemplateRepository;
   const audit = {

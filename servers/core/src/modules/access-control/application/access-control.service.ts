@@ -307,7 +307,8 @@ export class AccessControlService implements AccessControl {
     } catch (error) {
       if (!isUniqueViolation(error)) throw error;
       // A concurrent identical grant won the `accessAssignment_active_uidx`
-      // race: answer with its row, as the sequential repeat above does.
+      // race: answer with its row. No expiry check as above, since the
+      // winner's own request just refused an expiry in the past.
       const winner = await this.repository.findActiveAssignment(input);
       if (winner) return winner;
       throw new ConflictException(

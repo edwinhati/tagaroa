@@ -588,7 +588,7 @@ describe("AccessControlService", () => {
       // Empty for the pre-check, then the concurrent request's committed row.
       findActiveAssignment: async () => (reads++ === 0 ? null : assignment),
       grantAssignment: async () => {
-        throw new Error("insert failed", { cause: { code: "23505" } });
+        throw new Error("insert failed", { cause: { errno: "23505" } });
       },
     });
     const service = new AccessControlService(store.implementation, trail);
@@ -600,17 +600,19 @@ describe("AccessControlService", () => {
   });
 
   test("a grant whose race winner is already gone is a conflict", async () => {
+    const trail = auditSpy();
     const store = repository({
       findActiveAssignment: async () => null,
       grantAssignment: async () => {
         throw new Error("insert failed", { cause: { errno: "23505" } });
       },
     });
-    const service = new AccessControlService(store.implementation, audit);
+    const service = new AccessControlService(store.implementation, trail);
 
     await expect(
       service.grantAssignment(assignmentInput, actor(), NOW),
     ).rejects.toBeInstanceOf(ConflictException);
+    expect(trail.record).not.toHaveBeenCalled();
   });
 
   test("a failed grant that is not a duplicate still fails", async () => {
