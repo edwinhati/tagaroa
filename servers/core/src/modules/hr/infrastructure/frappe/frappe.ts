@@ -107,7 +107,10 @@ export const frappeEmployees = (options: FrappeOptions): EmployeeSource => {
           order_by: "name asc",
         });
         const page = await get(`/api/resource/Employee?${query}`);
-        if (!Array.isArray(page)) break;
+        // A missing list (a 404, or a 200 with no `data`) must fail the pass:
+        // read as "nobody works here", the reconcile would act on nobody.
+        if (!Array.isArray(page))
+          throw new Error(`Frappe returned no employee list from ${start}`);
         for (const row of page) {
           const employee = toEmployee(row);
           if (employee) all.push(employee);

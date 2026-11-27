@@ -85,10 +85,21 @@ test("the employee list is read page by page until a short page", async () => {
 
   expect(employees).toHaveLength(501);
   expect(employees.at(-1)?.name).toBe("HR-EMP-00500");
-  const starts = fetch.mock.calls.map(([url]) =>
-    new URL(String(url)).searchParams.get("limit_start"),
+  const queries = fetch.mock.calls.map(
+    ([url]) => new URL(String(url)).searchParams,
   );
-  expect(starts).toEqual(["0", "500"]);
+  expect(queries.map((query) => query.get("limit_start"))).toEqual([
+    "0",
+    "500",
+  ]);
+  for (const query of queries) {
+    // Without an explicit page length Frappe answers 20 rows, which the loop
+    // would read as the last page; without an order, offsets skip people;
+    // without the fields, no row has a status.
+    expect(query.get("limit_page_length")).toBe("500");
+    expect(query.get("order_by")).toBe("name asc");
+    expect(JSON.parse(query.get("fields") ?? "[]")).toContain("status");
+  }
 });
 
 test("a list that fills its last page exactly ends on the empty page after it", async () => {
@@ -99,7 +110,21 @@ test("a list that fills its last page exactly ends on the empty page after it", 
     .mockResolvedValueOnce(Response.json({ data: [] }));
 
   expect(await frappeEmployees(options).employees()).toHaveLength(500);
-  expect(fetch).toHaveBeenCalledTimes(2);
+  expect(
+    fetch.mock.calls.map(([url]) =>
+      new URL(String(url)).searchParams.get("limit_start"),
+    ),
+  ).toEqual(["0", "500"]);
+});
+
+test("a list that comes back missing fails the read rather than see nobody", async () => {
+  spyOn(globalThis, "fetch")
+    .mockResolvedValueOnce(new Response(null, { status: 404 }))
+    .mockResolvedValueOnce(Response.json({}));
+  const source = frappeEmployees(options);
+
+  await expect(source.employees()).rejects.toThrow("no employee list");
+  await expect(source.employees()).rejects.toThrow("no employee list");
 });
 
 test("a missing record is none, and any other refusal fails the read", async () => {
