@@ -193,6 +193,23 @@ const requestedRole = (path: string, body: unknown): unknown => {
   return undefined;
 };
 
+/**
+ * Whether the write takes an active super-admin out of service. One already
+ * banned is not active, so removing or demoting them leaves the count alone,
+ * as `keep_an_active_super_admin` (drizzle/0005) agrees.
+ */
+export const disablesActiveSuperAdmin = (
+  path: string,
+  body: unknown,
+  target: Record<string, unknown>,
+): boolean => {
+  const role = typeof target.role === "string" ? target.role : undefined;
+  if (!isSuperAdmin(role) || target.banned === true) return false;
+  if (path === "/admin/ban-user" || path === "/admin/remove-user") return true;
+  const next = requestedRole(path, body);
+  return next !== undefined && removesSuperAdminRole(role, next);
+};
+
 const containsPrivilegedRole = (role: unknown): boolean =>
   Array.isArray(role)
     ? role.some((value) =>
@@ -329,16 +346,7 @@ const enforceAdminPolicy = createAuthMiddleware(async (ctx) => {
     throw new APIError("FORBIDDEN", REFUSALS.privilegedTarget);
   }
 
-  const disablesSuperAdmin =
-    isSuperAdmin(normalizedTargetRole) &&
-    (ctx.path === "/admin/ban-user" ||
-      ctx.path === "/admin/remove-user" ||
-      (requestedRole(ctx.path, ctx.body) !== undefined &&
-        removesSuperAdminRole(
-          normalizedTargetRole,
-          requestedRole(ctx.path, ctx.body),
-        )));
-  if (disablesSuperAdmin) {
+  if (disablesActiveSuperAdmin(ctx.path, ctx.body, asObject(target) ?? {})) {
     const count = await ctx.context.internalAdapter.countTotalUsers([
       { field: "role", operator: "contains", value: "super-admin" },
       { field: "banned", operator: "eq", value: false },
