@@ -63,7 +63,15 @@ Run `bun install` again after pulling a dependency bump: a stale `node_modules` 
 on 5432 and creates `tagaroa_test` owned by the `tagaroa` role (missing on an
 old volume: see "Run it locally"). To use another database, set
 `TEST_DATABASE_URL`. The suite then migrates that database and
-skips creating it.
+skips creating it, though it still runs `docker compose up` for the compose
+Postgres first.
+
+Core's tables store `timestamp` without a time zone and compare it with the
+database's `now()`, so the database must run in UTC, as the compose Postgres
+does. On a server whose time zone is something else, run
+`alter database <name> set timezone to 'UTC'` before migrating: otherwise
+expiry checks such as second-factor challenges and temporary passwords are off
+by the offset, and the integration suite fails.
 
 ## More
 
