@@ -347,11 +347,27 @@ const enforceAdminPolicy = createAuthMiddleware(async (ctx) => {
   }
 
   if (disablesActiveSuperAdmin(ctx.path, ctx.body, asObject(target) ?? {})) {
-    const count = await ctx.context.internalAdapter.countTotalUsers([
-      { field: "role", operator: "contains", value: "super-admin" },
-      { field: "banned", operator: "eq", value: false },
-    ]);
-    if (count <= 1) {
+    // Count as `keep_an_active_super_admin` (drizzle/0005) does: a role token
+    // `isSuperAdmin` accepts, and NULL `banned` as active. The adapter has
+    // neither a token match nor `is not true`, so `contains` only narrows the
+    // read and one read is counted here, never two moments.
+    // ponytail: reads at most 1000 candidates; past that the count falls short
+    // and refuses a write the trigger would allow, never the other way round.
+    const candidates = await ctx.context.internalAdapter.listUsers(
+      1000,
+      undefined,
+      undefined,
+      [{ field: "role", operator: "contains", value: "super-admin" }],
+    );
+    const active = candidates.filter((candidate) => {
+      const fields = asObject(candidate) ?? {};
+      return (
+        typeof fields.role === "string" &&
+        isSuperAdmin(fields.role) &&
+        fields.banned !== true
+      );
+    }).length;
+    if (active <= 1) {
       throw new APIError("BAD_REQUEST", {
         code: "LAST_SUPER_ADMIN",
         message: "The last active super administrator cannot be removed.",

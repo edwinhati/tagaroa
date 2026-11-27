@@ -49,6 +49,12 @@ bun run check:infra        # when infra, scripts or workflows change
 bun run test:integration   # needs the local Postgres
 ```
 
+`test:integration` starts the compose Postgres, connects as `postgres:postgres`
+on 5432 and creates `tagaroa_test` owned by the `tagaroa` role, which
+`infra/docker/init-database.sh` creates only on a fresh volume. To use another
+database, set `TEST_DATABASE_URL`. The suite then migrates that database and
+skips creating it.
+
 ## More
 
 - `docs/agents/`: architecture notes (API conventions, administration, design system, workspace domains)
