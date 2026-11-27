@@ -84,7 +84,12 @@ export const metaReceipts = (payload: unknown): Receipt[] =>
           const providerId = text(update?.id);
           if (!providerId) return [];
 
-          const destination = text(update?.recipient_id);
+          // Meta reports the WhatsApp ID, the number's digits without the `+`
+          // a destination is written with (E.164); without it, an opt-out would
+          // suppress a key no send ever looks up.
+          const recipient = text(update?.recipient_id);
+          const destination =
+            recipient && /^\d+$/.test(recipient) ? `+${recipient}` : recipient;
           const status = text(update?.status);
           if (status === "delivered" || status === "read") {
             return [

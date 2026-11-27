@@ -82,13 +82,13 @@ test("reads WhatsApp statuses out of Meta's nesting", () => {
     }),
   ).toEqual([
     {
-      destination: "628110",
+      destination: "+628110",
       providerId: "wamid.1",
       status: "delivered",
       suppress: null,
     },
     {
-      destination: "628111",
+      destination: "+628111",
       providerId: "wamid.2",
       status: "bounced",
       suppress: "opted-out",

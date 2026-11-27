@@ -208,7 +208,7 @@ describe("meta", () => {
     );
     expect(receipts()).toEqual([
       {
-        destination: "15550100",
+        destination: "+15550100",
         providerId: "wamid.1",
         status: "bounced",
         suppress: "opted-out",
