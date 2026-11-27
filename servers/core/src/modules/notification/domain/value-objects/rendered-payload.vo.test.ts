@@ -1,6 +1,10 @@
 import { expect, test } from "bun:test";
 
-import { renderTemplate, renderText } from "./rendered-payload.vo";
+import {
+  renderTemplate,
+  renderText,
+  restoreSecrets,
+} from "./rendered-payload.vo";
 
 test("substitutes every occurrence, spaced or not", () => {
   expect(renderText("Hi {{name}}, bye {{ name }}", { name: "Ada" })).toBe(
@@ -143,4 +147,19 @@ test("an SMS carries no subject even when the row has one", () => {
       { code: "123456" },
     ).payload.subject,
   ).toBeNull();
+});
+
+test("a placeholder named like an Object member is a variable, not the prototype's", () => {
+  expect(() => renderText("Hi {{toString}}", {})).toThrow(
+    'Template variable "toString" was not supplied',
+  );
+  expect(renderText("Hi {{constructor}}", { constructor: "Ada" })).toBe(
+    "Hi Ada",
+  );
+});
+
+test("restoring secrets leaves someone's {{constructor}} as written", () => {
+  expect(restoreSecrets("Hi {{constructor}}", {}, new Set(["password"]))).toBe(
+    "Hi {{constructor}}",
+  );
 });

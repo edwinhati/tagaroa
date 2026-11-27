@@ -5,6 +5,13 @@ import type { NotificationPayload } from "./notification-channel.vo";
 /** `{{ name }}`, with or without the spaces. */
 const VARIABLE = /\{\{\s*([A-Za-z0-9_]+)\s*\}\}/g;
 
+/** A supplied value only: `{{constructor}}` must not find `Object.prototype`'s. */
+const supplied = (
+  values: Readonly<Record<string, string>>,
+  name: string,
+): string | undefined =>
+  Object.hasOwn(values, name) ? values[name] : undefined;
+
 export interface TemplateWording {
   channel: NotificationChannel;
   subject: string | null;
@@ -42,7 +49,7 @@ export const renderText = (
   variables: Readonly<Record<string, string>>,
 ): string =>
   text.replace(VARIABLE, (_match, name: string) => {
-    const value = variables[name];
+    const value = supplied(variables, name);
     if (value === undefined) {
       throw new Error(`Template variable "${name}" was not supplied`);
     }
@@ -59,7 +66,7 @@ export const restoreSecrets = (
   required: ReadonlySet<string>,
 ): string =>
   text.replace(VARIABLE, (placeholder, name: string) => {
-    const value = secrets[name];
+    const value = supplied(secrets, name);
     if (value !== undefined) return value;
     if (required.has(name)) {
       throw new Error(`Template variable "${name}" was not supplied`);
@@ -76,7 +83,7 @@ export const orderedVariables = (
   variables: Readonly<Record<string, string>>,
 ): string[] =>
   names.map((name) => {
-    const value = variables[name];
+    const value = supplied(variables, name);
     if (value === undefined) {
       throw new Error(`Template variable "${name}" was not supplied`);
     }
@@ -97,7 +104,7 @@ const withPlaceholders = (
 
   const masked: Record<string, string> = { ...variables };
   for (const name of secrets) {
-    if (name in masked) masked[name] = `{{${name}}}`;
+    if (Object.hasOwn(masked, name)) masked[name] = `{{${name}}}`;
   }
   return masked;
 };
@@ -108,7 +115,7 @@ const secretValues = (
 ): Record<string, string> | null => {
   const held: Record<string, string> = {};
   for (const name of secrets) {
-    const value = variables[name];
+    const value = supplied(variables, name);
     if (value !== undefined) held[name] = value;
   }
   return Object.keys(held).length > 0 ? held : null;
