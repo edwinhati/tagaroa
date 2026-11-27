@@ -66,12 +66,15 @@ old volume: see "Run it locally"). To use another database, set
 skips creating it, though it still runs `docker compose up` for the compose
 Postgres first.
 
-Core's tables store `timestamp` without a time zone and compare it with the
-database's `now()`, so the database must run in UTC, as the compose Postgres
-does. On a server whose time zone is something else, run
-`alter database <name> set timezone to 'UTC'` before migrating: otherwise
-expiry checks such as second-factor challenges and temporary passwords are off
-by the offset, and the integration suite fails.
+Core's tables store `timestamp` without a time zone, and core compares them
+with its own UTC clock. A timestamp written with the database's `now()`
+(column defaults, and the fixtures in the integration suite) is therefore only
+right when the database runs in UTC. The compose Postgres does, because the
+image defaults to it. On a server in another time zone, run
+`alter database <database> set timezone to 'UTC'` before the suite or the app
+connects; it applies to new sessions, and a role-level `timezone` setting or a
+client `PGTZ` overrides it. Otherwise those timestamps are off by the offset,
+and the `auth-factors` integration tests fail.
 
 ## More
 
