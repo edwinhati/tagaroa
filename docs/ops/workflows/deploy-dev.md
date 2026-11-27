@@ -146,7 +146,7 @@ One-time setup (needs root on `168.144.104.237`):
   (confirm the exact shape `.env.example` expects), `RESEND_API_KEY` (dev key),
   `RESEND_FROM=Tagaroa Dev <dev-no-reply@tagaroa.cc>`, `RESEND_WEBHOOK_SECRET`.
   No Twilio, WhatsApp or Frappe in dev.
-- `deploy.sh < release` (POSIX sh, `set -eu`), modelled on `/home/tms/apps/deploy.sh`.
+- `deploy.sh < release` (POSIX sh, `set -eu`).
   The release arrives on stdin as six `KEY=value` lines, `RELEASE_SHA` and
   `CORE_`, `AUTH_`, `ADMIN_`, `WORKSPACE_` and `ENGINEERING_IMAGE`; anything else is
   refused before docker runs.
