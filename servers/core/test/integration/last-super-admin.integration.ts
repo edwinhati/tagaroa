@@ -167,3 +167,23 @@ test("the trigger matches super administrators with the same pattern as the serv
     select prosrc from pg_proc where proname = 'keep_an_active_super_admin'`;
   expect(definition.prosrc).toContain(SUPER_ADMIN_ROLE_PATTERN);
 });
+
+test("a super administrator whose banned is NULL counts as active on Better Auth's routes", async () => {
+  // NULL is how the trigger and `retire` read "never suspended"; the route's
+  // own count must agree, or the last-super-admin refusal fires with two left.
+  await sql`update auth."user" set role = 'super-admin', banned = null,
+    two_factor_enabled = true where id = ${ids[0]!}`;
+  await sql`update auth."user" set role = 'super-admin', banned = false,
+    two_factor_enabled = true where id = ${ids[1]!}`;
+  const response = await fetch(`${baseURL}/api/auth/admin/ban-user`, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      cookie: await sessionFor(ids[0]!),
+      origin: "http://localhost:3001",
+    },
+    body: JSON.stringify({ userId: ids[1], banReason: "OFF-85" }),
+  });
+  expect(response.status).toBe(200);
+  expect(await activeFixtures()).toEqual([{ id: ids[0] }]);
+});

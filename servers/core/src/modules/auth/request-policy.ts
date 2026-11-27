@@ -347,11 +347,22 @@ const enforceAdminPolicy = createAuthMiddleware(async (ctx) => {
   }
 
   if (disablesActiveSuperAdmin(ctx.path, ctx.body, asObject(target) ?? {})) {
-    const count = await ctx.context.internalAdapter.countTotalUsers([
-      { field: "role", operator: "contains", value: "super-admin" },
-      { field: "banned", operator: "eq", value: false },
+    // `banned` is nullable and NULL is not banned, as the trigger and `retire`
+    // count it. `eq false` and `ne true` both drop NULL in SQL, so the banned
+    // are subtracted instead.
+    const superAdmin = {
+      field: "role",
+      operator: "contains",
+      value: "super-admin",
+    } as const;
+    const [all, banned] = await Promise.all([
+      ctx.context.internalAdapter.countTotalUsers([superAdmin]),
+      ctx.context.internalAdapter.countTotalUsers([
+        superAdmin,
+        { field: "banned", operator: "eq", value: true },
+      ]),
     ]);
-    if (count <= 1) {
+    if (all - banned <= 1) {
       throw new APIError("BAD_REQUEST", {
         code: "LAST_SUPER_ADMIN",
         message: "The last active super administrator cannot be removed.",
