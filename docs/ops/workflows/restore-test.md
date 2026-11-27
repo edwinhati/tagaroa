@@ -2,8 +2,8 @@
 
 Once a week, prod's PostgreSQL cluster is recovered to a chosen moment somewhere
 harmless and checked, so "we can restore to a point in time" stays a tested fact. The
-result goes to the journal, `restore-test-last.log` and a metric; nobody is notified
-(ISSUE-108).
+result goes to the journal, `restore-test-last.log` and a metric; only a missing success
+alerts anyone (see "Watching the watcher").
 
 Context: `../NOTES.md`, "Shared Postgres on the OCI VM". Backups themselves already
 work (pgBackRest stanza `main` → OCI Object Storage); this workflow only proves restores.
@@ -51,13 +51,13 @@ None.
 ## Watching the watcher
 
 vmalert rule `TagaroaRestoreTestStale` fires when no successful run has been recorded
-for eight days, so a timer that silently stopped shows as firing in vmalert. vmalert
-notifies nobody (`-notifier.blackhole`).
+for eight days, so a timer that silently stopped or a run that keeps failing reaches the
+IT administrators through Alertmanager and ntfy.
 
 ## Limits
 
 - The VM has 2 cores and ~8 GB free; the cluster is ~300 MB, so a restore takes minutes.
-  If the databases outgrow ~10 GB, move the test to CT 105 or a separate machine.
+  If the databases outgrow ~10 GB, move the test to a separate machine.
 - Every run adds two rows to `ops_recovery.markers` in the live `postgres` database,
   and nothing removes them.
 - This proves the backups restore, not that they survive losing the OCI account: the

@@ -24,20 +24,21 @@ Raw notes on where Tagaroa runs and the tools around it. Workflow specs live in
 - **OCI edge VM** `ubuntu@168.107.65.35`, Singapore, Ampere A1 **arm64**, 2 cores,
   12 GB RAM (~8 GB available), 48 GB disk (37 GB free), Ubuntu 26.04. Runs Pangolin
   (+ Gerbil, Traefik), NetBird server/dashboard/gateway, Arcane manager, monitoring
-  (VictoriaMetrics, vmalert, VictoriaLogs, VictoriaTraces, Grafana, Vector, exporters,
-  blackbox exporter), Valkey, the shared Postgres and Artifact Keeper (the dev
-  registry). Prod goes here.
+  (VictoriaMetrics, vmalert, Alertmanager, VictoriaLogs, VictoriaTraces, Grafana,
+  Vector, exporters, blackbox exporter), Infisical, Valkey, the shared Postgres and
+  Artifact Keeper (the image registry: Tagaroa dev and other projects). Prod goes here.
   Cannot reach the home LAN (10.10.10.0/24) directly.
 - **DigitalOcean droplet** `168.144.104.237`, Singapore, amd64. Runs Tagaroa dev as user
-  `tagaroa` in `/home/tagaroa/apps`. Pangolin site "DigitalOcean
-  Droplet SG"; NetBird peer `tagaroa-dev-droplet` for pulling from Artifact Keeper.
+  `tagaroa` in `/home/tagaroa/apps`. Pangolin site "DigitalOcean Droplet SG"; NetBird
+  peer `tagaroa-dev-droplet` for pulling from Artifact Keeper.
 
 ## Shared Postgres on the OCI VM
 
 - Container `postgres`, image `tagaroa-postgres-pgbackrest:18-alpine`, compose in
   `/home/docker/postgres` (root-owned). Networks `postgres_backend`, `oci_egress`.
   PgBouncer in front; postgres/pgbouncer exporters feed Grafana.
-- Databases today include arcane, gitlab, netbird(+activity, idp), pangolin, plane, tagaroa.
+- Databases today include arcane, artifact_keeper, gitlab, infisical,
+  netbird(+activity, idp), pangolin, plane, tagaroa.
 - Backups already work: pgBackRest stanza `main`, rendered config `/run/pgbackrest.conf`
   (from `pgbackrest.conf.template`), WAL archiving on, repo in OCI Object Storage bucket
   `tagaroa-postgres-backups` (ap-singapore-1). `pgbackrest-housekeeping.timer` (host
@@ -96,8 +97,9 @@ Raw notes on where Tagaroa runs and the tools around it. Workflow specs live in
 - Approving a release = merging the release PR (ISSUE-128). Development then starts
   `production.yml`, which promotes, runs the migration and config gates, tags and
   deploys. A failed release rolls back and opens a Multica issue.
-- Alerts: vmalert uses `-notifier.blackhole` (nobody is notified). The Alertmanager
-  route to an "Ops alert" Multica autopilot was removed in ISSUE-108.
+- Alerts: vmalert sends firing alerts to Alertmanager, which pushes them to a private
+  ntfy topic on the IT administrators' phones (the topic is a secret on the VM). The
+  earlier route to an "Ops alert" Multica autopilot was removed in ISSUE-108.
 - Weekly point-in-time restore test of the pgBackRest backups; the result is in the
   journal and a metric only.
 - Each new hostname needs a Cloudflare DNS record → 168.107.65.35 unless a wildcard
