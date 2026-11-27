@@ -56,6 +56,9 @@ bun run check:infra        # when infra, scripts or workflows change
 bun run test:integration   # needs the local Postgres
 ```
 
+Run `bun install` again after pulling a dependency bump: a stale `node_modules` fails
+`check-types` and the tests against the old package rather than the pinned one.
+
 `test:integration` starts the compose Postgres, connects as `postgres:postgres`
 on 5432 and creates `tagaroa_test` owned by the `tagaroa` role (missing on an
 old volume: see "Run it locally"). To use another database, set
