@@ -66,8 +66,10 @@ test("a sort applies before paging, so page two is the sort's second page", asyn
   ]);
 });
 
-const publish = async (status: TemplateStatus) => {
+/** `discarded`: the draft is gone by the time `publish` writes, as after a concurrent discard. */
+const publish = async (status: TemplateStatus, discarded = false) => {
   const writes: string[] = [];
+  const audited: string[] = [];
   const templates = {
     archivePublished: async () => {
       writes.push("archive");
@@ -76,23 +78,29 @@ const publish = async (status: TemplateStatus) => {
       template(id, "account.a", 1, "2026-01-01T00:00:00Z", status),
     publish: async (id: string) => {
       writes.push(`publish ${id}`);
+      return !discarded;
     },
   } as unknown as TemplateRepository;
   const unitOfWork = {
     transaction: (work) => work({ templates } as never),
   } as NotificationUnitOfWork;
-  const audit = { record: async () => {} } as unknown as AuditTrail;
+  const audit = {
+    record: async ({ type }: { type: string }) => {
+      audited.push(type);
+    },
+  } as unknown as AuditTrail;
   const outcome = await new PublishTemplateUseCase(unitOfWork, audit)
     .execute("t1", "operator")
     .then(
       () => "published",
       (error: unknown) => error,
     );
-  return { outcome, writes };
+  return { audited, outcome, writes };
 };
 
 test("publishing a draft retires the live version and promotes the draft", async () => {
   expect(await publish("draft")).toEqual({
+    audited: ["notification.template.published"],
     outcome: "published",
     writes: ["archive", "publish t1"],
   });
@@ -100,8 +108,16 @@ test("publishing a draft retires the live version and promotes the draft", async
 
 test("an archived or published version cannot be published over the live one", async () => {
   for (const status of ["archived", "published"] as const) {
-    const { outcome, writes } = await publish(status);
+    const { audited, outcome, writes } = await publish(status);
     expect(outcome).toBeInstanceOf(NotFoundException);
     expect(writes).toEqual([]);
+    expect(audited).toEqual([]);
   }
+});
+
+test("a draft discarded before the write is refused, so the transaction undoes the archive", async () => {
+  const { audited, outcome } = await publish("draft", true);
+  // Thrown inside the unit of work, so its archive rolls back with it.
+  expect(outcome).toBeInstanceOf(NotFoundException);
+  expect(audited).toEqual([]);
 });

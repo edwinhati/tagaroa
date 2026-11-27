@@ -184,9 +184,10 @@ Every listing route answers with ADR-0002's **collection**: `data`, `meta` and `
   listing route is a declaration, not ninety lines of query shaping. Its rule is verified in
   `test/integration/collection.integration.ts`, against Postgres, because SQL semantics are
   the thing being asserted.
-- **`pageCollection(rows, …)`** in `platform/http/collection.ts` — the same contract over an
-  array already in memory. What the directory routes use, since their rows are assembled
-  from several tables rather than read from one.
+- **`pageCollection(rows, …)`** in `platform/http/collection.ts` — the same envelope over an
+  array already in memory, but it only slices: a caller that declares sortable fields sorts
+  the rows itself first. What the directory routes use, since their rows are assembled from
+  several tables rather than read from one.
 
 ## Where the tables live
 

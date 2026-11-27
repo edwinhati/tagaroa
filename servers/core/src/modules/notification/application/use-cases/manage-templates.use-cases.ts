@@ -57,7 +57,7 @@ type TemplateSortField = (typeof TEMPLATE_SORT_FIELDS)[number];
 /**
  * The wording, listed for the admin app.
  *
- * Filtered and paged in memory rather than in SQL, because the default ordering
+ * Filtered, sorted and paged in memory rather than in SQL, because the default ordering
  * is compound — key, then channel, then locale, then newest version — and the
  * list is small enough that the whole of it is one round trip. The message log,
  * which is not small, is paged in the database instead.
@@ -228,7 +228,10 @@ export class PublishTemplateUseCase {
         throw new NotFoundException("No draft with that id");
 
       await templates.archivePublished(draft.key, draft.channel, draft.locale);
-      await templates.publish(id);
+      // A discard can land between the read and here; throwing rolls the
+      // archive back, so the live wording stays.
+      if (!(await templates.publish(id)))
+        throw new NotFoundException("No draft with that id");
       return draft;
     });
 
