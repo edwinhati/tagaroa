@@ -12,7 +12,7 @@ import {
   SUPPRESSION_REASONS,
 } from "@repo/contracts/notifications";
 import { SQL } from "bun";
-import { like } from "drizzle-orm";
+import { eq, like } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/bun-sql";
 
 import { notificationSuppression } from "../../src/modules/notification/infrastructure/persistence/drizzle/schema";
@@ -132,6 +132,32 @@ describe("the search", () => {
       complained: 1,
       failed: 1,
     });
+  });
+});
+
+describe("a search for LIKE's wildcards", () => {
+  test("matches them literally", async () => {
+    const id = `${TOKEN}-literal`;
+    const destination = `a_b%c\\d.${TOKEN}`;
+    await database.insert(notificationSuppression).values({
+      channel: "email",
+      createdAt: new Date(Date.UTC(2026, 0, 2)),
+      destination,
+      id,
+      reason: "bounced",
+    });
+    try {
+      // Unescaped, `_` and `%` matched every row and `\d` only a plain `d`.
+      expect((await page({ q: `_.${TOKEN}` })).meta.total).toBe(0);
+      expect((await page({ q: `%.${TOKEN}` })).meta.total).toBe(0);
+      const found = await page({ q: `_b%c\\d.${TOKEN}` });
+      expect(found.data.map((row) => row.destination)).toEqual([destination]);
+    } finally {
+      // The other tests count exactly the five fixtures.
+      await database
+        .delete(notificationSuppression)
+        .where(eq(notificationSuppression.id, id));
+    }
   });
 });
 

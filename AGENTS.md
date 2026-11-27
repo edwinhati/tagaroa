@@ -1,6 +1,6 @@
 # tagaroa
 
-Bun + Turborepo monorepo. Workspaces: `apps/*`, `packages/*`, `servers/*`.
+Bun + Turborepo monorepo. Workspaces: `apps/*`, `domains/*`, `packages/*`, `servers/*`.
 
 ## Agent skills
 

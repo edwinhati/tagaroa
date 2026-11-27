@@ -28,9 +28,10 @@ service. Read this before adding or changing an endpoint.
 - **Collections.** Offset paging only: `page` (from 1) and `limit` (default 25, max 100). Build the
   query with `parseCollectionQuery` and the reply with `pageCollection` / `collectionOf`
   (`platform/http/collection.ts`). Sorting is an allow-list (`sort=-name,id`), filters list their
-  allowed values, search is `q`. A sort field or filter value outside its list is a 400; a `page`
-  or `limit` that is not a positive integer falls back to its default, and a `limit` over 100 is
-  clamped, not refused. The endpoint's `defaultSort` follows the request's sort, and a field is
+  allowed values, search is `q`, a case-insensitive substring in which `%`, `_` and `\`
+  match themselves. A sort field or filter value outside its list is a 400; a `page` or `limit` that is
+  not a positive safe integer falls back to its default, and a `limit` over 100 is clamped, not
+  refused. The endpoint's `defaultSort` follows the request's sort, and a field is
   sorted by once (the first mention wins). Several collections on one URL take a `prefix`
   (`teamsPage`, `teamsLimit`).
 - **Auth on every route.** `@Roles([...])` for a role-gated route, `@SessionOnly()` for any

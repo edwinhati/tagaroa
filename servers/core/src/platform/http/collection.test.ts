@@ -44,6 +44,11 @@ describe("collection HTTP contract", () => {
       offset: 0,
       page: 1,
     });
+    // From 1e21 an offset prints in exponent form, which Postgres refuses as a bigint.
+    expect(parseCollectionQuery({ page: "1e21" })).toMatchObject({
+      offset: 0,
+      page: 1,
+    });
   });
 
   test("paginates empty and populated collections with relative links", () => {

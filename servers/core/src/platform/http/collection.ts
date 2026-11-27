@@ -24,9 +24,10 @@ const keyFor = (prefix: string, name: string) =>
 const values = (value: QueryValue): string[] =>
   (Array.isArray(value) ? value : value ? [value] : []).filter(Boolean);
 
+// Safe, so `?page=1e21` cannot become an OFFSET Postgres refuses as a bigint.
 const positiveInteger = (value: QueryValue, fallback: number): number => {
   const parsed = Number(values(value)[0]);
-  return Number.isInteger(parsed) && parsed > 0 ? parsed : fallback;
+  return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : fallback;
 };
 
 export function parseCollectionQuery(
