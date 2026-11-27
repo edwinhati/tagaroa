@@ -52,8 +52,9 @@ export interface MessageRepository {
     reason: string,
   ): Promise<void>;
 
-  /** What a provider's webhook says became of a message it carried. */
-  applyReceipt(receipt: Receipt): Promise<ReceiptOutcome>;
+  /** What a provider's webhook says became of a message it carried, and the
+   * destination that message was sent to when the receipt matched one. */
+  applyReceipt(receipt: Receipt): Promise<ReceiptResult>;
 }
 
 /**
@@ -62,3 +63,10 @@ export interface MessageRepository {
  * message with that id.
  */
 export type ReceiptOutcome = "applied" | "repeat" | "unmatched";
+
+export interface ReceiptResult {
+  readonly outcome: ReceiptOutcome;
+  /** The matched message's own destination, as it was sent; `null` when the
+   * receipt matched no message. */
+  readonly destination: string | null;
+}
