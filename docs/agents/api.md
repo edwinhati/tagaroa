@@ -33,7 +33,9 @@ service. Read this before adding or changing an endpoint.
   not a positive safe integer falls back to its default, and a `limit` over 100 is clamped, not
   refused. The endpoint's `defaultSort` follows the request's sort, and a field is
   sorted by once (the first mention wins). Several collections on one URL take a `prefix`
-  (`teamsPage`, `teamsLimit`).
+  (`teamsPage`, `teamsLimit`). `pageCollection` only slices: an in-memory listing applies the
+  parsed search, filters and sort itself first, or it accepts a `sort` it ignores. A table listing
+  can use `collectionOver` (`platform/database/collection.ts`), which does all of it in SQL.
 - **Auth on every route.** `@Roles([...])` for a role-gated route, `@SessionOnly()` for any
   signed-in person (the handler must scope the result to that session), `@AllowAnonymous()` only
   for a public route or a signed webhook. See `docs/agents/authorization.md`.

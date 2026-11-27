@@ -131,7 +131,8 @@ Three things about the shape are worth knowing before adding to it:
   because it has three writers, `auth`, `access-control` and `directory`, and none should
   hold another's table. Callers hand over the fact; the id and the timestamp are the trail's.
 - **Wording** — a `notification.template` row. Versioned and published rather than edited in
-  place, so correcting a typo never rewrites what someone already received.
+  place, so correcting a typo never rewrites what someone already received. Only a draft is
+  edited, discarded or published; publishing retires the live version in the same transaction.
 - **Message** — one row in `notification.message`, which is both the queue and the log.
   Inserted in the caller's transaction; delivered later by the **dispatcher**. Its `payload`
   is rendered at enqueue and kept forever, so anything the wording declares a **secret**
