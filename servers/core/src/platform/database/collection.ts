@@ -95,7 +95,8 @@ export function collectionOver<TRow>(table: PgTable, spec: CollectionSpec) {
         query.search && spec.search?.length
           ? or(
               ...spec.search.map((column) =>
-                ilike(column, `%${query.search}%`),
+                // Escaped, so a `%` or `_` someone typed is searched for itself.
+                ilike(column, `%${query.search.replace(/[\\%_]/g, "\\$&")}%`),
               ),
             )
           : undefined;

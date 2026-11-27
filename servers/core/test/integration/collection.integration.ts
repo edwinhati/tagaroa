@@ -135,6 +135,15 @@ describe("the search", () => {
   });
 });
 
+describe("a search for LIKE's wildcards", () => {
+  test("matches them literally", async () => {
+    // Unescaped, `_` matches any one character, so this found all five.
+    const collection = await page({ q: `_.${TOKEN}` });
+
+    expect(collection.meta.total).toBe(0);
+  });
+});
+
 describe("a facet's own selection", () => {
   test("narrows the rows", async () => {
     const collection = await page({ channel: "email" });
