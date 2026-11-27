@@ -50,7 +50,8 @@ export interface TemplateRepository {
     locale: string,
   ): Promise<void>;
 
-  publish(id: string): Promise<void>;
+  /** Whether a draft with that id was published; false when there is none. */
+  publish(id: string): Promise<boolean>;
 
   /** The removed draft; undefined when there is no draft with that id. */
   deleteDraft(id: string): Promise<Template | undefined>;

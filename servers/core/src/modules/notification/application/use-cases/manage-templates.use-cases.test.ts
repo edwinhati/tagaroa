@@ -1,0 +1,123 @@
+import { expect, test } from "bun:test";
+
+import { NotFoundException } from "@nestjs/common";
+import type { TemplateStatus } from "@repo/contracts/notifications";
+
+import type { AuditTrail } from "../../../audit/application/audit.facade";
+import { Template } from "../../domain/entities/template.entity";
+import type { NotificationUnitOfWork } from "../../domain/repositories/notification.unit-of-work";
+import type { TemplateRepository } from "../../domain/repositories/template.repository";
+import {
+  ListTemplatesUseCase,
+  PublishTemplateUseCase,
+} from "./manage-templates.use-cases";
+
+const template = (
+  id: string,
+  key: string,
+  version: number,
+  updatedAt: string,
+  status: TemplateStatus = "draft",
+) =>
+  Template.restore({
+    body: "Hello",
+    channel: "email",
+    id,
+    key,
+    locale: "en",
+    secrets: [],
+    status,
+    subject: "Hi",
+    updatedAt: new Date(updatedAt),
+    variables: [],
+    version,
+  });
+
+// listAll's own order: key, then newest version.
+const listed = [
+  template("a2", "account.a", 2, "2026-03-01T00:00:00Z"),
+  template("a1", "account.a", 1, "2026-01-01T00:00:00Z"),
+  template("b1", "account.b", 1, "2026-02-01T00:00:00Z"),
+];
+
+const ids = async (query: Record<string, string>) =>
+  (
+    await new ListTemplatesUseCase({
+      listAll: async () => listed,
+    } as unknown as TemplateRepository).execute(
+      query,
+      "/api/notifications/templates",
+    )
+  ).data.map((row) => row.id);
+
+test("templates keep the repository's order when no sort is asked for", async () => {
+  expect(await ids({})).toEqual(["a2", "a1", "b1"]);
+});
+
+test("templates are listed in the sort the request asks for", async () => {
+  expect(await ids({ sort: "-updatedAt" })).toEqual(["a2", "b1", "a1"]);
+  expect(await ids({ sort: "updatedAt" })).toEqual(["a1", "b1", "a2"]);
+  expect(await ids({ sort: "-key,version" })).toEqual(["b1", "a1", "a2"]);
+});
+
+test("a sort applies before paging, so page two is the sort's second page", async () => {
+  expect(await ids({ limit: "1", page: "2", sort: "updatedAt" })).toEqual([
+    "b1",
+  ]);
+});
+
+/** `discarded`: the draft is gone by the time `publish` writes, as after a concurrent discard. */
+const publish = async (status: TemplateStatus, discarded = false) => {
+  const writes: string[] = [];
+  const audited: string[] = [];
+  const templates = {
+    archivePublished: async () => {
+      writes.push("archive");
+    },
+    findById: async (id: string) =>
+      template(id, "account.a", 1, "2026-01-01T00:00:00Z", status),
+    publish: async (id: string) => {
+      writes.push(`publish ${id}`);
+      return !discarded;
+    },
+  } as unknown as TemplateRepository;
+  const unitOfWork = {
+    transaction: (work) => work({ templates } as never),
+  } as NotificationUnitOfWork;
+  const audit = {
+    record: async ({ type }: { type: string }) => {
+      audited.push(type);
+    },
+  } as unknown as AuditTrail;
+  const outcome = await new PublishTemplateUseCase(unitOfWork, audit)
+    .execute("t1", "operator")
+    .then(
+      () => "published",
+      (error: unknown) => error,
+    );
+  return { audited, outcome, writes };
+};
+
+test("publishing a draft retires the live version and promotes the draft", async () => {
+  expect(await publish("draft")).toEqual({
+    audited: ["notification.template.published"],
+    outcome: "published",
+    writes: ["archive", "publish t1"],
+  });
+});
+
+test("an archived or published version cannot be published over the live one", async () => {
+  for (const status of ["archived", "published"] as const) {
+    const { audited, outcome, writes } = await publish(status);
+    expect(outcome).toBeInstanceOf(NotFoundException);
+    expect(writes).toEqual([]);
+    expect(audited).toEqual([]);
+  }
+});
+
+test("a draft discarded before the write is refused, so the transaction undoes the archive", async () => {
+  const { audited, outcome } = await publish("draft", true);
+  // Thrown inside the unit of work, so its archive rolls back with it.
+  expect(outcome).toBeInstanceOf(NotFoundException);
+  expect(audited).toEqual([]);
+});

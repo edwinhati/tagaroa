@@ -45,10 +45,19 @@ const templateDetail = (template: {
 }): string =>
   `${template.key}:${template.channel}:${template.locale}:v${template.version}`;
 
+const TEMPLATE_SORT_FIELDS = [
+  "key",
+  "channel",
+  "locale",
+  "version",
+  "updatedAt",
+] as const satisfies readonly (keyof TemplateRow)[];
+type TemplateSortField = (typeof TEMPLATE_SORT_FIELDS)[number];
+
 /**
  * The wording, listed for the admin app.
  *
- * Filtered and paged in memory rather than in SQL, because the default ordering
+ * Filtered, sorted and paged in memory rather than in SQL, because the default ordering
  * is compound — key, then channel, then locale, then newest version — and the
  * list is small enough that the whole of it is one round trip. The message log,
  * which is not small, is paged in the database instead.
@@ -85,7 +94,7 @@ export class ListTemplatesUseCase {
         channel: NOTIFICATION_CHANNELS,
         status: TEMPLATE_STATUSES,
       },
-      sortable: ["key", "channel", "locale", "version", "updatedAt"],
+      sortable: TEMPLATE_SORT_FIELDS,
     });
 
     const filtered = rows.filter(
@@ -99,6 +108,17 @@ export class ListTemplatesUseCase {
             .toLocaleLowerCase()
             .includes(query.search.toLocaleLowerCase())),
     );
+
+    // A requested sort wins; the sort is stable, so ties keep listAll's order.
+    filtered.sort((first, second) => {
+      for (const { direction, field } of query.sort) {
+        const left = first[field as TemplateSortField];
+        const right = second[field as TemplateSortField];
+        const order = left < right ? -1 : left > right ? 1 : 0;
+        if (order !== 0) return direction === "desc" ? -order : order;
+      }
+      return 0;
+    });
 
     return pageCollection(filtered, query, { path, rawQuery });
   }
@@ -201,11 +221,17 @@ export class PublishTemplateUseCase {
 
   async execute(id: string, actorId: string): Promise<void> {
     const draft = await this.unitOfWork.transaction(async ({ templates }) => {
+      // Only a draft: republishing a retired version would silently replace
+      // whichever wording is live now, from a list someone loaded earlier.
       const draft = await templates.findById(id);
-      if (!draft) throw new NotFoundException("No template with that id");
+      if (!draft || draft.status !== "draft")
+        throw new NotFoundException("No draft with that id");
 
       await templates.archivePublished(draft.key, draft.channel, draft.locale);
-      await templates.publish(id);
+      // A discard can land between the read and here; throwing rolls the
+      // archive back, so the live wording stays.
+      if (!(await templates.publish(id)))
+        throw new NotFoundException("No draft with that id");
       return draft;
     });
 

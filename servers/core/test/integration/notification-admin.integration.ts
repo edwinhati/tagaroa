@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { createHmac } from "node:crypto";
 
+import { DrizzleTemplateRepository } from "../../src/modules/notification/infrastructure/persistence/drizzle/drizzle-template.repository";
 import {
   DATABASE,
   type Database,
@@ -356,4 +357,48 @@ test("webhooks verify original JSON bytes and reject altered or unsigned payload
       })
     ).status,
   ).toBe(404);
+});
+
+test("the repository publishes only a draft, so a version retired or discarded meanwhile stays as it is", async () => {
+  const cookie = await adminCookie();
+  const send = (path: string, method: string, body?: unknown) =>
+    request(path, {
+      method,
+      headers: { cookie },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  const draft = async () => {
+    const created = await send("/api/notifications/templates", "POST", {
+      key: `qa.${crypto.randomUUID().replaceAll("-", "")}`,
+      channel: "email",
+      locale: "en",
+      body: "Hello {{name}}",
+      subject: "QA publish",
+      variables: ["name"],
+      secrets: [],
+    });
+    expect(created.status).toBe(201);
+    return (await created.json()).id as string;
+  };
+  const database = app.get<Database>(DATABASE);
+  const templates = new DrizzleTemplateRepository(database);
+  const status = async (id: string) =>
+    (
+      await database.$client`
+        select status from notification.template where id = ${id}`
+    )[0]?.status;
+
+  const live = await draft();
+  expect(
+    (await send(`/api/notifications/templates/${live}/publish`, "POST")).status,
+  ).toBe(204);
+  expect(await templates.publish(live)).toBe(false);
+  expect(await status(live)).toBe("published");
+
+  const discarded = await draft();
+  expect(
+    (await send(`/api/notifications/templates/${discarded}`, "DELETE")).status,
+  ).toBe(204);
+  expect(await templates.publish(discarded)).toBe(false);
+  expect(await status(discarded)).toBeUndefined();
 });

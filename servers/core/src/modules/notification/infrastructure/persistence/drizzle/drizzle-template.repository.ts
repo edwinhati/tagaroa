@@ -149,11 +149,19 @@ export class DrizzleTemplateRepository implements TemplateRepository {
       );
   }
 
-  async publish(id: string): Promise<void> {
-    await this.executor
+  async publish(id: string): Promise<boolean> {
+    const published = await this.executor
       .update(notificationTemplate)
       .set({ status: "published" })
-      .where(eq(notificationTemplate.id, id));
+      .where(
+        and(
+          eq(notificationTemplate.id, id),
+          eq(notificationTemplate.status, "draft"),
+        ),
+      )
+      .returning({ id: notificationTemplate.id });
+
+    return published.length > 0;
   }
 
   async deleteDraft(id: string): Promise<Template | undefined> {

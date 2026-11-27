@@ -131,7 +131,8 @@ Three things about the shape are worth knowing before adding to it:
   because it has three writers, `auth`, `access-control` and `directory`, and none should
   hold another's table. Callers hand over the fact; the id and the timestamp are the trail's.
 - **Wording** — a `notification.template` row. Versioned and published rather than edited in
-  place, so correcting a typo never rewrites what someone already received.
+  place, so correcting a typo never rewrites what someone already received. Only a draft is
+  edited, discarded or published; publishing retires the live version in the same transaction.
 - **Message** — one row in `notification.message`, which is both the queue and the log.
   Inserted in the caller's transaction; delivered later by the **dispatcher**. Its `payload`
   is rendered at enqueue and kept forever, so anything the wording declares a **secret**
@@ -183,9 +184,10 @@ Every listing route answers with ADR-0002's **collection**: `data`, `meta` and `
   listing route is a declaration, not ninety lines of query shaping. Its rule is verified in
   `test/integration/collection.integration.ts`, against Postgres, because SQL semantics are
   the thing being asserted.
-- **`pageCollection(rows, …)`** in `platform/http/collection.ts` — the same contract over an
-  array already in memory. What the directory routes use, since their rows are assembled
-  from several tables rather than read from one.
+- **`pageCollection(rows, …)`** in `platform/http/collection.ts` — the same envelope over an
+  array already in memory, but it only slices: a caller that declares sortable fields sorts
+  the rows itself first. What the directory routes use, since their rows are assembled from
+  several tables rather than read from one.
 
 ## Where the tables live
 
