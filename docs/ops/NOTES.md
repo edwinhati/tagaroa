@@ -13,15 +13,18 @@ Raw notes on where Tagaroa runs and the tools around it. Workflow specs live in
 ## Machines
 
 - **Proxmox host** `root@10.10.10.2`. LXCs (all Alpine unless noted, DNS pinned to 8.8.8.8):
-  - 103 `network` (10.10.10.3): Pangolin site agent (`pangolin-site`), the tunnel to the edge.
-  - 105 `dev-server` (10.10.10.5): dev stacks of other projects (TMS, PCS, IFRS16,
+  - 103 `network` (10.10.10.3): Pangolin site agent (`pangolin-site`), the tunnel to the
+    edge; NetBird routing peer `pve-home-router`; the registry relay (`/root/registry-relay`),
+    which forwards CT 105's traffic for Artifact Keeper over NetBird.
+  - 105 `dev-server` (10.10.10.5): dev stacks of other projects (TMS, MES, IFRS16,
     ERP gateway, TSI-AM), GitLab runners, Arcane edge agent. 4 cores, 8 GB, 48 GB disk,
-    load already 4-7. Tagaroa dev and its GitHub runner ran here until ISSUE-117.
+    load already 4-7. Not on NetBird: `/etc/hosts` and the runners' `extra_hosts` point
+    `registry.engineering.tagaroa.cc` at the relay in CT 103. Tagaroa dev and its GitHub
+    runner ran here until ISSUE-117.
   - 107 `multica` (10.10.10.7): Multica.
-  - 114 `zot-registry` (10.10.10.14): Zot registry on `:8080` (plain HTTP, LAN only).
-    Images are named `10.10.10.14:8080/<group>/<name>:<tag>`. Tagaroa no longer uses it.
-  - 115 `gitlab` (10.10.10.15): GitLab at git.engineering.tagaroa.cc. Not used by Tagaroa.
-  - 116 `postgres-node-1`, 106 `nextcloud`, 120 `service`.
+  - 106 `nextcloud`, 108 `rustdesk`, 116 `postgres-node-1`, 120 `service`.
+  - Gone: 114 `zot-registry` (Zot, removed 2026-11-26) and 115 `gitlab` (GitLab now runs
+    on BytePlus).
 - **OCI edge VM** `ubuntu@168.107.65.35`, Singapore, Ampere A1 **arm64**, 2 cores,
   12 GB RAM (~8 GB available), 48 GB disk (37 GB free), Ubuntu 26.04. Runs Pangolin
   (+ Gerbil, Traefik), NetBird server/dashboard/gateway, Arcane manager, monitoring
@@ -57,8 +60,9 @@ Raw notes on where Tagaroa runs and the tools around it. Workflow specs live in
 - Project's own `caddy:2-alpine` on a unique host port (TMS: 22816) routes `/api/*` to
   the API and everything else to web. Pangolin resource `tms.dev.tagaroa.cc` →
   10.10.10.5:<port>.
-- CI (GitLab) builds images tagged with the full commit sha, pushes to Zot, and calls
-  `deploy.sh` over SSH.
+- CI (GitLab) builds images tagged with the full commit sha, pushes them to the
+  project's own Artifact Keeper repository (`registry.engineering.tagaroa.cc/<project>/server`
+  and `/web`, or `/app` for TSI-AM), and calls `deploy.sh` over SSH.
 
 ## Tagaroa specifics
 
@@ -131,8 +135,9 @@ Raw notes on where Tagaroa runs and the tools around it. Workflow specs live in
   Dev runs `X.Y.Z-alpha-<sha7>` for pending changesets, prod the released `X.Y.Z`.
   The apps work out their URLs from the host, so one image runs everywhere.
 - Registries: dev images in Artifact Keeper on the OCI VM
-  (`registry.engineering.tagaroa.cc`, NetBird only, `/home/docker/artifact-keeper`). Prod
-  images in OCI Container Registry (Singapore), pulled by the VM locally.
+  (`registry.engineering.tagaroa.cc`, NetBird only, `/home/docker/artifact-keeper`), in
+  the `tagaroa` repository; each client project has its own. Prod images in OCI Container
+  Registry (Singapore), pulled by the VM locally.
 - Ingress: every hostname is a Pangolin resource. Prod: on the OCI VM's local site,
   public. Dev: site "DigitalOcean Droplet SG" → `tagaroa-dev-<app>-1:80` per host, with
   `app.`'s `/engineering` and the API's `/api` routed by path, VPN-only (NetBird),
