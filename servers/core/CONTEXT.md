@@ -187,7 +187,9 @@ Every listing route answers with ADR-0002's **collection**: `data`, `meta` and `
 - **`pageCollection(rows, …)`** in `platform/http/collection.ts` — the same envelope over an
   array already in memory, but it only slices: a caller that declares sortable fields sorts
   the rows itself first. What the directory routes use, since their rows are assembled from
-  several tables rather than read from one.
+  several tables rather than read from one; the notification overview, whose channel and
+  day rows are computed; and the template list, small enough to read whole and sort in
+  memory.
 
 ## Where the tables live
 
