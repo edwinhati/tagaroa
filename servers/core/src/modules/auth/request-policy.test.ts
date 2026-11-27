@@ -3,6 +3,7 @@ import { expect, test } from "bun:test";
 import { APIError } from "better-auth/api";
 
 import {
+  disablesActiveSuperAdmin,
   removesSuperAdminRole,
   validateAdminUserUpdate,
   validatePersonalEmail,
@@ -128,4 +129,39 @@ test("demotion to another privileged role still removes super-admin authority", 
     false,
   );
   expect(removesSuperAdminRole("admin", "user")).toBe(false);
+});
+
+test("only a write that takes an active super-admin out of service is counted", () => {
+  const active = { banned: false, role: "super-admin" };
+  expect(disablesActiveSuperAdmin("/admin/ban-user", {}, active)).toBe(true);
+  expect(disablesActiveSuperAdmin("/admin/remove-user", {}, active)).toBe(true);
+  expect(
+    disablesActiveSuperAdmin("/admin/set-role", { role: "admin" }, active),
+  ).toBe(true);
+  expect(
+    disablesActiveSuperAdmin(
+      "/admin/update-user",
+      { data: { role: "user" } },
+      active,
+    ),
+  ).toBe(true);
+  expect(
+    disablesActiveSuperAdmin(
+      "/admin/update-user",
+      { data: { name: "A" } },
+      active,
+    ),
+  ).toBe(false);
+  expect(
+    disablesActiveSuperAdmin("/admin/ban-user", {}, { role: "admin" }),
+  ).toBe(false);
+
+  // Already suspended, so not one of the active super-admins the count protects.
+  const banned = { banned: true, role: "super-admin" };
+  expect(disablesActiveSuperAdmin("/admin/remove-user", {}, banned)).toBe(
+    false,
+  );
+  expect(
+    disablesActiveSuperAdmin("/admin/set-role", { role: "user" }, banned),
+  ).toBe(false);
 });

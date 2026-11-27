@@ -13,7 +13,7 @@ import {
   symlinkSync,
   writeFileSync,
 } from "node:fs";
-import { tmpdir } from "node:os";
+import { networkInterfaces, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -522,6 +522,33 @@ if (fs.existsSync(${JSON.stringify(hang)})) setInterval(() => {}, 1000);
     }
   },
 );
+
+test("bridge refuses a request from another machine", async (t) => {
+  // This machine's own LAN address reaches the socket the way a neighbour would.
+  const lan = Object.values(networkInterfaces())
+    .flat()
+    .find((entry) => entry && entry.family === "IPv4" && !entry.internal);
+  if (!lan) {
+    t.skip("no non-loopback address on this machine");
+    return;
+  }
+  const { child, listening } = startBridge(join(scripts, "live-bridge.mjs"));
+  try {
+    const port = new URL(await listening).port;
+    const remote = await fetch(`http://${lan.address}:${port}/api/connect`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ app: "apps/admin", agent: "cursor" }),
+    });
+    assert.equal(remote.status, 403);
+    assert.equal(
+      (await fetch(`http://127.0.0.1:${port}/api/status`)).status,
+      200,
+    );
+  } finally {
+    await stop(child);
+  }
+});
 
 test("status reports tmux and ttyd when neither is installed", async () => {
   const bin = mkdtempSync(join(tmpdir(), "live-bridge-path-"));
