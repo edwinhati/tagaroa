@@ -580,6 +580,37 @@ describe("AccessControlService", () => {
     });
   });
 
+  test("a grant that loses the unique-index race answers with the winner's row", async () => {
+    let reads = 0;
+    const trail = auditSpy();
+    const store = repository({
+      // Empty for the pre-check, then the concurrent request's committed row.
+      findActiveAssignment: async () => (reads++ === 0 ? null : assignment),
+      grantAssignment: async () => {
+        throw new Error("insert failed", { cause: { code: "23505" } });
+      },
+    });
+    const service = new AccessControlService(store.implementation, trail);
+
+    expect(
+      await service.grantAssignment(assignmentInput, actor(), NOW),
+    ).toEqual(assignment);
+    expect(trail.record).not.toHaveBeenCalled();
+  });
+
+  test("a failed grant that is not a duplicate still fails", async () => {
+    const store = repository({
+      grantAssignment: async () => {
+        throw new Error("connection lost");
+      },
+    });
+    const service = new AccessControlService(store.implementation, audit);
+
+    await expect(
+      service.grantAssignment(assignmentInput, actor(), NOW),
+    ).rejects.toThrow("connection lost");
+  });
+
   test("break-glass is super-admin-only and bound to the current session", async () => {
     const store = repository();
     const service = new AccessControlService(store.implementation, audit);

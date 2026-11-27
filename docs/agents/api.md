@@ -42,7 +42,10 @@ service. Read this before adding or changing an endpoint.
 - **Browser safety.** CORS and CSRF both use `TRUSTED_ORIGINS`. CSRF excludes only `auth/*` and
   `notifications/webhooks/*` (`application.ts`); adding to that list is a security decision.
 - **Status codes.** 400 for bad input, 401/403 for auth, 404 for a missing resource, 409 for a
-  state conflict (duplicate name, stale state). `204` for a webhook acknowledgement and for some
+  state conflict (duplicate name, stale state). A pre-check against a unique index can lose a race,
+  so wrap the write in `conflictOnUniqueViolation` (`platform/database/unique-violation.ts`) or the
+  loser is a 500; an idempotent write answers with the winner's row instead (`grantAssignment`).
+  `204` for a webhook acknowledgement and for some
   notification admin actions (`@HttpCode(204)`). Use Nest's exceptions; there is no custom
   exception filter. Validation failures are 400, not 422.
 - **Error body.** Nest's default: `{ statusCode, error, message }`. The apps show `message` through

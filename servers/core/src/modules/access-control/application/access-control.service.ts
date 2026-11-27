@@ -21,7 +21,10 @@ import {
 } from "@repo/contracts/access-control";
 import { ACCESS_WINDOWS, isSuperAdmin } from "@repo/contracts/identity";
 
-import { conflictOnUniqueViolation } from "../../../platform/database/unique-violation";
+import {
+  conflictOnUniqueViolation,
+  isUniqueViolation,
+} from "../../../platform/database/unique-violation";
 import {
   AUDIT_TRAIL,
   type AuditTrail,
@@ -299,7 +302,17 @@ export class AccessControlService implements AccessControl {
       id: randomUUID(),
       revokedAt: null,
     };
-    await this.repository.grantAssignment(assignment);
+    try {
+      await this.repository.grantAssignment(assignment);
+    } catch (error) {
+      // A concurrent identical grant won the `accessAssignment_active_uidx`
+      // race: answer with its row, as the sequential repeat above does.
+      const winner = isUniqueViolation(error)
+        ? await this.repository.findActiveAssignment(input)
+        : null;
+      if (winner) return winner;
+      throw error;
+    }
     await this.audit.record({
       actorId: actor.id,
       detail: `${role.key} on ${input.teamId ?? input.organizationId}`,

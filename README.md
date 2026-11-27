@@ -67,7 +67,7 @@ skips creating it.
 
 ## More
 
-- `docs/agents/`: architecture notes (API conventions, administration, design system, workspace domains)
+- `docs/agents/`: architecture notes (API conventions, route authorization, administration, design system, workspace domains)
 - `docs/adr/`: decisions
 - `docs/ops/` and `infra/deploy/README.md`: deploying dev and prod
 - `.changeset/README.md`: versions and releases

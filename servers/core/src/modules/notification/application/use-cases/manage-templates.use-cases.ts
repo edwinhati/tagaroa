@@ -11,6 +11,7 @@ import {
   TEMPLATE_STATUSES,
 } from "@repo/contracts/notifications";
 
+import { conflictOnUniqueViolation } from "../../../../platform/database/unique-violation";
 import {
   pageCollection,
   parseCollectionQuery,
@@ -181,11 +182,11 @@ export class EditTemplateUseCase {
     authorId: string,
   ): Promise<void> {
     const draft = TemplateDraft.create(input);
-    const edited = await this.templates.updateDraft(
-      id,
-      draft,
-      authorId,
-      expectedUpdatedAt,
+    // The editor lets a draft change its key, channel or locale while keeping
+    // its version, which can land on a version that wording already has.
+    const edited = await conflictOnUniqueViolation(
+      () => this.templates.updateDraft(id, draft, authorId, expectedUpdatedAt),
+      "That wording already has a version with this number. Create a new draft for it instead.",
     );
 
     if (!edited) {
