@@ -5,7 +5,11 @@ import type { DeliveryTallies } from "../dto/notification.read-models";
 import type { NotificationQuery } from "../ports/notification-query.port";
 import { GetNotificationOverviewUseCase } from "./browse-notifications.use-cases";
 
-afterEach(() => setSystemTime());
+const zone = process.env.TZ;
+afterEach(() => {
+  setSystemTime();
+  process.env.TZ = zone;
+});
 
 const delivery: DeliveryStatus = {
   channels: [
@@ -31,7 +35,9 @@ const overview = (tallies: Partial<DeliveryTallies>) =>
   ).execute({}, "/api/notifications/overview");
 
 test("the series is fourteen UTC days ending today, with quiet days at zero", async () => {
-  // Late evening west of UTC is already tomorrow in UTC; the chart follows UTC.
+  // At 23:30Z it is already 2 March in Jakarta; the chart still ends on the
+  // UTC day, 1 March. Pinning the zone makes this hold on a UTC runner too.
+  process.env.TZ = "Asia/Jakarta";
   setSystemTime(new Date("2026-03-01T23:30:00.000Z"));
 
   const { data } = await overview({
