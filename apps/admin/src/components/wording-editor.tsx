@@ -369,11 +369,14 @@ function Preview({
   declared: string[];
   subject: string;
 }) {
-  // Core renders an email's subject as well as its body.
+  // Core renders an email's subject and body separately, so scan each one:
+  // joined, a placeholder could match across the seam.
   const used =
     channel === "whatsapp"
       ? declared
-      : placeholdersIn(channel === "email" ? `${subject}\n${body}` : body);
+      : channel === "email"
+        ? [...new Set([...placeholdersIn(subject), ...placeholdersIn(body)])]
+        : placeholdersIn(body);
   const undeclaredList = used.filter((name) => !declared.includes(name));
   const unused = declared.filter((name) => !used.includes(name));
 
