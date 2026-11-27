@@ -57,9 +57,9 @@ bun run test:integration   # needs the local Postgres
 ```
 
 `test:integration` starts the compose Postgres, connects as `postgres:postgres`
-on 5432 and creates `tagaroa_test` owned by the `tagaroa` role, which
-`infra/docker/init-database.sh` creates only on a fresh volume. To use another
-database, set `TEST_DATABASE_URL`. The suite then migrates that database and
+on 5432 and creates `tagaroa_test` owned by the `tagaroa` role (missing on an
+old volume: see "Run it locally"). To use another database, set
+`TEST_DATABASE_URL`. The suite then migrates that database and
 skips creating it.
 
 ## More

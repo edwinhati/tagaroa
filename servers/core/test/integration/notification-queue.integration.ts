@@ -486,20 +486,26 @@ test("an out-of-order receipt does not move a delivered message backwards", () =
     expect(await status()).toBe("bounced");
   }));
 
-test("the delivery chart's first day counts from its midnight, not from this time that day", () =>
+test("the delivery chart's first day counts from its midnight, not from this time that day or the day before", () =>
   isolated(async (database) => {
+    const days = 14;
     const messages = new DrizzleMessageRepository(database);
     const first = new Date();
     first.setUTCHours(0, 0, 0, 0);
-    first.setUTCDate(first.getUTCDate() - 13);
-    const early = message();
-    await messages.enqueue(early);
-    await database
-      .update(notificationMessage)
-      .set({ createdAt: first, status: "sent" })
-      .where(eq(notificationMessage.id, early.id));
+    first.setUTCDate(first.getUTCDate() - (days - 1));
+    // One at the first day's midnight, one the moment before it.
+    for (const createdAt of [first, new Date(first.getTime() - 1)]) {
+      const sent = message();
+      await messages.enqueue(sent);
+      await database
+        .update(notificationMessage)
+        .set({ createdAt, status: "sent" })
+        .where(eq(notificationMessage.id, sent.id));
+    }
 
-    const { series } = await new DrizzleNotificationQuery(database).tallies(14);
+    const { series } = await new DrizzleNotificationQuery(database).tallies(
+      days,
+    );
     expect(series).toEqual([
       { day: first.toISOString().slice(0, 10), failed: 0, sent: 1 },
     ]);
