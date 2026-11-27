@@ -305,13 +305,14 @@ export class AccessControlService implements AccessControl {
     try {
       await this.repository.grantAssignment(assignment);
     } catch (error) {
+      if (!isUniqueViolation(error)) throw error;
       // A concurrent identical grant won the `accessAssignment_active_uidx`
       // race: answer with its row, as the sequential repeat above does.
-      const winner = isUniqueViolation(error)
-        ? await this.repository.findActiveAssignment(input)
-        : null;
+      const winner = await this.repository.findActiveAssignment(input);
       if (winner) return winner;
-      throw error;
+      throw new ConflictException(
+        "This access changed while it was being granted. Try again.",
+      );
     }
     await this.audit.record({
       actorId: actor.id,

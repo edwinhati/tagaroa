@@ -1,5 +1,6 @@
 import { describe, expect, mock, setSystemTime, test } from "bun:test";
 
+import { ConflictException } from "@nestjs/common";
 import {
   type PermissionKey,
   type AccessAssignmentRecord,
@@ -596,6 +597,20 @@ describe("AccessControlService", () => {
       await service.grantAssignment(assignmentInput, actor(), NOW),
     ).toEqual(assignment);
     expect(trail.record).not.toHaveBeenCalled();
+  });
+
+  test("a grant whose race winner is already gone is a conflict", async () => {
+    const store = repository({
+      findActiveAssignment: async () => null,
+      grantAssignment: async () => {
+        throw new Error("insert failed", { cause: { errno: "23505" } });
+      },
+    });
+    const service = new AccessControlService(store.implementation, audit);
+
+    await expect(
+      service.grantAssignment(assignmentInput, actor(), NOW),
+    ).rejects.toBeInstanceOf(ConflictException);
   });
 
   test("a failed grant that is not a duplicate still fails", async () => {
