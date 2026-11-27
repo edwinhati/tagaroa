@@ -187,3 +187,24 @@ test("a super administrator whose banned is NULL counts as active on Better Auth
   expect(response.status).toBe(200);
   expect(await activeFixtures()).toEqual([{ id: ids[0] }]);
 });
+
+test("a role that only contains super-admin does not count on Better Auth's routes", async () => {
+  // `super-administrator` is no super administrator to `isSuperAdmin` or the
+  // trigger, so demoting the one real one must be refused before the write.
+  await sql`update auth."user" set role = 'super-admin', banned = null,
+    two_factor_enabled = true where id = ${ids[0]!}`;
+  await sql`update auth."user" set role = 'super-administrator', banned = null
+    where id = ${ids[1]!}`;
+  const response = await fetch(`${baseURL}/api/auth/admin/set-role`, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      cookie: await sessionFor(ids[0]!),
+      origin: "http://localhost:3001",
+    },
+    body: JSON.stringify({ userId: ids[0], role: "user" }),
+  });
+  expect(response.status).toBe(400);
+  expect(await response.json()).toMatchObject({ code: "LAST_SUPER_ADMIN" });
+  expect(await activeFixtures()).toEqual([{ id: ids[0] }]);
+});
