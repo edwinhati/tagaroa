@@ -5,6 +5,7 @@ import { APIError } from "better-auth/api";
 import {
   disablesActiveSuperAdmin,
   removesSuperAdminRole,
+  requestedRole,
   validateAdminUserUpdate,
   validatePersonalEmail,
   validateProfileUpdate,
@@ -110,6 +111,32 @@ test("an admin update may change only the fields apps/admin edits", () => {
   expect(() =>
     validateAdminUserUpdate("/update-user", { twoFactorEnabled: false }),
   ).not.toThrow();
+});
+
+test("reads the requested role where Better Auth reads it", () => {
+  // create-user grants `role ?? data.role`, so both carry the privileged check.
+  expect(requestedRole("/admin/create-user", { role: "admin" })).toBe("admin");
+  expect(
+    requestedRole("/admin/create-user", { data: { role: "super-admin" } }),
+  ).toBe("super-admin");
+  expect(
+    requestedRole("/admin/create-user", {
+      data: { role: "admin" },
+      role: "user",
+    }),
+  ).toBe("user");
+  expect(requestedRole("/admin/create-user", { data: {} })).toBeUndefined();
+  expect(requestedRole("/admin/set-role", { role: "helpdesk" })).toBe(
+    "helpdesk",
+  );
+  // set-role has no `data`; only its own field counts.
+  expect(
+    requestedRole("/admin/set-role", { data: { role: "admin" } }),
+  ).toBeUndefined();
+  expect(requestedRole("/admin/update-user", { data: { role: "admin" } })).toBe(
+    "admin",
+  );
+  expect(requestedRole("/admin/ban-user", { role: "admin" })).toBeUndefined();
 });
 
 test("demotion to another privileged role still removes super-admin authority", () => {
