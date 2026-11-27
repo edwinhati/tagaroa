@@ -161,11 +161,14 @@ function Volume({ series }: { series: Overview["series"] }) {
     day.sent + day.failed > highest.sent + highest.failed ? day : highest,
   );
   const peak = peakDay.sent + peakDay.failed;
+  // Core buckets by UTC day, so the label is read in UTC too: a local reading
+  // puts UTC midnight on the previous day anywhere west of Greenwich.
   const asDate = (day: string) => new Date(`${day}T00:00:00Z`);
   const label = (day: string) =>
     asDate(day).toLocaleDateString(undefined, {
       day: "numeric",
       month: "short",
+      timeZone: "UTC",
     });
   const tick = (day: string, index: number) => {
     if (index === lastIndex) return "Today";
@@ -175,6 +178,7 @@ function Volume({ series }: { series: Overview["series"] }) {
       !previous || asDate(previous.day).getUTCMonth() !== date.getUTCMonth();
     return date.toLocaleDateString(undefined, {
       day: "numeric",
+      timeZone: "UTC",
       ...(named ? { month: "short" } : {}),
     });
   };
