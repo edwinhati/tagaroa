@@ -1,5 +1,16 @@
 # @servers/core
 
+## 0.2.4
+
+### Patch Changes
+
+- 02f5384: A super administrator who is the only active one can now remove, or take the role from, a super administrator who is already suspended. Core used to refuse that as "the last active super administrator", though the suspended account was not active.
+- 03915e6: ISSUE-151: The first day of the notification overview's 14-day chart counts every message sent that day. It used to count only those sent after the current time of day, so the first bar read too low.
+- 8378f9e: ISSUE-152: Updated dependencies: Better Auth 1.7.27, NestJS 12.6, TanStack Query 5.108 and Start 1.169.7, Vite 8.3.8, Recharts 3.11 and the Monaco editor 0.58, among others. No behaviour changes are intended.
+- 45108eb: ISSUE-149: A `%`, `_` or `\` typed into a notification or suppression search matches only itself instead of acting as a wildcard or escape. A `?page=` too large to be an exact integer falls back to page 1 instead of failing with a server error. A template naming `{{constructor}}` or `{{toString}}` without supplying it is refused like any other missing variable, instead of being sent with JavaScript source pasted in.
+- 7ad2036: ISSUE-150: Suspending, demoting or deleting a super administrator through Better Auth's admin routes no longer fails with "the last active super administrator" while another super administrator who was never suspended (no recorded suspension state) is still active. A role that only contains the words super-admin, such as `super-administrator`, no longer counts as one, so demoting the last real super administrator is refused with that message instead of failing with a server error.
+- 08bf39e: ISSUE-153: Notifications: publishing a template now refuses anything but a draft, so a stale list can no longer put a retired version back live and a draft discarded while it is being published no longer leaves the wording with no live version, and `GET /api/notifications/templates` applies the `sort` it accepts.
+
 ## 0.2.3
 
 ### Patch Changes
