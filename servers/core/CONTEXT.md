@@ -184,8 +184,10 @@ Every listing route answers with ADR-0002's **collection**: `data`, `meta` and `
   `test/integration/collection.integration.ts`, against Postgres, because SQL semantics are
   the thing being asserted.
 - **`pageCollection(rows, …)`** in `platform/http/collection.ts` — the same contract over an
-  array already in memory. What the directory routes use, since their rows are assembled
-  from several tables rather than read from one.
+  array already in memory. What the directory routes, the notification overview and the
+  template list use, since their rows are assembled in memory rather than read as one
+  query. It only pages: a route that passes `sortable` must sort the rows by
+  `query.sort` itself first, as `ListTemplatesUseCase` does.
 
 ## Where the tables live
 
