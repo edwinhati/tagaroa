@@ -43,7 +43,8 @@ describe("collection HTTP contract", () => {
       limit: 25,
       offset: 0,
       page: 1,
-    }); // Past 2^53 the offset is no longer an integer Postgres reads as bigint.
+    });
+    // From 1e21 an offset prints in exponent form, which Postgres refuses as a bigint.
     expect(parseCollectionQuery({ page: "1e21" })).toMatchObject({
       offset: 0,
       page: 1,

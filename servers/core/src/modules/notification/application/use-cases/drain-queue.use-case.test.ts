@@ -67,7 +67,7 @@ const drain = ({
         return send(message);
       },
     },
-    { batchSize: 10, maxAttempts: 3 } as never,
+    { batchSize: 10, maxAttempts: 3, pollMilliseconds: 1_000, worker: true },
   );
   return { calls, run: () => useCase.execute() };
 };
