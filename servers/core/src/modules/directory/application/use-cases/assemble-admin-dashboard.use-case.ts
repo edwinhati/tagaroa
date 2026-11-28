@@ -1,5 +1,8 @@
 import { Inject, Injectable } from "@nestjs/common";
-import { type DashboardModel } from "@repo/contracts/directory";
+import {
+  type AttentionIssue,
+  type DashboardModel,
+} from "@repo/contracts/directory";
 import { reviewWeekStart } from "@repo/contracts/identity";
 
 import {
@@ -74,6 +77,14 @@ export class AssembleAdminDashboardUseCase {
 
     const activityByPerson = new Map(activity.map((row) => [row.userId, row]));
     const attention = attentionFor(people, membershipIds, now);
+    // One pass, not one filter per person: that was people × issues.
+    const kindsByPerson = new Map<string, AttentionIssue["kind"][]>();
+    for (const issue of attention) {
+      kindsByPerson.set(issue.userId, [
+        ...(kindsByPerson.get(issue.userId) ?? []),
+        issue.kind,
+      ]);
+    }
     const privileged = privilegedAccess(people, reviews, weekStart);
 
     return {
@@ -94,9 +105,7 @@ export class AssembleAdminDashboardUseCase {
         const seen = activityByPerson.get(person.id);
         return {
           activeSessions: seen?.activeSessions ?? 0,
-          attention: attention
-            .filter((issue) => issue.userId === person.id)
-            .map((issue) => issue.kind),
+          attention: kindsByPerson.get(person.id) ?? [],
           lastActiveAt: seen?.lastActiveAt ?? null,
           userId: person.id,
         };

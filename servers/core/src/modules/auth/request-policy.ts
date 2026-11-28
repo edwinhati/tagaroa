@@ -121,9 +121,10 @@ export const validatePersonalEmail = (path: string, body: unknown): void => {
   }
 
   // The workspace address itself would put the password in the one mailbox
-  // the person cannot open yet. An update carries no workspace address to
-  // compare against, so only issuing is checked.
-  const workspace = asObject(body)?.email;
+  // the person cannot open yet. Issuing carries it beside `data`; an update
+  // carries it in `data` only when it changes the sign-in address too.
+  const workspace =
+    asObject(body)?.email ?? asObject(asObject(body)?.data)?.email;
   if (
     typeof workspace === "string" &&
     workspace.trim().toLowerCase() === value.trim().toLowerCase()
