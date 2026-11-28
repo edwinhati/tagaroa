@@ -1,0 +1,109 @@
+import { expect, test } from "bun:test";
+
+import { doorSignOut } from "./door-sign-out";
+
+const SECRET = "door-sign-out-test-secret-32-chars!";
+const RETURN = "https://vpn.example.com/signed-out";
+
+const plugin = doorSignOut("https://auth.example.com");
+const hook = plugin.hooks.after[0]!;
+const unseal = plugin.endpoints.signOutReturn as unknown as (input: {
+  context: { secret: string };
+  query: { request: string };
+}) => Promise<{ name: string; url: string }>;
+
+const registered = {
+  enableEndSession: true,
+  name: "NetBird",
+  postLogoutRedirectUris: [RETURN],
+};
+
+/** Better Auth's own end-session answer, run through the door's hook. */
+const endSession = async ({
+  answer = new Response("<html>", {
+    headers: { "content-type": "text/html; charset=utf-8" },
+  }),
+  client = registered as Record<string, unknown> | null,
+  query = {
+    client_id: "netbird",
+    post_logout_redirect_uri: RETURN,
+    state: "abc",
+  } as Record<string, string>,
+} = {}): Promise<URL | undefined> => {
+  const context = {
+    adapter: { findOne: async () => client },
+    responseHeaders: new Headers(),
+    returned: answer,
+    secret: SECRET,
+  };
+  try {
+    await hook.handler({
+      body: undefined,
+      context,
+      headers: new Headers(),
+      path: "/oauth2/end-session",
+      query,
+    } as never);
+    return undefined;
+  } catch (thrown) {
+    const location = (thrown as { headers?: Headers }).headers?.get("location");
+    if (!location) throw thrown;
+    return new URL(location);
+  }
+};
+
+const sealed = async (door: URL | undefined) => {
+  const request = door?.searchParams.get("request");
+  if (!request) return undefined;
+  return unseal({ context: { secret: SECRET }, query: { request } });
+};
+
+test("a registered return address is sealed for the door, state included", async () => {
+  const door = await endSession();
+
+  expect(door?.origin).toBe("https://auth.example.com");
+  expect(door?.pathname).toBe("/sign-out");
+  expect(await sealed(door)).toEqual({
+    name: "NetBird",
+    url: `${RETURN}?state=abc`,
+  });
+});
+
+test("an address the app did not register reaches the door with nothing to return to", async () => {
+  const door = await endSession({
+    query: {
+      client_id: "netbird",
+      post_logout_redirect_uri: "https://attacker.example.com/",
+    },
+  });
+
+  expect(door?.pathname).toBe("/sign-out");
+  expect(door?.searchParams.has("request")).toBe(false);
+});
+
+test.each([
+  ["is unknown", null],
+  ["is disabled", { ...registered, disabled: true }],
+  ["has end-session off", { ...registered, enableEndSession: false }],
+])("a client that %s gets no return address", async (_case, client) => {
+  const door = await endSession({ client });
+
+  expect(door?.searchParams.has("request")).toBe(false);
+});
+
+test("an end-session that already redirected is left alone", async () => {
+  const door = await endSession({
+    answer: new Response(null, { headers: { location: RETURN }, status: 302 }),
+  });
+
+  expect(door).toBeUndefined();
+});
+
+test("a tampered request is refused rather than followed", async () => {
+  const door = await endSession();
+  const request = `${door!.searchParams.get("request")}x`;
+
+  await expect(
+    unseal({ context: { secret: SECRET }, query: { request } }),
+  ).rejects.toMatchObject({ status: "BAD_REQUEST" });
+});
