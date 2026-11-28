@@ -1,4 +1,5 @@
 ---
+"@apps/admin": patch
 "@servers/core": patch
 ---
 
