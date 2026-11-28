@@ -39,14 +39,13 @@ import {
   createTemplate,
   editTemplate,
   placeholdersIn,
+  SMS_SEGMENT,
+  smsSegments,
 } from "../lib/notifications";
 import { CodeEditor } from "./code-editor";
 import { ChannelName, MONO } from "./notification-status";
 
 const CHANNELS = NOTIFICATION_CHANNELS;
-
-/** GSM-7 segments. The second one costs the same as the first did. */
-const SMS_SEGMENT = 160;
 
 /**
  * Writing a message, with the thing it will become beside it.
@@ -276,8 +275,8 @@ function Form({
               </FieldLabel>
               {channel === "sms" ? (
                 <span className={`${MONO} text-muted-foreground`}>
-                  {body.length}/{SMS_SEGMENT} ·{" "}
-                  {Math.max(1, Math.ceil(body.length / SMS_SEGMENT))} segment
+                  {body.length}/{SMS_SEGMENT} · {smsSegments(body.length)}{" "}
+                  segment
                   {body.length > SMS_SEGMENT ? "s" : ""}
                 </span>
               ) : null}
