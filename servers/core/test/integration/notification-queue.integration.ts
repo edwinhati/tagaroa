@@ -421,13 +421,15 @@ test("a repeated receipt keeps the time it first arrived", () =>
     const [claimed] = await messages.claimDue(1);
     await messages.markSent(claimed!, "qa-repeat");
 
-    const bounce = () =>
-      messages.applyReceipt({
-        destination: null,
-        providerId: "qa-repeat",
-        status: "bounced",
-        suppress: null,
-      });
+    const bounce = async () =>
+      (
+        await messages.applyReceipt({
+          destination: null,
+          providerId: "qa-repeat",
+          status: "bounced",
+          suppress: null,
+        })
+      ).outcome;
     const completedAt = async () =>
       (
         await database
@@ -437,6 +439,18 @@ test("a repeated receipt keeps the time it first arrived", () =>
       )[0]?.completedAt;
 
     expect(await bounce()).toBe("applied");
+    // A matched receipt reports the destination the message was sent to,
+    // which is what its suppression is keyed on.
+    expect(
+      (
+        await messages.applyReceipt({
+          destination: "not-what-was-sent",
+          providerId: "qa-repeat",
+          status: "bounced",
+          suppress: null,
+        })
+      ).destination,
+    ).toBe(queued.destination);
     const first = await completedAt();
     expect(first).toBeInstanceOf(Date);
     expect(await bounce()).toBe("repeat");
@@ -448,7 +462,7 @@ test("a repeated receipt keeps the time it first arrived", () =>
         status: "delivered",
         suppress: null,
       }),
-    ).toBe("unmatched");
+    ).toEqual({ destination: null, outcome: "unmatched" });
   }));
 
 test("an out-of-order receipt does not move a delivered message backwards", () =>

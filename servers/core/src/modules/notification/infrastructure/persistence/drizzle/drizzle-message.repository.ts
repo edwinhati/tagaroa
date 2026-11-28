@@ -18,7 +18,7 @@ import type { QueuedMessage } from "../../../domain/entities/queued-message.enti
 import type {
   EnqueuedMessage,
   MessageRepository,
-  ReceiptOutcome,
+  ReceiptResult,
 } from "../../../domain/repositories/message.repository";
 import {
   type Receipt,
@@ -202,7 +202,7 @@ export class DrizzleMessageRepository implements MessageRepository {
    * Keyed by the provider's own id, which is all its webhook reports. Only
    * moves a message forward; an out-of-order receipt matches nothing.
    */
-  async applyReceipt(receipt: Receipt): Promise<ReceiptOutcome> {
+  async applyReceipt(receipt: Receipt): Promise<ReceiptResult> {
     const applied = await this.executor
       .update(notificationMessage)
       .set({ completedAt: new Date(), status: receipt.status })
@@ -219,14 +219,17 @@ export class DrizzleMessageRepository implements MessageRepository {
           ),
         ),
       )
-      .returning({ id: notificationMessage.id });
-    if (applied.length > 0) return "applied";
+      .returning({ destination: notificationMessage.destination });
+    const [first] = applied;
+    if (first) return { destination: first.destination, outcome: "applied" };
 
     const [known] = await this.executor
-      .select({ id: notificationMessage.id })
+      .select({ destination: notificationMessage.destination })
       .from(notificationMessage)
       .where(eq(notificationMessage.providerId, receipt.providerId))
       .limit(1);
-    return known ? "repeat" : "unmatched";
+    return known
+      ? { destination: known.destination, outcome: "repeat" }
+      : { destination: null, outcome: "unmatched" };
   }
 }

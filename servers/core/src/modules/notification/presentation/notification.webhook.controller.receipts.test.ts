@@ -118,7 +118,7 @@ const providers = [
     provider: "meta" as const,
     request: meta,
     providerId: "wa-1",
-    destination: "15555550100",
+    destination: "+15555550100",
   },
 ];
 

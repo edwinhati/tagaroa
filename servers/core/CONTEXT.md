@@ -141,13 +141,18 @@ Three things about the shape are worth knowing before adding to it:
   carrier reassembles the real text in memory; a row whose secrets are gone refuses to be
   sent again rather than deliver a literal placeholder.
 - **Suppression** — a destination the workspace has stopped writing to, and why. Checked at
-  enqueue and again at send.
+  enqueue and again at send, on the exact destination string. A receipt that matches a
+  message raises it on that message's own destination, as it was sent, never on the form
+  the provider reports (Meta's WhatsApp ID has no `+`, and can differ from the number
+  sent); only an unmatched receipt falls back to the reported one, given its `+`. Phone
+  numbers are meant to be sent in E.164 (`+628…`), but nothing enforces that yet.
 - **Receipt** — one provider's word on one message: sent, delivered or bounced. Resend,
   Twilio and Meta post them to `POST /api/notifications/webhooks/:provider`, anonymous and
   verified against that provider's signing secret before a row is touched; an unconfigured
   secret fails the check. Receipts may arrive out of order, so a late one never demotes a
   message (`replaceableBy`). A hard bounce, complaint or opt-out also raises a
-  **suppression** on that provider's channel. `RecordReceiptsUseCase` decides what a receipt
+  **suppression** on that provider's channel, and so does any failed WhatsApp delivery
+  (reason `failed`). `RecordReceiptsUseCase` decides what a receipt
   means; the controller only authenticates and parses.
 - **Secret** — a template variable whose value must never be written down: `password`, on
   the two account templates. Declared on the **wording**, so a template carries its own
