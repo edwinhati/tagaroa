@@ -64,3 +64,76 @@ test("a Pangolin access token goes out as Pangolin's token headers", async () =>
   });
   expect(headers[1]).not.toHaveProperty("p-access-token");
 });
+
+const row = (index: number) => ({
+  name: `HR-EMP-${String(index).padStart(5, "0")}`,
+  status: "Active",
+});
+const options = { apiKey: "k", apiSecret: "s", url: "https://hr.example" };
+
+test("the employee list is read page by page until a short page", async () => {
+  const fetch = spyOn(globalThis, "fetch")
+    .mockResolvedValueOnce(
+      Response.json({ data: Array.from({ length: 500 }, (_, i) => row(i)) }),
+    )
+    .mockResolvedValueOnce(
+      // A row without a status is dropped, not fatal to the pass.
+      Response.json({ data: [row(500), { name: "HR-EMP-BROKEN" }] }),
+    );
+
+  const employees = await frappeEmployees(options).employees();
+
+  expect(employees).toHaveLength(501);
+  expect(employees.at(-1)?.name).toBe("HR-EMP-00500");
+  const queries = fetch.mock.calls.map(
+    ([url]) => new URL(String(url)).searchParams,
+  );
+  expect(queries.map((query) => query.get("limit_start"))).toEqual([
+    "0",
+    "500",
+  ]);
+  for (const query of queries) {
+    // Without an explicit page length Frappe answers 20 rows, which the loop
+    // would read as the last page; without an order, offsets skip people;
+    // without the fields, no row has a status.
+    expect(query.get("limit_page_length")).toBe("500");
+    expect(query.get("order_by")).toBe("name asc");
+    expect(JSON.parse(query.get("fields") ?? "[]")).toContain("status");
+  }
+});
+
+test("a list that fills its last page exactly ends on the empty page after it", async () => {
+  const fetch = spyOn(globalThis, "fetch")
+    .mockResolvedValueOnce(
+      Response.json({ data: Array.from({ length: 500 }, (_, i) => row(i)) }),
+    )
+    .mockResolvedValueOnce(Response.json({ data: [] }));
+
+  expect(await frappeEmployees(options).employees()).toHaveLength(500);
+  expect(
+    fetch.mock.calls.map(([url]) =>
+      new URL(String(url)).searchParams.get("limit_start"),
+    ),
+  ).toEqual(["0", "500"]);
+});
+
+test("a list that comes back missing fails the read rather than see nobody", async () => {
+  spyOn(globalThis, "fetch")
+    .mockResolvedValueOnce(new Response(null, { status: 404 }))
+    .mockResolvedValueOnce(Response.json({}));
+  const source = frappeEmployees(options);
+
+  await expect(source.employees()).rejects.toThrow("no employee list");
+  await expect(source.employees()).rejects.toThrow("no employee list");
+});
+
+test("a missing record is none, and any other refusal fails the read", async () => {
+  spyOn(globalThis, "fetch")
+    .mockResolvedValueOnce(new Response(null, { status: 404 }))
+    .mockResolvedValueOnce(new Response(null, { status: 403 }));
+  const source = frappeEmployees(options);
+
+  expect(await source.employee("HR-EMP-00001")).toBeUndefined();
+  // A pass that cannot read the list must fail rather than see nobody.
+  await expect(source.employees()).rejects.toThrow("Frappe answered 403");
+});
