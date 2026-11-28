@@ -188,12 +188,15 @@ export class AuthManagementController {
         body: { name, organizationId },
       });
     } catch (error) {
-      // Better Auth's `APIError` is not one Nest knows, so it would be a 500.
+      // Better Auth's `APIError` is not one Nest knows, so it would be a 500:
+      // a missing subsidiary is a 404, and any other refusal keeps its status.
       if (
         error instanceof APIError &&
         error.body?.code === "ORGANIZATION_NOT_FOUND"
       )
         throw new NotFoundException("Subsidiary not found.");
+      if (error instanceof APIError)
+        throw new HttpException(error.message, error.statusCode);
       throw error;
     }
     await this.audit.record({
@@ -227,6 +230,11 @@ export class AuthManagementController {
         throw new ConflictException(
           "That person is already a member of this subsidiary.",
         );
+      if (
+        error instanceof APIError &&
+        error.body?.code === "ORGANIZATION_NOT_FOUND"
+      )
+        throw new NotFoundException("Subsidiary not found.");
       if (error instanceof APIError)
         throw new HttpException(error.message, error.statusCode);
       throw error;

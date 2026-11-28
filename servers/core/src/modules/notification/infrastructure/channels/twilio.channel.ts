@@ -15,7 +15,7 @@ export interface TwilioConfig {
   statusCallback?: string;
 }
 
-const MESSAGING_SERVICE_SID = /^MG[0-9a-f]{32}$/i;
+const MESSAGING_SERVICE_SID = /^MG[0-9a-f]{32}$/;
 
 export const twilioSender =
   (config: TwilioConfig) =>

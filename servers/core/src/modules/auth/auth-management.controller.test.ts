@@ -98,3 +98,39 @@ test("a team in a subsidiary that does not exist is a 404, not a 500", async () 
   expect(outcome).toBeInstanceOf(NotFoundException);
   expect(audited).toEqual([]);
 });
+
+const controllerWith = (api: Record<string, () => Promise<unknown>>) =>
+  new AuthManagementController(
+    { api } as unknown as AuthService<Auth>,
+    { record: async () => {} } as unknown as AuditTrail,
+    {} as IdentityOperationsService,
+  );
+
+test("another refusal from createTeam keeps its status instead of a 500", async () => {
+  const outcome = await controllerWith({
+    createTeam: async () => {
+      throw APIError.from("BAD_REQUEST", {
+        code: "YOU_HAVE_REACHED_THE_MAXIMUM_NUMBER_OF_TEAMS",
+        message: "You have reached the maximum number of teams",
+      });
+    },
+  })
+    .createTeam("org-1", { name: "Ops" }, session)
+    .catch((error: unknown) => error);
+  expect(outcome).toBeInstanceOf(HttpException);
+  expect((outcome as HttpException).getStatus()).toBe(400);
+});
+
+test("a member added to a subsidiary that does not exist is a 404", async () => {
+  const outcome = await controllerWith({
+    addMember: async () => {
+      throw APIError.from("BAD_REQUEST", {
+        code: "ORGANIZATION_NOT_FOUND",
+        message: "Organization not found",
+      });
+    },
+  })
+    .addMember("missing", { userId: "u-1" }, session)
+    .catch((error: unknown) => error);
+  expect(outcome).toBeInstanceOf(NotFoundException);
+});
