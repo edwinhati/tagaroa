@@ -75,6 +75,8 @@ if (process.env.SHELL_NOTICE_TEST !== "1") {
   }));
   const { WORKSPACE_URL } = await import("./urls");
   const { ImpersonationNotice } = await import("./impersonation-notice");
+  // The click handler awaits more than the request itself.
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
   const render = () => {
     cursor = 0;
     return renderToStaticMarkup(
@@ -124,8 +126,22 @@ if (process.env.SHELL_NOTICE_TEST !== "1") {
     expect(html).toContain("Returning to your account");
     expect(assign).not.toHaveBeenCalled();
     pending.resolve({ error: null });
-    await pending.promise;
+    await settle();
     expect(assign).toHaveBeenCalledWith(WORKSPACE_URL);
+  });
+
+  test("says so and enables retry when the request gets no answer", async () => {
+    const offline = Promise.reject(new TypeError("Failed to fetch"));
+    offline.catch(() => {});
+    stopImpersonating.mockReturnValue(offline);
+    render();
+    click();
+    await settle();
+    const html = render();
+    expect(html).toContain('role="alert"');
+    expect(html).toContain("Can&#x27;t reach the sign-in service");
+    expect(html).not.toContain("disabled");
+    expect(assign).not.toHaveBeenCalled();
   });
 
   test("shows server errors or the fallback, enables retry, and clears stale errors", async () => {
@@ -134,7 +150,7 @@ if (process.env.SHELL_NOTICE_TEST !== "1") {
       stopImpersonating.mockReturnValue(failed);
       render();
       click();
-      await failed;
+      await settle();
       const html = render();
       expect(html).toContain('role="alert"');
       expect(html).toContain(message || "Could not stop impersonating.");
@@ -146,7 +162,7 @@ if (process.env.SHELL_NOTICE_TEST !== "1") {
       expect(render()).not.toContain('role="alert"');
       expect(render()).toContain("disabled");
       retry.resolve({ error: null });
-      await retry.promise;
+      await settle();
       expect(assign).toHaveBeenCalledWith(WORKSPACE_URL);
       assign.mockClear();
     }

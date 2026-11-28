@@ -33,10 +33,14 @@ export function parseUserAgent(
   return { browser, platform, label };
 }
 
+// Edge names itself `EdgA/` on Android and `EdgiOS/` on iOS, beside the
+// `Chrome/` or `Safari/` it also carries.
+const EDGE = /Edg(?:A|iOS)?\//i;
+
 function detectBrowser(ua: string): SessionBrowser | null {
-  if (/Edg\//i.test(ua)) return "edge";
+  if (EDGE.test(ua)) return "edge";
   if (/Firefox\//i.test(ua) || /FxiOS\//i.test(ua)) return "firefox";
-  if (/CriOS\//i.test(ua) || (/Chrome\//i.test(ua) && !/Edg\//i.test(ua))) {
+  if (/CriOS\//i.test(ua) || /Chrome\//i.test(ua)) {
     return "chrome";
   }
   if (/Safari\//i.test(ua) && !/Chrome\//i.test(ua) && !/CriOS\//i.test(ua)) {

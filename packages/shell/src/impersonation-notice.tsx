@@ -4,6 +4,7 @@ import { cn } from "@repo/ui/lib/utils";
 import { useState } from "react";
 import { createPortal } from "react-dom";
 
+import { attemptAuth } from "./attempt-auth";
 import { authClient } from "./auth-client";
 import { WORKSPACE_URL } from "./urls";
 
@@ -19,9 +20,14 @@ export function ImpersonationNotice({ operator }: { operator: string }) {
   const stop = async () => {
     setError("");
     setStopping(true);
-    const result = await authClient.admin.stopImpersonating();
-    if (result.error) {
-      setError(result.error.message || "Could not stop impersonating.");
+    // Through `attemptAuth`, because the client rejects when no answer comes,
+    // which would otherwise leave the button disabled with nothing said.
+    const { failure } = await attemptAuth(
+      () => authClient.admin.stopImpersonating(),
+      "Could not stop impersonating.",
+    );
+    if (failure) {
+      setError(failure);
       setStopping(false);
       return;
     }
