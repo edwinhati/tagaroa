@@ -15,12 +15,17 @@ export interface TwilioConfig {
   statusCallback?: string;
 }
 
+const MESSAGING_SERVICE_SID = /^MG[0-9a-f]{32}$/;
+
 export const twilioSender =
   (config: TwilioConfig) =>
   async (message: OutgoingMessage): Promise<ChannelResult> => {
     const form = new URLSearchParams({
       Body: message.payload.body,
-      From: config.from,
+      // Twilio refuses a messaging service SID in `From`; it has its own field.
+      [MESSAGING_SERVICE_SID.test(config.from)
+        ? "MessagingServiceSid"
+        : "From"]: config.from,
       To: message.destination,
     });
     if (config.statusCallback)

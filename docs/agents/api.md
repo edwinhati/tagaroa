@@ -47,6 +47,8 @@ service. Read this before adding or changing an endpoint.
   loser is a 500; an idempotent write answers with the winner's row instead (`grantAssignment`).
   A Better Auth call made in-process pre-checks too, so catch both its own duplicate code and the
   unique violation and answer 409 (`createSubsidiary`, `addMember` in `auth-management.controller.ts`).
+  Nest does not know Better Auth's `APIError`, so one that escapes is a 500: map the codes a
+  call can reach (`createTeam` answers `ORGANIZATION_NOT_FOUND` with a 404).
   `204` for a webhook acknowledgement and for some notification admin actions
   (`@HttpCode(204)`). Use Nest's exceptions; there is no custom exception filter. Validation
   failures are 400, not 422.

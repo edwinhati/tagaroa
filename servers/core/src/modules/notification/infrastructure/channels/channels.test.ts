@@ -71,3 +71,22 @@ test("Resend sends the message id as its idempotency key", async () => {
   const init = fetched.mock.calls[0]?.[1] as RequestInit;
   expect(new Headers(init.headers).get("idempotency-key")).toBe("msg_1");
 });
+
+test("Twilio sends a messaging service SID as one, and a number as From", async () => {
+  const fetched = spyOn(globalThis, "fetch").mockImplementation((async () =>
+    Response.json({ sid: "SM1" })) as unknown as typeof fetch);
+  const sms = { ...message, channel: "sms" as const, destination: "+15550101" };
+  const service = `MG${"a".repeat(32)}`;
+
+  await twilioSender({ accountSid: "AC1", authToken: "t", from: service })(sms);
+  await senders.Twilio(sms);
+
+  const form = (call: number) =>
+    new URLSearchParams(
+      String((fetched.mock.calls[call]![1] as RequestInit).body),
+    );
+  expect(form(0).get("MessagingServiceSid")).toBe(service);
+  expect(form(0).has("From")).toBe(false);
+  expect(form(1).get("From")).toBe("+1555");
+  expect(form(1).has("MessagingServiceSid")).toBe(false);
+});
