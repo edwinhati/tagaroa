@@ -149,17 +149,43 @@ export const renderTemplate = (
     };
   }
 
-  const shown = withPlaceholders(variables, wording.secrets);
+  // A value that itself reads like a placeholder, a display name of
+  // "{{password}}", is held back with the secrets: written into the stored
+  // text, the send-time pass would take it for the slot it names. Restored in
+  // that one pass, it goes out as written.
+  const withheld = [
+    ...new Set([
+      ...wording.secrets,
+      ...Object.keys(variables).filter((name) =>
+        new RegExp(VARIABLE.source).test(variables[name]!),
+      ),
+    ]),
+  ];
+  const shown = withPlaceholders(variables, withheld);
+
+  // Values that read as nothing alone can still meet: "{{pass" then "word}}"
+  // in adjacent slots. The stored text may carry no placeholder but the ones
+  // this render put there, or the send-time pass fills the one they formed.
+  const stored = (text: string): string => {
+    const out = renderText(text, shown);
+    const slots = [...text.matchAll(VARIABLE)].filter(([, name]) =>
+      withheld.includes(name!),
+    ).length;
+    if ((out.match(VARIABLE)?.length ?? 0) !== slots) {
+      throw new Error("Template variables run together into a placeholder");
+    }
+    return out;
+  };
 
   return {
     payload: {
       subject:
         wording.channel === "email" && wording.subject !== null
-          ? renderText(wording.subject, shown)
+          ? stored(wording.subject)
           : null,
-      body: renderText(wording.body, shown),
+      body: stored(wording.body),
       variables: [],
     },
-    secrets: secretValues(variables, wording.secrets),
+    secrets: secretValues(variables, withheld),
   };
 };

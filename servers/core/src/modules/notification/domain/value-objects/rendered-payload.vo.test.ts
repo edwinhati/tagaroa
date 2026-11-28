@@ -163,3 +163,55 @@ test("restoring secrets leaves someone's {{constructor}} as written", () => {
     "Hi {{constructor}}",
   );
 });
+
+/** Enqueue, then send: what the recipient reads. */
+const delivered = (
+  body: string,
+  secrets: string[],
+  variables: Record<string, string>,
+) => {
+  const rendered = renderTemplate(
+    { body, channel: "email", secrets, subject: null, variables: [] },
+    variables,
+  );
+  return restoreSecrets(
+    rendered.payload.body,
+    rendered.secrets ?? {},
+    new Set(["password"]),
+  );
+};
+
+test("a name that reads {{password}} is a name, not the password's slot", () => {
+  // Anyone may set their own display name; a reissued password then went out
+  // in place of it too, since the stored text could not tell the two apart.
+  expect(
+    delivered("Hi {{name}}, your password: {{password}}", ["password"], {
+      name: "{{password}}",
+      password: "hunter2-hunter2",
+    }),
+  ).toBe("Hi {{password}}, your password: hunter2-hunter2");
+});
+
+test("a value that reads like a code-owned secret does not wedge the send", () => {
+  // No secret is held, so the send-time pass refused the "{{password}}" it
+  // found, on every attempt, until the message failed.
+  expect(delivered("Hi {{name}}", [], { name: "{{ password }}" })).toBe(
+    "Hi {{ password }}",
+  );
+});
+
+test("values that run together into a placeholder are refused at enqueue", () => {
+  // Neither half reads like a placeholder; side by side they are the
+  // password's slot, and the send-time pass would fill it.
+  expect(() =>
+    delivered(
+      "Hi {{first}}{{last}}, your password: {{password}}",
+      ["password"],
+      {
+        first: "{{pass",
+        last: "word}}",
+        password: "hunter2-hunter2",
+      },
+    ),
+  ).toThrow("run together");
+});

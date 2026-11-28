@@ -139,7 +139,10 @@ Three things about the shape are worth knowing before adding to it:
   stays in it as a `{{name}}` placeholder and its value waits in `secrets` instead — cleared
   by the same statement that marks the message sent, suppressed or finally failed. The
   carrier reassembles the real text in memory; a row whose secrets are gone refuses to be
-  sent again rather than deliver a literal placeholder.
+  sent again rather than deliver a literal placeholder. A value that itself reads like a
+  placeholder (a display name of `{{password}}`) is held back the same way, so the
+  reassembly cannot mistake it for the slot it names; values that only form one side by side
+  (`{{pass` then `word}}`) are refused at enqueue.
 - **Suppression** — a destination the workspace has stopped writing to, and why. Checked at
   enqueue and again at send, on the exact destination string. A receipt that matches a
   message raises it on that message's own destination, as it was sent, never on the form
