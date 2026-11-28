@@ -78,7 +78,7 @@ Three things about the shape are worth knowing before adding to it:
 - **Admin dashboard** (`AssembleAdminDashboardUseCase`) — the read model behind
   `apps/admin`'s front page, and the access review taken from it. Its rules are pure, in
   `directory/domain/`: `attentionFor`, `privilegedAccess` and `timeline` in `services/`, the
-  review week in `reviewWeekStart` (`auth/access-policy.ts`, shared with business access
+  review week in `reviewWeekStart` (`@repo/contracts/identity`, shared with business access
   reviews).
 - **Attention** — a fact about a person an operator should act on: a temporary password
   still unchanged, an address unverified for a week, membership of no subsidiary. A banned
