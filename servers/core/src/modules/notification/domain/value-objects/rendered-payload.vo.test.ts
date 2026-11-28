@@ -199,3 +199,19 @@ test("a value that reads like a code-owned secret does not wedge the send", () =
     "Hi {{ password }}",
   );
 });
+
+test("values that run together into a placeholder are refused at enqueue", () => {
+  // Neither half reads like a placeholder; side by side they are the
+  // password's slot, and the send-time pass would fill it.
+  expect(() =>
+    delivered(
+      "Hi {{first}}{{last}}, your password: {{password}}",
+      ["password"],
+      {
+        first: "{{pass",
+        last: "word}}",
+        password: "hunter2-hunter2",
+      },
+    ),
+  ).toThrow("run together");
+});
