@@ -41,8 +41,10 @@ const sign = (raw: string, secret = SECRET) =>
 const signed = (body: unknown) => request(body, sign(JSON.stringify(body)));
 
 test("a signed webhook syncs the employee it names", async () => {
+  // Spaced and reordered, so the check must use the bytes Frappe sent, not a re-serialised body.
+  const raw = '{ "status": "Active", "name": "HR-EMP-00001" }';
   await new HrWebhookController(sync, options).frappe(
-    signed({ name: "HR-EMP-00001", status: "Active" }),
+    request(JSON.parse(raw), sign(raw), raw),
   );
   expect(execute.mock.calls).toEqual([["HR-EMP-00001"] as never]);
 });
