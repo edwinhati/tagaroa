@@ -323,6 +323,45 @@ test("concurrent template creation returns a saved draft or a retryable conflict
     expect([201, 409]).toContain(response.status);
 });
 
+test("two drafts of one wording published at once leave one live version and no 500", async () => {
+  const cookie = await adminCookie();
+  const draft = {
+    key: `qa.${crypto.randomUUID().replaceAll("-", "")}`,
+    channel: "email",
+    locale: "en",
+    subject: "QA publish race",
+    variables: [],
+    secrets: [],
+  };
+  // Not every round collides; one that does used to answer 500.
+  for (let round = 0; round < 5; round += 1) {
+    const ids: string[] = [];
+    for (const body of ["First draft", "Second draft"]) {
+      const created = await request("/api/notifications/templates", {
+        method: "POST",
+        headers: { cookie },
+        body: JSON.stringify({ ...draft, body }),
+      });
+      expect(created.status).toBe(201);
+      ids.push((await created.json()).id);
+    }
+    const responses = await Promise.all(
+      ids.map((id) =>
+        request(`/api/notifications/templates/${id}/publish`, {
+          method: "POST",
+          headers: { cookie },
+        }),
+      ),
+    );
+    for (const response of responses)
+      expect([204, 409]).toContain(response.status);
+  }
+  const sql = app.get<Database>(DATABASE).$client;
+  const [live] =
+    await sql`select count(*)::int as count from notification.template where key = ${draft.key} and status = 'published'`;
+  expect(live.count).toBe(1);
+});
+
 test("webhooks verify original JSON bytes and reject altered or unsigned payloads", async () => {
   const raw = '{ "entry" : [] }';
   const signature = `sha256=${createHmac("sha256", testEnv.WHATSAPP_APP_SECRET).update(raw).digest("hex")}`;

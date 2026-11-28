@@ -221,9 +221,9 @@ export class PublishTemplateUseCase {
   ) {}
 
   async execute(id: string, actorId: string): Promise<void> {
-    // Two drafts of one wording published at once both archive what was live
-    // before either committed, so the second publish meets the first on
-    // `notificationTemplate_published_idx`.
+    // Two drafts of one wording published at once: the second waits on the
+    // first (its row lock, or its uncommitted index entry), then its publish
+    // meets the first's on `notificationTemplate_published_idx`.
     const draft = await conflictOnUniqueViolation(
       () =>
         this.unitOfWork.transaction(async ({ templates }) => {
