@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 
-import { NotFoundException } from "@nestjs/common";
+import { ConflictException, NotFoundException } from "@nestjs/common";
 import type { TemplateStatus } from "@repo/contracts/notifications";
 
 import type { AuditTrail } from "../../../audit/application/audit.facade";
@@ -8,6 +8,7 @@ import { Template } from "../../domain/entities/template.entity";
 import type { NotificationUnitOfWork } from "../../domain/repositories/notification.unit-of-work";
 import type { TemplateRepository } from "../../domain/repositories/template.repository";
 import {
+  EditTemplateUseCase,
   ListTemplatesUseCase,
   PublishTemplateUseCase,
 } from "./manage-templates.use-cases";
@@ -119,5 +120,39 @@ test("a draft discarded before the write is refused, so the transaction undoes t
   const { audited, outcome } = await publish("draft", true);
   // Thrown inside the unit of work, so its archive rolls back with it.
   expect(outcome).toBeInstanceOf(NotFoundException);
+  expect(audited).toEqual([]);
+});
+
+test("an edit that moves a draft onto a version its new wording already has is a conflict", async () => {
+  const audited: string[] = [];
+  const templates = {
+    updateDraft: async () => {
+      throw new Error("insert failed", { cause: { errno: "23505" } });
+    },
+  } as unknown as TemplateRepository;
+  const audit = {
+    record: async ({ type }: { type: string }) => {
+      audited.push(type);
+    },
+  } as unknown as AuditTrail;
+
+  const outcome = await new EditTemplateUseCase(templates, audit)
+    .execute(
+      "t1",
+      {
+        body: "Hello",
+        channel: "email",
+        key: "account.b",
+        locale: "en",
+        secrets: [],
+        subject: "Hi",
+        variables: [],
+      },
+      new Date("2026-01-01T00:00:00Z"),
+      "operator",
+    )
+    .catch((error: unknown) => error);
+
+  expect(outcome).toBeInstanceOf(ConflictException);
   expect(audited).toEqual([]);
 });

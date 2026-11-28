@@ -1,5 +1,6 @@
 import { describe, expect, mock, setSystemTime, test } from "bun:test";
 
+import { ConflictException } from "@nestjs/common";
 import {
   type PermissionKey,
   type AccessAssignmentRecord,
@@ -578,6 +579,53 @@ describe("AccessControlService", () => {
       teamId: "team-1",
       userId: "person-1",
     });
+  });
+
+  test("a grant that loses the unique-index race answers with the winner's row", async () => {
+    let reads = 0;
+    const trail = auditSpy();
+    const store = repository({
+      // Empty for the pre-check, then the concurrent request's committed row.
+      findActiveAssignment: async () => (reads++ === 0 ? null : assignment),
+      grantAssignment: async () => {
+        throw new Error("insert failed", { cause: { errno: "23505" } });
+      },
+    });
+    const service = new AccessControlService(store.implementation, trail);
+
+    expect(
+      await service.grantAssignment(assignmentInput, actor(), NOW),
+    ).toEqual(assignment);
+    expect(trail.record).not.toHaveBeenCalled();
+  });
+
+  test("a grant whose race winner is already gone is a conflict", async () => {
+    const trail = auditSpy();
+    const store = repository({
+      findActiveAssignment: async () => null,
+      grantAssignment: async () => {
+        throw new Error("insert failed", { cause: { errno: "23505" } });
+      },
+    });
+    const service = new AccessControlService(store.implementation, trail);
+
+    await expect(
+      service.grantAssignment(assignmentInput, actor(), NOW),
+    ).rejects.toBeInstanceOf(ConflictException);
+    expect(trail.record).not.toHaveBeenCalled();
+  });
+
+  test("a failed grant that is not a duplicate still fails", async () => {
+    const store = repository({
+      grantAssignment: async () => {
+        throw new Error("connection lost");
+      },
+    });
+    const service = new AccessControlService(store.implementation, audit);
+
+    await expect(
+      service.grantAssignment(assignmentInput, actor(), NOW),
+    ).rejects.toThrow("connection lost");
   });
 
   test("break-glass is super-admin-only and bound to the current session", async () => {
