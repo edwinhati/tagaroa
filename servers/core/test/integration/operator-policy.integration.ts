@@ -145,6 +145,29 @@ test("password recovery, impersonation and deletion reject stale operator sessio
   expect((await signIn(employee.email, employee.password)).status).toBe(200);
 });
 
+test("a stale operator cannot grant a privileged role through create-user data", async () => {
+  const cookie = await adminCookie("super-admin");
+  const current = await (
+    await request("/api/auth/get-session", { headers: { cookie } })
+  ).json();
+  await app.get<Database>(DATABASE)
+    .$client`update auth.session set created_at = now() - interval '16 minutes' where id = ${current.session.id}`;
+  const email = `employee-${crypto.randomUUID()}@tagaroa.test`;
+  // Better Auth reads the role from `role ?? data.role`; the policy must too.
+  const response = await request("/api/auth/admin/create-user", {
+    method: "POST",
+    headers: { cookie },
+    body: JSON.stringify({
+      email,
+      name: "Stale Grant",
+      password: "StaleGrantPassword123!",
+      data: { personalEmail: `personal.${email}`, role: "admin" },
+    }),
+  });
+  expect(response.status).toBe(403);
+  expect((await response.json()).code).toBe("SESSION_NOT_FRESH");
+});
+
 test("offboarding atomically suspends identity and removes memberships, sessions and business grants", async () => {
   const cookie = await adminCookie("super-admin");
   const targetCookie = await adminCookie("user");

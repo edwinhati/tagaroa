@@ -184,11 +184,17 @@ export const removesSuperAdminRole = (
     .flat()
     .some((role) => typeof role === "string" && isSuperAdmin(role));
 
-const requestedRole = (path: string, body: unknown): unknown => {
+/**
+ * The role a write asks for, read where Better Auth reads it: `create-user`
+ * takes `role ?? data.role`, so a role in `data` is as much a grant as one
+ * beside it.
+ */
+export const requestedRole = (path: string, body: unknown): unknown => {
   const request = asObject(body);
-  if (path === "/admin/create-user" || path === "/admin/set-role") {
-    return request?.role;
+  if (path === "/admin/create-user") {
+    return request?.role ?? asObject(request?.data)?.role;
   }
+  if (path === "/admin/set-role") return request?.role;
   if (path === "/admin/update-user") return asObject(request?.data)?.role;
   return undefined;
 };
