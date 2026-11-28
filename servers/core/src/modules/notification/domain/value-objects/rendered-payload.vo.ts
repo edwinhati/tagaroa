@@ -149,7 +149,19 @@ export const renderTemplate = (
     };
   }
 
-  const shown = withPlaceholders(variables, wording.secrets);
+  // A value that itself reads like a placeholder, a display name of
+  // "{{password}}", is held back with the secrets: written into the stored
+  // text, the send-time pass would take it for the slot it names. Restored in
+  // that one pass, it goes out as written.
+  const withheld = [
+    ...new Set([
+      ...wording.secrets,
+      ...Object.keys(variables).filter((name) =>
+        new RegExp(VARIABLE.source).test(variables[name]!),
+      ),
+    ]),
+  ];
+  const shown = withPlaceholders(variables, withheld);
 
   return {
     payload: {
@@ -160,6 +172,6 @@ export const renderTemplate = (
       body: renderText(wording.body, shown),
       variables: [],
     },
-    secrets: secretValues(variables, wording.secrets),
+    secrets: secretValues(variables, withheld),
   };
 };
