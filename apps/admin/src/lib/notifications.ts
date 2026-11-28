@@ -198,6 +198,17 @@ export const deleteTemplate = (id: string) =>
     "Could not discard that draft.",
   );
 
+/** A GSM-7 SMS on its own holds 160 characters. */
+export const SMS_SEGMENT = 160;
+
+/**
+ * GSM-7 segments a text is billed as. A long text is split into parts that
+ * each give 7 characters to the header joining them up again, so they hold
+ * 153 each, not 160.
+ */
+export const smsSegments = (length: number): number =>
+  length <= SMS_SEGMENT ? 1 : Math.ceil(length / 153);
+
 /** `{{name}}` — what the wording asks the sender to supply. */
 export const placeholdersIn = (text: string): string[] => [
   ...new Set(
