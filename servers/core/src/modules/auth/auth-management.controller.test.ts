@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 
-import { ConflictException } from "@nestjs/common";
+import { ConflictException, HttpException } from "@nestjs/common";
 import type { AuthService, UserSession } from "@thallesp/nestjs-better-auth";
 import { APIError } from "better-auth/api";
 
@@ -53,5 +53,17 @@ test("a slug already taken is the same conflict", async () => {
     });
   });
   expect(outcome).toBeInstanceOf(ConflictException);
+  expect(audited).toEqual([]);
+});
+
+test("another Better Auth refusal keeps its status instead of a 500", async () => {
+  const { audited, outcome } = await createSubsidiary(async () => {
+    throw new APIError("FORBIDDEN", {
+      code: "YOU_HAVE_REACHED_THE_MAXIMUM_NUMBER_OF_ORGANIZATIONS",
+      message: "You have reached the maximum number of organizations",
+    });
+  });
+  expect(outcome).toBeInstanceOf(HttpException);
+  expect((outcome as HttpException).getStatus()).toBe(403);
   expect(audited).toEqual([]);
 });
