@@ -67,8 +67,16 @@ test("a sort applies before paging, so page two is the sort's second page", asyn
   ]);
 });
 
-/** `discarded`: the draft is gone by the time `publish` writes, as after a concurrent discard. */
-const publish = async (status: TemplateStatus, discarded = false) => {
+/**
+ * `discarded`: the draft is gone by the time `publish` writes, as after a
+ * concurrent discard. `raced`: another draft of the wording was published
+ * meanwhile, so the write meets the one-published-row index.
+ */
+const publish = async (
+  status: TemplateStatus,
+  discarded = false,
+  raced = false,
+) => {
   const writes: string[] = [];
   const audited: string[] = [];
   const templates = {
@@ -79,6 +87,8 @@ const publish = async (status: TemplateStatus, discarded = false) => {
       template(id, "account.a", 1, "2026-01-01T00:00:00Z", status),
     publish: async (id: string) => {
       writes.push(`publish ${id}`);
+      if (raced)
+        throw new Error("update failed", { cause: { errno: "23505" } });
       return !discarded;
     },
   } as unknown as TemplateRepository;
@@ -120,6 +130,12 @@ test("a draft discarded before the write is refused, so the transaction undoes t
   const { audited, outcome } = await publish("draft", true);
   // Thrown inside the unit of work, so its archive rolls back with it.
   expect(outcome).toBeInstanceOf(NotFoundException);
+  expect(audited).toEqual([]);
+});
+
+test("a draft published while another version of its wording is being published is a conflict", async () => {
+  const { audited, outcome } = await publish("draft", false, true);
+  expect(outcome).toBeInstanceOf(ConflictException);
   expect(audited).toEqual([]);
 });
 

@@ -146,9 +146,22 @@ export class AuthManagementController {
     }: CreateSubsidiaryBody,
     @Session() session: UserSession,
   ) {
-    const organization = await this.auth.api.createOrganization({
-      body: { name, slug, userId: session.user.id },
-    });
+    let organization;
+    try {
+      organization = await this.auth.api.createOrganization({
+        body: { name, slug, userId: session.user.id },
+      });
+    } catch (error) {
+      // The sequential duplicate is Better Auth's own 400; the concurrent one
+      // passes its slug check and reaches the `organization.slug` unique index.
+      if (
+        isUniqueViolation(error) ||
+        (error instanceof APIError &&
+          error.body?.code === "ORGANIZATION_ALREADY_EXISTS")
+      )
+        throw new ConflictException("A subsidiary already uses that slug.");
+      throw error;
+    }
     await this.audit.record({
       actorId: session.user.id,
       detail: organization.id,
