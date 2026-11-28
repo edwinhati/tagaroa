@@ -146,9 +146,26 @@ export class AuthManagementController {
     }: CreateSubsidiaryBody,
     @Session() session: UserSession,
   ) {
-    const organization = await this.auth.api.createOrganization({
-      body: { name, slug, userId: session.user.id },
-    });
+    let organization;
+    try {
+      organization = await this.auth.api.createOrganization({
+        body: { name, slug, userId: session.user.id },
+      });
+    } catch (error) {
+      // A sequential duplicate is Better Auth's ORGANIZATION_ALREADY_EXISTS;
+      // a concurrent one passes its slug check and reaches the
+      // `organization.slug` unique index. Its other refusals keep their status:
+      // an APIError Nest doesn't recognise would answer 500.
+      if (
+        isUniqueViolation(error) ||
+        (error instanceof APIError &&
+          error.body?.code === "ORGANIZATION_ALREADY_EXISTS")
+      )
+        throw new ConflictException("A subsidiary already uses that slug.");
+      if (error instanceof APIError)
+        throw new HttpException(error.message, error.statusCode);
+      throw error;
+    }
     await this.audit.record({
       actorId: session.user.id,
       detail: organization.id,

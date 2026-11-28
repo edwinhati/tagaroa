@@ -221,20 +221,32 @@ export class PublishTemplateUseCase {
   ) {}
 
   async execute(id: string, actorId: string): Promise<void> {
-    const draft = await this.unitOfWork.transaction(async ({ templates }) => {
-      // Only a draft: republishing a retired version would silently replace
-      // whichever wording is live now, from a list someone loaded earlier.
-      const draft = await templates.findById(id);
-      if (!draft || draft.status !== "draft")
-        throw new NotFoundException("No draft with that id");
+    // Two drafts of one wording published at once both archive what was live
+    // before either committed, so the second publish meets the first on
+    // `notificationTemplate_published_idx`.
+    const draft = await conflictOnUniqueViolation(
+      () =>
+        this.unitOfWork.transaction(async ({ templates }) => {
+          // Only a draft: republishing a retired version would silently
+          // replace whichever wording is live now, from a list someone loaded
+          // earlier.
+          const draft = await templates.findById(id);
+          if (!draft || draft.status !== "draft")
+            throw new NotFoundException("No draft with that id");
 
-      await templates.archivePublished(draft.key, draft.channel, draft.locale);
-      // A discard can land between the read and here; throwing rolls the
-      // archive back, so the live wording stays.
-      if (!(await templates.publish(id)))
-        throw new NotFoundException("No draft with that id");
-      return draft;
-    });
+          await templates.archivePublished(
+            draft.key,
+            draft.channel,
+            draft.locale,
+          );
+          // A discard can land between the read and here; throwing rolls the
+          // archive back, so the live wording stays.
+          if (!(await templates.publish(id)))
+            throw new NotFoundException("No draft with that id");
+          return draft;
+        }),
+      "Another version of this wording was published at the same time. Reload, then publish again.",
+    );
 
     // Publishing replaces the text every recipient of this key receives.
     await this.audit.record({
