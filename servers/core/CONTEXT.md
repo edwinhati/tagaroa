@@ -103,7 +103,9 @@ Three things about the shape are worth knowing before adding to it:
 - **Permission** — a code-owned action such as `domain:administer`. Permission keys are
   deployed with the resource they protect; an operator cannot invent one in the database.
 - **Access role** — a named bundle of business permissions. It is separate from Better
-  Auth's identity roles, which decide who may operate the back office itself.
+  Auth's identity roles, which decide who may operate the back office itself. It can be
+  archived once none of its assignments is unrevoked and unexpired; the policy's
+  `assignmentCount` counts exactly those.
 - **Access assignment** — one person's access role at subsidiary or team scope. A
   subsidiary assignment reaches its child teams; a team assignment is narrow. The row is
   retained when it expires, is revoked, loses membership, or no longer meets MFA policy,
