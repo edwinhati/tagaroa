@@ -428,3 +428,32 @@ test("an expired temporary password is refused after the second factor too", asy
       .some((value) => /^better-auth\.session_token=[^;]/.test(value)),
   ).toBe(false);
 });
+
+test("an edit cannot make either address the other one, even changing only one", async () => {
+  const employee = await issueAccount("SeparateMailboxes123!");
+  const userId = await userIdOf(employee.email);
+  const cookie = await adminCookie();
+  const update = (data: Record<string, unknown>) =>
+    request("/api/auth/admin/update-user", {
+      method: "POST",
+      headers: { cookie },
+      body: JSON.stringify({ userId, data }),
+    });
+  for (const data of [
+    { personalEmail: employee.email.toUpperCase() },
+    { email: `personal.${employee.email}` },
+    { email: "both@tagaroa.test", personalEmail: "both@tagaroa.test" },
+  ]) {
+    const response = await update(data);
+    expect(response.status).toBe(400);
+    expect((await response.json()).code).toBe("PERSONAL_EMAIL_IS_WORKSPACE");
+  }
+  const sql = app.get<Database>(DATABASE).$client;
+  const [row] =
+    await sql`select email, personal_email from auth."user" where id = ${userId}`;
+  expect(row).toEqual({
+    email: employee.email,
+    personal_email: `personal.${employee.email}`,
+  });
+  expect((await update({ name: "Renamed Employee" })).status).toBe(200);
+});
