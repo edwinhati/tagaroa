@@ -40,7 +40,10 @@ test("in production a channel without credentials fails for good, not on a retry
 });
 
 test("elsewhere a channel without credentials writes to the log and reaches no provider", async () => {
-  const fetched = spyOn(globalThis, "fetch");
+  // Refuses rather than passing through, so a regression cannot reach Twilio.
+  const fetched = spyOn(globalThis, "fetch").mockRejectedValue(
+    new Error("tests must not reach a provider"),
+  );
   const logger = quietLogger();
   const carrier = new ChannelCarrier({ strict: false }, logger);
 
