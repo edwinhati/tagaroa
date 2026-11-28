@@ -31,7 +31,20 @@ const endSession = async ({
   } as Record<string, string>,
 } = {}): Promise<URL | undefined> => {
   const context = {
-    adapter: { findOne: async () => client },
+    // Found only as the module must look it up: an `oauthClient` by its
+    // `clientId`, so a lookup by the wrong field finds nothing.
+    adapter: {
+      findOne: async (lookup: {
+        model: string;
+        where: { field: string; value: unknown }[];
+      }) =>
+        lookup.model === "oauthClient" &&
+        lookup.where.some(
+          ({ field, value }) => field === "clientId" && value === "netbird",
+        )
+          ? client
+          : null,
+    },
     responseHeaders: new Headers(),
     returned: answer,
     secret: SECRET,
@@ -69,17 +82,25 @@ test("a registered return address is sealed for the door, state included", async
   });
 });
 
-test("an address the app did not register reaches the door with nothing to return to", async () => {
-  const door = await endSession({
-    query: {
-      client_id: "netbird",
-      post_logout_redirect_uri: "https://attacker.example.com/",
-    },
-  });
+test.each([
+  "https://attacker.example.com/",
+  // Near misses a prefix or loose match would let through.
+  `${RETURN}.evil.com`,
+  `${RETURN}/`,
+  `${RETURN}@evil.com`,
+  "https://VPN.example.com/signed-out",
+  "https://vpn.example.com:8443/signed-out",
+])(
+  "an address the app did not register (%s) reaches the door with nothing to return to",
+  async (address) => {
+    const door = await endSession({
+      query: { client_id: "netbird", post_logout_redirect_uri: address },
+    });
 
-  expect(door?.pathname).toBe("/sign-out");
-  expect(door?.searchParams.has("request")).toBe(false);
-});
+    expect(door?.pathname).toBe("/sign-out");
+    expect(door?.searchParams.has("request")).toBe(false);
+  },
+);
 
 test.each([
   ["is unknown", null],
