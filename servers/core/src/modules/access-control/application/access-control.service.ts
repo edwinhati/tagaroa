@@ -79,13 +79,16 @@ export class AccessControlService implements AccessControl {
     @Inject(AUDIT_TRAIL) private readonly audit: AuditTrail,
   ) {}
 
-  async policy(): Promise<BusinessAccessPolicy> {
+  async policy(now = new Date()): Promise<BusinessAccessPolicy> {
     const [roles, assignments] = await Promise.all([
       this.repository.listRoles(),
-      this.repository.listAssignments(),
+      this.repository.listAssignments({ unrevoked: true }),
     ]);
+    // The assignments `archiveRole` waits for: a revoked or expired one
+    // neither blocks archiving nor changes when the role is edited.
     const counts = new Map<string, number>();
     for (const assignment of assignments) {
+      if (assignment.expiresAt && assignment.expiresAt <= now) continue;
       counts.set(assignment.roleId, (counts.get(assignment.roleId) ?? 0) + 1);
     }
     return {

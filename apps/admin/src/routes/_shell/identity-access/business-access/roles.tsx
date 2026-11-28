@@ -210,7 +210,7 @@ function ArchiveRoleButton({ role }: { role: BusinessRole }) {
       size="sm"
       title={
         role.assignmentCount > 0
-          ? "Revoke this role's assignments before archiving it."
+          ? "Revoke or let expire this role's active assignments before archiving it."
           : undefined
       }
       variant="ghost"

@@ -110,6 +110,27 @@ const auditSpy = () => ({
 });
 
 describe("role lifecycle", () => {
+  test("counts only the assignments that keep a role from being archived", async () => {
+    const listAssignments = mock<AccessControlRepository["listAssignments"]>(
+      async () => [
+        assignment,
+        { ...assignment, id: "expired", expiresAt: NOW },
+        {
+          ...assignment,
+          id: "later",
+          expiresAt: new Date(NOW.getTime() + 60_000),
+        },
+      ],
+    );
+    const service = new AccessControlService(
+      repository({ listAssignments }).implementation,
+      audit,
+    );
+    const { roles } = await service.policy(NOW);
+    expect(listAssignments).toHaveBeenCalledWith({ unrevoked: true });
+    expect(roles[0]?.assignmentCount).toBe(2);
+  });
+
   test("creates and edits custom roles with an audit event", async () => {
     const createRole = mock<AccessControlRepository["createRole"]>(
       async () => undefined,
