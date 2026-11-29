@@ -479,13 +479,16 @@ export function DataTableSelectionCell({
 }
 
 // Text a spreadsheet would run as a formula: `=HYPERLINK(...)` as a display
-// name. A leading `'` keeps it text (OWASP CSV injection). Numbers stay numbers.
-const FORMULA_START = /^[=+\-@\t\r]/;
+// name, or in a list or object rendered to text. A leading `'` keeps it text
+// (OWASP CSV injection, including its full-width forms). A plain number, typed
+// or as text, can't start a formula and is left as it is.
+const FORMULA_START = /^[=+\-@\t\r\n＝＋－＠]/;
+const PLAIN_NUMBER = /^[+-]?\d+(\.\d+)?$/;
 
 const csvCell = (value: unknown) => {
   const text = String(value ?? "");
   const safe =
-    typeof value === "string" && FORMULA_START.test(text) ? `'${text}` : text;
+    FORMULA_START.test(text) && !PLAIN_NUMBER.test(text) ? `'${text}` : text;
   return `"${safe.replaceAll('"', '""')}"`;
 };
 
