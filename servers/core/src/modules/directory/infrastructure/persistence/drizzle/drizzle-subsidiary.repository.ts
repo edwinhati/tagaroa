@@ -41,7 +41,9 @@ export class DrizzleSubsidiaryRepository implements SubsidiaryRepository {
         slug: organization.slug,
       })
       .from(organization)
-      .orderBy(asc(organization.name));
+      // The id breaks ties: /api/directory pages this list one fresh read at a
+      // time, and rows sharing a name could otherwise swap across a page boundary.
+      .orderBy(asc(organization.name), asc(organization.id));
 
     return rows.map(subsidiaryMapper.toDomain);
   }
@@ -54,7 +56,9 @@ export class DrizzleSubsidiaryRepository implements SubsidiaryRepository {
         organizationId: team.organizationId,
       })
       .from(team)
-      .orderBy(asc(team.name));
+      // The id breaks ties: /api/directory pages this list one fresh read at a
+      // time, and rows sharing a name could otherwise swap across a page boundary.
+      .orderBy(asc(team.name), asc(team.id));
 
     if (rows.length === 0) return [];
 

@@ -39,7 +39,10 @@ export class DrizzlePersonRepository implements PersonRepository {
         updatedAt: user.updatedAt,
       })
       .from(user)
-      .orderBy(asc(user.name));
+      // The id breaks ties: /api/directory/dashboard pages this list one fresh
+      // read at a time, and people sharing a name could otherwise swap across a
+      // page boundary.
+      .orderBy(asc(user.name), asc(user.id));
 
     return rows.map(personMapper.toDomain);
   }

@@ -34,7 +34,10 @@ service. Read this before adding or changing an endpoint.
   refused. The endpoint's `defaultSort` follows the request's sort, and a field is
   sorted by once (the first mention wins). Several collections on one URL take a `prefix`
   (`teamsPage`, `teamsLimit`). `pageCollection` only slices: an in-memory listing applies the
-  parsed search, filters and sort itself first, or it accepts a `sort` it ignores. A table listing
+  parsed search, filters and sort itself first, or it accepts a `sort` it ignores. Every page is a
+  fresh read, so the rows `pageCollection` slices must come back in one total order: end the
+  repository's `orderBy` with a unique column (`asc(team.name), asc(team.id)`), or rows that
+  share a name can trade places between reads and one is listed twice, another never. A table listing
   can use `collectionOver` (`platform/database/collection.ts`), which does all of it in SQL.
 - **Auth on every route.** `@Roles([...])` for a role-gated route, `@SessionOnly()` for any
   signed-in person (the handler must scope the result to that session), `@AllowAnonymous()` only
