@@ -43,9 +43,14 @@ test("an enqueued row leaves the dispatcher's bookkeeping to the column defaults
     expect(Object.keys(row)).not.toContain(column);
 
   expect(row).toMatchObject({
+    channel: "email",
     completedAt: null,
+    destination: "ada@example.com",
     error: null,
     idempotencyKey: "issue:ada",
+    key: "account.issued",
+    locale: "en",
+    payload: input.payload,
     secrets: { password: "hunter2-temporary" },
     status: "pending",
     templateId: "tpl_1",
@@ -102,7 +107,11 @@ test("a template row restores with its wording", () => {
 
   expect(template.version).toBe(3);
   expect(template.updatedAt).toBe(updatedAt);
+  expect(template.status).toBe("published");
+  expect(template.key).toBe("account.issued");
+  expect(template.locale).toBe("en");
   expect(template.wording).toMatchObject({
+    body: "Hello {{name}}, your password is {{password}}",
     channel: "email",
     secrets: ["password"],
     subject: "Welcome",
