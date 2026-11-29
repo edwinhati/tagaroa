@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 
 import {
   collectionRequest,
+  facetOptions,
   facetValues,
   parseCollectionSearch,
 } from "./collection-search";
@@ -23,6 +24,59 @@ test("keeps only the collection state the core service accepts", () => {
       "createdAt",
     ]),
   ).toEqual({});
+});
+
+test("a query the router parsed as a number is still a search, and bad pages and sorts are dropped", () => {
+  expect(parseCollectionSearch({ q: 2024 }, [])).toMatchObject({ q: "2024" });
+  expect(
+    parseCollectionSearch({ page: "2.5", size: "1000", sort: "key,,-" }, [
+      "key",
+    ]),
+  ).toEqual({
+    page: undefined,
+    q: undefined,
+    size: undefined,
+    sort: undefined,
+  });
+  expect(parseCollectionSearch({ q: "x".repeat(250) }, []).q).toHaveLength(200);
+});
+
+test("every known facet value is offered, counted zero when no bucket names it", () => {
+  expect(
+    facetOptions(
+      [
+        { count: 3, value: "failed" },
+        { count: 9, value: "unknown" },
+      ],
+      ["failed", "sent"],
+      (value) => value.toUpperCase(),
+    ),
+  ).toEqual([
+    { count: 3, label: "FAILED", value: "failed" },
+    { count: 0, label: "SENT", value: "sent" },
+  ]);
+  expect(facetOptions(undefined, ["sent"], String)).toEqual([
+    { count: 0, label: "sent", value: "sent" },
+  ]);
+});
+
+test("a request carries the page, sort, search and every chosen facet value", () => {
+  expect(
+    collectionRequest(
+      "/api/notifications/messages",
+      {
+        channel: ["sms"],
+        page: 3,
+        q: "ada lovelace",
+        size: 50,
+        sort: "-createdAt",
+        status: ["failed", "sent"],
+      },
+      DELIVERY_FACETS,
+    ),
+  ).toBe(
+    "/api/notifications/messages?limit=50&page=3&sort=-createdAt&q=ada+lovelace&channel=sms&status=failed&status=sent",
+  );
 });
 
 test("a facet keeps the values the service knows, and none is no filter", () => {
