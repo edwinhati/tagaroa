@@ -603,6 +603,52 @@ describe("AccessControlService", () => {
     });
   });
 
+  test("granting access the person already holds answers with it, unwritten and unaudited", async () => {
+    const trail = auditSpy();
+    const revoked: string[] = [];
+    const live = { ...assignment, expiresAt: new Date(NOW.getTime() + 1) };
+    const store = repository({
+      findActiveAssignment: async () => live,
+      revokeAssignment: async (id) => {
+        revoked.push(id);
+        return null;
+      },
+    });
+    const service = new AccessControlService(store.implementation, trail);
+
+    expect(
+      await service.grantAssignment(assignmentInput, actor(), NOW),
+    ).toEqual(live);
+    expect(store.granted).toHaveLength(0);
+    expect(revoked).toHaveLength(0);
+    expect(trail.record).not.toHaveBeenCalled();
+  });
+
+  test("an expired holding, even one ending this instant, is revoked by the actor and replaced", async () => {
+    const trail = auditSpy();
+    const revoked: unknown[][] = [];
+    const store = repository({
+      findActiveAssignment: async () => ({ ...assignment, expiresAt: NOW }),
+      revokeAssignment: async (...args) => {
+        revoked.push(args);
+        return null;
+      },
+    });
+    const service = new AccessControlService(store.implementation, trail);
+
+    const granted = await service.grantAssignment(
+      assignmentInput,
+      actor(),
+      NOW,
+    );
+
+    expect(revoked).toEqual([[assignment.id, "operator", NOW]]);
+    expect(store.granted).toHaveLength(1);
+    expect(granted.id).not.toBe(assignment.id);
+    expect(granted).toMatchObject({ grantedBy: "operator", revokedAt: null });
+    expect(trail.record).toHaveBeenCalledTimes(1);
+  });
+
   test("a grant that loses the unique-index race answers with the winner's row", async () => {
     let reads = 0;
     const trail = auditSpy();
