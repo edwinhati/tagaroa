@@ -776,7 +776,7 @@ test("an impersonated session cannot change access as the person it impersonates
 describe("effectivePermissions", () => {
   const scope = { organizationId: "subsidiary-1", teamId: "team-1" };
 
-  test("lists exactly the catalog permissions the person holds, in catalog order", async () => {
+  test("lists the catalog permissions the person holds, asking about each one", async () => {
     const held = new Set<PermissionKey>(["domain:administer"]);
     const asked: PermissionKey[] = [];
     const store = repository({
@@ -793,6 +793,17 @@ describe("effectivePermissions", () => {
       }),
     ).toEqual(["domain:administer"]);
     expect(asked).toEqual(Object.keys(PERMISSION_CATALOG) as PermissionKey[]);
+  });
+
+  test("a person who holds nothing gets an empty list", async () => {
+    const store = repository({ hasEffectivePermission: async () => false });
+    const service = new AccessControlService(store.implementation, audit);
+    expect(
+      await service.effectivePermissions({
+        ...scope,
+        operator: actor({ role: "user" }),
+      }),
+    ).toEqual([]);
   });
 
   test("a team from another subsidiary yields no permissions", async () => {
