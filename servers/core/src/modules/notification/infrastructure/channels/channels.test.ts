@@ -110,6 +110,10 @@ test("WhatsApp sends the approved template with its values in order", async () =
 
   const [url, init] = fetched.mock.calls[0] as [string, RequestInit];
   expect(url).toBe("https://graph.facebook.com/v21.0/1/messages");
+  expect(init.method).toBe("POST");
+  const headers = new Headers(init.headers);
+  expect(headers.get("authorization")).toBe("Bearer t");
+  expect(headers.get("content-type")).toBe("application/json");
   expect(JSON.parse(String(init.body))).toEqual({
     messaging_product: "whatsapp",
     template: {
