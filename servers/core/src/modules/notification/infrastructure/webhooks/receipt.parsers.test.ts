@@ -103,13 +103,14 @@ test("a Resend complaint suppresses as a complaint; sent and delayed only report
       type,
     })[0];
 
+  // Recorded as bounced, though the mail arrived: the address is not mailed again.
   expect(receipt("email.complained")).toMatchObject({
     status: "bounced",
     suppress: "complained",
   });
   for (const type of ["email.sent", "email.delivery_delayed"])
     expect(receipt(type)).toMatchObject({ status: "sent", suppress: null });
-  // An event Resend adds later is not guessed at.
+  // Events the queue does not act on, such as opens, report nothing.
   expect(receipt("email.opened")).toBeUndefined();
 });
 
@@ -122,7 +123,7 @@ test("a Resend recipient that is not a list leaves the destination unknown", () 
   ).toBeNull();
 });
 
-test("Twilio's legacy SMS fields and a bare STOP opt-out are read too", () => {
+test("Twilio's legacy SMS fields are read, and OptOutType=STOP on a failed callback is an opt-out", () => {
   expect(
     twilioReceipts({ OptOutType: "STOP", SmsSid: "SM1", SmsStatus: "failed" }),
   ).toEqual([
@@ -147,7 +148,7 @@ test("Twilio's legacy SMS fields and a bare STOP opt-out are read too", () => {
   expect(twilioReceipts({ MessageStatus: "failed", To: "+1" })).toEqual([]);
 });
 
-test("a failed WhatsApp delivery always suppresses; sent and id-less statuses report nothing", () => {
+test("an undeliverable WhatsApp number (131026) suppresses; sent and id-less statuses report nothing", () => {
   const statuses = (...rows: unknown[]) =>
     metaReceipts({ entry: [{ changes: [{ value: { statuses: rows } }] }] });
 
