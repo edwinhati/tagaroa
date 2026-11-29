@@ -371,6 +371,11 @@ export const createAuth = (repository: AuthRepository, config: AuthConfig) => {
       organization({
         allowUserToCreateOrganization: false,
         disableOrganizationDeletion: true,
+        // A subsidiary is a whole operating company, not a customer account, so
+        // it has no headcount cap; Better Auth's default refuses the 101st member.
+        // A number rather than Infinity: it is also the default LIMIT on
+        // Better Auth's member reads.
+        membershipLimit: Number.MAX_SAFE_INTEGER,
         teams: { defaultTeam: { enabled: false }, enabled: true },
       }),
       // Signs ID tokens and publishes /jwks. RS256 is the one algorithm every
