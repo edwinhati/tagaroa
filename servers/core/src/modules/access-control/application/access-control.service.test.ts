@@ -2,6 +2,7 @@ import { describe, expect, mock, setSystemTime, test } from "bun:test";
 
 import { ConflictException } from "@nestjs/common";
 import {
+  PERMISSION_CATALOG,
   type PermissionKey,
   type AccessAssignmentRecord,
   type AccessRoleRecord,
@@ -770,4 +771,38 @@ test("an impersonated session cannot change access as the person it impersonates
   expect(store.granted).toHaveLength(0);
   expect(store.elevations).toHaveLength(0);
   expect(trail.record).not.toHaveBeenCalled();
+});
+
+describe("effectivePermissions", () => {
+  const scope = { organizationId: "subsidiary-1", teamId: "team-1" };
+
+  test("lists exactly the catalog permissions the person holds, in catalog order", async () => {
+    const held = new Set<PermissionKey>(["domain:administer"]);
+    const asked: PermissionKey[] = [];
+    const store = repository({
+      hasEffectivePermission: async ({ permission }) => {
+        asked.push(permission);
+        return held.has(permission);
+      },
+    });
+    const service = new AccessControlService(store.implementation, audit);
+    expect(
+      await service.effectivePermissions({
+        ...scope,
+        operator: actor({ role: "user" }),
+      }),
+    ).toEqual(["domain:administer"]);
+    expect(asked).toEqual(Object.keys(PERMISSION_CATALOG) as PermissionKey[]);
+  });
+
+  test("a team from another subsidiary yields no permissions", async () => {
+    const store = repository({
+      hasEffectivePermission: async () => true,
+      teamOrganizationId: async () => "subsidiary-2",
+    });
+    const service = new AccessControlService(store.implementation, audit);
+    expect(
+      await service.effectivePermissions({ ...scope, operator: actor() }),
+    ).toEqual([]);
+  });
 });
