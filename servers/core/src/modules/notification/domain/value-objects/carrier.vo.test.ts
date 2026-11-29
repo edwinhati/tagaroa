@@ -10,7 +10,9 @@ describe("carrier", () => {
   });
 
   test("knows only the providers it carries", () => {
-    expect(isProviderName("meta")).toBe(true);
+    for (const provider of ["resend", "twilio", "meta"]) {
+      expect(isProviderName(provider)).toBe(true);
+    }
     // A webhook path segment is untrusted: channel names, credential names and
     // inherited object keys are not providers.
     for (const value of ["whatsapp", "email", "", "constructor", "__proto__"]) {

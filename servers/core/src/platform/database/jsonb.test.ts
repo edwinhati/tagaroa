@@ -22,11 +22,14 @@ describe("jsonb", () => {
   });
 
   test("passes through a value Bun already parsed", () => {
-    const value = { body: "Hello" };
+    // An array, not an object: parsing `[1]` again would give back `1`.
+    const value = [1];
     expect(table.payload.mapFromDriverValue(value)).toBe(value);
   });
 
-  test("keeps text that is not JSON rather than throwing on read", () => {
+  // Postgres never sends non-JSON text for jsonb, so this is a string value Bun
+  // already parsed; it must come back as it is rather than throw.
+  test("returns an already-parsed string that is not JSON as it is", () => {
     expect(table.payload.mapFromDriverValue("not json")).toBe("not json");
   });
 });
