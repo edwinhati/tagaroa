@@ -817,3 +817,36 @@ describe("effectivePermissions", () => {
     ).toEqual([]);
   });
 });
+
+describe("endBreakGlass", () => {
+  test("ends the elevation this session holds and records that it ended", async () => {
+    const endElevation = mock<AccessControlRepository["endElevation"]>(
+      async () => true,
+    );
+    const store = repository({ endElevation });
+    const trail = auditSpy();
+    const service = new AccessControlService(store.implementation, trail);
+
+    expect(await service.endBreakGlass("elevation-1", actor(), NOW)).toEqual({
+      ended: true,
+    });
+    // Keyed by the session, so one session cannot end another's elevation.
+    expect(endElevation).toHaveBeenCalledWith("elevation-1", "session-1", NOW);
+    expect(trail.record).toHaveBeenCalledWith({
+      actorId: "operator",
+      detail: "elevation-1",
+      type: "access.break-glass.ended",
+    });
+  });
+
+  test("an elevation this session does not hold, or already ended, is a 404, unaudited", async () => {
+    const store = repository({ endElevation: async () => false });
+    const trail = auditSpy();
+    const service = new AccessControlService(store.implementation, trail);
+
+    await expect(
+      service.endBreakGlass("elevation-1", actor(), NOW),
+    ).rejects.toThrow("Active emergency access not found.");
+    expect(trail.record).not.toHaveBeenCalled();
+  });
+});
