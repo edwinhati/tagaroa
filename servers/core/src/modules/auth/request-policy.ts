@@ -121,19 +121,25 @@ export const validatePersonalEmail = (path: string, body: unknown): void => {
   }
 
   // The workspace address itself would put the password in the one mailbox
-  // the person cannot open yet. An update carries no workspace address to
-  // compare against, so only issuing is checked.
-  const workspace = asObject(body)?.email;
-  if (
-    typeof workspace === "string" &&
-    workspace.trim().toLowerCase() === value.trim().toLowerCase()
-  ) {
-    throw new APIError("BAD_REQUEST", {
-      code: "PERSONAL_EMAIL_IS_WORKSPACE",
-      message:
-        "The personal email must differ from the workspace address the account signs in with",
-    });
-  }
+  // the person cannot open yet. Issuing carries it beside `data`; an update
+  // carries it in `data` only when it changes the sign-in address too, and
+  // `enforceAdminPolicy` checks an update against the stored account.
+  const workspace =
+    asObject(body)?.email ?? asObject(asObject(body)?.data)?.email;
+  if (sameAddress(workspace, value)) refusePersonalIsWorkspace();
+};
+
+const sameAddress = (a: unknown, b: unknown) =>
+  typeof a === "string" &&
+  typeof b === "string" &&
+  a.trim().toLowerCase() === b.trim().toLowerCase();
+
+const refusePersonalIsWorkspace = (): never => {
+  throw new APIError("BAD_REQUEST", {
+    code: "PERSONAL_EMAIL_IS_WORKSPACE",
+    message:
+      "The personal email must differ from the workspace address the account signs in with",
+  });
 };
 
 /** The account fields `apps/admin` edits; the rest have flows of their own. */
@@ -344,6 +350,22 @@ const enforceAdminPolicy = createAuthMiddleware(async (ctx) => {
   if (typeof userId !== "string") return;
   const target = await ctx.context.internalAdapter.findUserById(userId);
   if (!target) return;
+
+  // An edit may change only one of the two addresses: the other is the stored
+  // one, so a lone `personalEmail` equal to the sign-in address (or the
+  // reverse) is refused as an edit setting both would be.
+  const edited = asObject(asObject(ctx.body)?.data);
+  if (
+    ctx.path === "/admin/update-user" &&
+    edited &&
+    ("email" in edited || "personalEmail" in edited) &&
+    sameAddress(
+      edited.email ?? target.email,
+      edited.personalEmail ?? asObject(target)?.personalEmail,
+    )
+  ) {
+    refusePersonalIsWorkspace();
+  }
   const targetRole = asObject(target)?.role;
   const normalizedTargetRole =
     typeof targetRole === "string" ? targetRole : undefined;

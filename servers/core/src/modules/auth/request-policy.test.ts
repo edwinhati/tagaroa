@@ -82,6 +82,19 @@ test("requires a deliverable personal address when an account is issued", () => 
       data: { personalEmail: "" },
     }),
   ).toThrow("That is not a valid personal email address");
+  // An edit that moves both addresses carries the new sign-in one in `data`.
+  expect(() =>
+    validatePersonalEmail("/admin/update-user", {
+      data: { email: "ana@tagaroa.test", personalEmail: "Ana@Tagaroa.test" },
+      userId: "u",
+    }),
+  ).toThrow("must differ from the workspace address");
+  expect(() =>
+    validatePersonalEmail("/admin/update-user", {
+      data: { email: "ana@tagaroa.test", personalEmail: "ana@personal.test" },
+      userId: "u",
+    }),
+  ).not.toThrow();
 
   // A route that carries no personal address is not this hook's business.
   expect(() =>
