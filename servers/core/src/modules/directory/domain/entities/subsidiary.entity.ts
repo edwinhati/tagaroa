@@ -35,9 +35,9 @@ export interface TeamProps {
 /**
  * A team inside a subsidiary, carrying its people.
  *
- * The team's name is what admits someone to a working domain — `admit()` in
- * `@repo/shell` matches it against the domain registry — so a team is a
- * membership list and an access rule at once.
+ * Its name admits nobody: a working domain is reached through the domain bound
+ * to the team (`PUT /access-control/teams/:teamId/domain`), whose slug
+ * `admit()` in `@repo/shell` reads from `GET /access-control/domains`.
  */
 export class Team {
   private constructor(private readonly props: TeamProps) {}

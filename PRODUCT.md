@@ -102,8 +102,9 @@ nobody mistakes it for their own work):
   also ends every session they hold; make or unmake an admin; revoke every session; ban and
   lift a ban.
 - **Subsidiaries** — the operating companies, the teams inside them, and who is in each.
-  This is where the workspace's domain rule is decided: a team named after a domain puts
-  that domain on its members' rule, and a team named after nothing is marked as such.
+  This is where the workspace's domain rule is decided: each team is bound to the one domain
+  it opens, or to none, and that binding puts the domain on its members' rule. A team's name
+  decides nothing.
 
 Out of scope for v1 here: creating a subsidiary or a team (both are company facts, made in
 the core service), impersonation, an audit log, and a session list per person. Hiding is not
