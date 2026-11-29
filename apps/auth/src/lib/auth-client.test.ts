@@ -40,4 +40,20 @@ describe("postSignInTarget", () => {
     );
     expect(postSignInTarget("http://[")).toBe("http://localhost:3000");
   });
+
+  test("a scheme-less allowlist entry trusts nothing, not every opaque origin", () => {
+    // `new URL("localhost:3002").origin` is "null", as is a `javascript:` URL's.
+    const configured = process.env.VITE_TRUSTED_REDIRECT_ORIGINS;
+    process.env.VITE_TRUSTED_REDIRECT_ORIGINS = "localhost:3002";
+    try {
+      expect(postSignInTarget("javascript:alert(document.cookie)")).toBe(
+        "http://localhost:3000",
+      );
+      expect(postSignInTarget("data:text/html,<script>1</script>")).toBe(
+        "http://localhost:3000",
+      );
+    } finally {
+      process.env.VITE_TRUSTED_REDIRECT_ORIGINS = configured;
+    }
+  });
 });

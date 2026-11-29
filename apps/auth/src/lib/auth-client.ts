@@ -34,7 +34,10 @@ export const authClient = createWorkspaceAuthClient(authBaseURL());
 const originOf = (value: string | undefined): string | undefined => {
   if (!value) return undefined;
   try {
-    return new URL(value).origin;
+    // An opaque origin ("localhost:3002" parsed as a scheme, `javascript:`)
+    // reads as "null" for every such URL alike, so it can never name a trusted one.
+    const { origin } = new URL(value);
+    return origin === "null" ? undefined : origin;
   } catch {
     return undefined;
   }
