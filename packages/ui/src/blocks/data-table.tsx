@@ -478,8 +478,16 @@ export function DataTableSelectionCell({
   );
 }
 
-const csvCell = (value: unknown) =>
-  `"${String(value ?? "").replaceAll('"', '""')}"`;
+// Text a spreadsheet would run as a formula: `=HYPERLINK(...)` as a display
+// name. A leading `'` keeps it text (OWASP CSV injection). Numbers stay numbers.
+const FORMULA_START = /^[=+\-@\t\r]/;
+
+const csvCell = (value: unknown) => {
+  const text = String(value ?? "");
+  const safe =
+    typeof value === "string" && FORMULA_START.test(text) ? `'${text}` : text;
+  return `"${safe.replaceAll('"', '""')}"`;
+};
 
 export function toCsv(rows: readonly Record<string, unknown>[]): string {
   const columns = [...new Set(rows.flatMap((row) => Object.keys(row)))];

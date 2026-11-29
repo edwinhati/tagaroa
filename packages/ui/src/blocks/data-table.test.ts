@@ -17,6 +17,31 @@ test("toCsv preserves commas, quotes, and sparse fields", () => {
   );
 });
 
+test("toCsv keeps text that starts like a formula as text", () => {
+  expect(
+    toCsv([
+      { name: '=HYPERLINK("http://x","y")' },
+      { name: "+1" },
+      { name: "-2" },
+      { name: "@SUM(A1)" },
+      { name: "\tTab" },
+      { name: -3 },
+      { name: "Ada = admin" },
+    ]),
+  ).toBe(
+    [
+      '"name"',
+      `"'=HYPERLINK(""http://x"",""y"")"`,
+      `"'+1"`,
+      `"'-2"`,
+      `"'@SUM(A1)"`,
+      `"'\tTab"`,
+      '"-3"',
+      '"Ada = admin"',
+    ].join("\n"),
+  );
+});
+
 test("selection controls and loading state carry accessible names", () => {
   const markup = renderToStaticMarkup(
     createElement("div", null, [
