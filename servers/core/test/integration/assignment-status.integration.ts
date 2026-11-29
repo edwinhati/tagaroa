@@ -18,7 +18,7 @@ setDefaultTimeout(60_000);
  */
 const run = crypto.randomUUID().slice(0, 8);
 const id = (name: string) => `${name}-${run}`;
-const USERS = ["ok", "nomfa", "outsider", "teamless"].map(id);
+const USERS = ["ok", "nomfa", "offteam", "outsider", "teamless"].map(id);
 const ROLES = ["active", "archived", "plain"].map(id);
 let client: SQL;
 let repository: DrizzleAccessControlRepository;
@@ -30,12 +30,12 @@ beforeAll(async () => {
     drizzle({ client }) as unknown as Database,
   );
   for (const user of USERS) {
-    const mfa = user === id("ok") || user === id("outsider");
+    const mfa = [id("ok"), id("offteam"), id("outsider")].includes(user);
     await client`insert into auth."user" (id, name, email, two_factor_enabled, created_at, updated_at) values (${user}, ${user}, ${`${user}@tagaroa.test`}, ${mfa}, now(), now())`;
   }
   await client`insert into auth.organization (id, name, slug, created_at) values (${id("org")}, 'Org', ${id("org")}, now())`;
   await client`insert into auth.team (id, organization_id, name, created_at) values (${id("team")}, ${id("org")}, 'Team', now())`;
-  for (const user of [id("ok"), id("nomfa"), id("teamless")]) {
+  for (const user of [id("ok"), id("nomfa"), id("offteam"), id("teamless")]) {
     await client`insert into auth.member (id, user_id, organization_id, role, created_at) values (${`m-${user}`}, ${user}, ${id("org")}, 'member', now())`;
   }
   await client`insert into auth.team_member (id, user_id, team_id) values (${id("tm")}, ${id("ok")}, ${id("team")})`;
@@ -63,6 +63,8 @@ beforeAll(async () => {
   await grant("left-subsidiary", "outsider", "active", true);
   await grant("left-team", "teamless", "active", true);
   await grant("mfa-required", "nomfa", "active", false);
+  // Clears every rung but the team: a second factor and the subsidiary.
+  await grant("off-team", "offteam", "active", true);
 });
 
 afterAll(async () => {
@@ -87,6 +89,7 @@ test("each assignment reports the first reason it no longer works", async () => 
     "left-subsidiary": "left-subsidiary",
     "left-team": "left-team",
     "mfa-required": "mfa-required",
+    "off-team": "left-team",
     revoked: "revoked",
     "unprivileged-without-mfa": null,
     works: null,
@@ -99,6 +102,35 @@ test("an active assignment is exactly one with no inactive reason", async () => 
     row.id.endsWith(`-${run}`),
   );
   for (const row of rows) expect(row.active).toBe(row.inactiveReason === null);
+});
+
+/**
+ * `hasEffectivePermission` is the same ladder asked as one SQL question, and it
+ * is what `@RequiresPermission` actually runs, so the two must agree.
+ */
+const allowed = (user: string, team: boolean) =>
+  repository.hasEffectivePermission({
+    at: new Date(),
+    organizationId: id("org"),
+    permission: "domain:administer",
+    teamId: team ? id("team") : null,
+    userId: id(user),
+  });
+
+test("an org-wide grant reaches the subsidiary and every team in it", async () => {
+  expect(await allowed("ok", false)).toBe(true);
+  expect(await allowed("ok", true)).toBe(true);
+});
+
+test("a team grant needs the team, and never reaches the whole subsidiary", async () => {
+  expect(await allowed("offteam", true)).toBe(false);
+  expect(await allowed("offteam", false)).toBe(false);
+});
+
+test("no permission without the subsidiary, a live grant, or a second factor", async () => {
+  expect(await allowed("outsider", false)).toBe(false);
+  expect(await allowed("outsider", true)).toBe(false);
+  expect(await allowed("nomfa", false)).toBe(false);
 });
 
 test("unrevoked leaves out only the revoked grant", async () => {
