@@ -1,4 +1,4 @@
-import { expect, mock, test } from "bun:test";
+import { afterAll, expect, mock, test } from "bun:test";
 
 type Answer = { data?: unknown; error?: { message?: string } | null };
 
@@ -8,7 +8,10 @@ const listed = [
   { id: "b", token: "other" },
 ];
 
-// Better Auth's client is a proxy that cannot be stubbed in place.
+// Better Auth's client is a proxy that cannot be stubbed in place. A module mock
+// lasts for the whole Bun process, so the real one goes back after this file.
+const real = { ...(await import("@repo/shell/auth-client")) };
+afterAll(() => void mock.module("@repo/shell/auth-client", () => real));
 void mock.module("@repo/shell/auth-client", () => ({
   authClient: {
     getSession: async () => session(),
