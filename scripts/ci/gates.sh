@@ -19,7 +19,9 @@
 #   Nothing is printed when core keeps its version, or for the first release
 #   (no prod version): its database is empty and its .env set up by hand.
 set -euo pipefail
-non_additive='drop (table|column|schema|index|constraint)|rename|alter column|truncate|delete from|set not null|alter table .* type '
+# Any DROP (a trigger or function as much as a table), and CREATE OR REPLACE,
+# which overwrites a definition the previous image ran against.
+non_additive='(^|[^a-z0-9_])drop[[:space:]]|create or replace|rename|alter column|truncate|delete from|set not null|alter table .* type '
 
 case ${1:-} in
   range)

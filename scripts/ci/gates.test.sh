@@ -38,6 +38,12 @@ destructive=$(commit 'destructive')
 fails bash "$gates" migrations "$v020" "$destructive"
 grep -q '0002_dedup.sql changes or removes existing schema' out
 git reset -q --hard "$v020"
+for statement in 'DROP TRIGGER revoke_access ON "a";' 'DROP FUNCTION revoke();' 'CREATE OR REPLACE FUNCTION revoke() RETURNS trigger AS $$ BEGIN RETURN NULL; END $$ LANGUAGE plpgsql;'; do
+  printf '%s\n' "$statement" > servers/core/drizzle/0002_weaken.sql
+  fails bash "$gates" migrations "$v020" "$(commit "$statement")"
+  grep -q '0002_weaken.sql changes or removes existing schema' out
+  git reset -q --hard "$v020"
+done
 printf -- '-- migration-guard: allow  \nDELETE FROM "a";\n' > servers/core/drizzle/0002_dedup.sql
 fails bash "$gates" migrations "$v020" "$(commit 'empty reason')"
 git reset -q --hard "$v020"
