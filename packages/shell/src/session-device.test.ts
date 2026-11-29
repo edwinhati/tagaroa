@@ -72,6 +72,7 @@ describe("parseUserAgent", () => {
       "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 EdgiOS/120.0.0.0 Mobile/15E148 Safari/604.1";
     expect(parseUserAgent(ua).label).toBe("Edge on iPhone");
   });
+
   test("Chrome on iPhone, which names itself CriOS", () => {
     const ua =
       "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/120.0.6099.119 Mobile/15E148 Safari/604.1";
@@ -102,7 +103,7 @@ describe("parseUserAgent", () => {
     });
   });
 
-  test("an unrecognised agent shows itself, cut at 48 characters", () => {
+  test("an unrecognised agent shows itself trimmed; past 48 characters it is cut to 45 and …", () => {
     expect(parseUserAgent("  curl/8.4.0  ")).toEqual({
       browser: null,
       platform: null,
@@ -112,6 +113,7 @@ describe("parseUserAgent", () => {
     const { label } = parseUserAgent(long);
     expect(label).toBe(`${long.slice(0, 45)}…`);
     expect(parseUserAgent("x".repeat(48)).label).toBe("x".repeat(48));
+    expect(parseUserAgent("x".repeat(49)).label).toBe(`${"x".repeat(45)}…`);
   });
 
   test("whitespace alone is an unknown device", () => {
