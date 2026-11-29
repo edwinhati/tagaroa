@@ -1,6 +1,10 @@
 import { describe, expect, test } from "bun:test";
 
-import { ConflictException, NotFoundException } from "@nestjs/common";
+import {
+  BadRequestException,
+  ConflictException,
+  NotFoundException,
+} from "@nestjs/common";
 import type { TemplateStatus } from "@repo/contracts/notifications";
 
 import type { AuditTrail } from "../../../audit/application/audit.facade";
@@ -226,9 +230,9 @@ describe("listing filters", () => {
   });
 
   test("a value the filter does not know is a 400, not an empty page", async () => {
-    await expect(filtered({ channel: "fax" })).rejects.toThrow(
-      "fax is not a valid channel filter.",
-    );
+    const outcome = await filtered({ channel: "fax" }).catch((e) => e);
+    expect(outcome).toBeInstanceOf(BadRequestException);
+    expect(outcome.message).toBe("fax is not a valid channel filter.");
   });
 });
 
@@ -243,10 +247,15 @@ const draft = {
 };
 
 const auditLog = () => {
-  const audited: { detail?: string | null; type: string }[] = [];
+  type Event = { actorId?: string; detail?: string | null; type: string };
+  const audited: Event[] = [];
   const audit = {
-    record: async (event: { detail?: string | null; type: string }) => {
-      audited.push({ detail: event.detail, type: event.type });
+    record: async (event: Event) => {
+      audited.push({
+        actorId: event.actorId,
+        detail: event.detail,
+        type: event.type,
+      });
     },
   } as unknown as AuditTrail;
   return { audit, audited };
@@ -256,20 +265,26 @@ describe("CreateTemplateUseCase", () => {
   test("numbers the draft after the highest version its wording has reached", async () => {
     const { audit, audited } = auditLog();
     const created: number[] = [];
+    const asked: string[][] = [];
     const templates = {
       create: async (_draft: unknown, version: number) => {
         created.push(version);
         return "t4";
       },
-      highestVersion: async () => 3,
+      highestVersion: async (key: string, channel: string, locale: string) => {
+        asked.push([key, channel, locale]);
+        return 3;
+      },
     } as unknown as TemplateRepository;
 
     expect(
       await new CreateTemplateUseCase(templates, audit).execute(draft, "op"),
     ).toEqual({ id: "t4", version: 4 });
+    expect(asked).toEqual([["account.issued", "email", "en"]]);
     expect(created).toEqual([4]);
     expect(audited).toEqual([
       {
+        actorId: "op",
         detail: "account.issued:email:en:v4",
         type: "notification.template.created",
       },
@@ -311,13 +326,14 @@ describe("DeleteTemplateUseCase", () => {
     await new DeleteTemplateUseCase(templates, audit).execute("t1", "op");
     expect(audited).toEqual([
       {
+        actorId: "op",
         detail: "account.a:email:en:v2",
         type: "notification.template.deleted",
       },
     ]);
   });
 
-  test("nothing deleted, a published version or a missing id, is a 404, unaudited", async () => {
+  test("nothing deleted (the repository found no draft by that id) is a 404, unaudited", async () => {
     const { audit, audited } = auditLog();
     const templates = {
       deleteDraft: async () => undefined,

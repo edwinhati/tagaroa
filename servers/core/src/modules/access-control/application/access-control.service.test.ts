@@ -839,7 +839,7 @@ describe("endBreakGlass", () => {
     });
   });
 
-  test("an elevation this session does not hold, or already ended, is a 404, unaudited", async () => {
+  test("an elevation the repository could not end for this session is a 404, unaudited", async () => {
     const store = repository({ endElevation: async () => false });
     const trail = auditSpy();
     const service = new AccessControlService(store.implementation, trail);
