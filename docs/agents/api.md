@@ -38,7 +38,8 @@ service. Read this before adding or changing an endpoint.
   fresh read, so the rows `pageCollection` slices must come back in one total order: end the
   repository's `orderBy` with a unique column (`asc(team.name), asc(team.id)`), or rows that
   share a name can trade places between reads and one is listed twice, another never. A table listing
-  can use `collectionOver` (`platform/database/collection.ts`), which does all of it in SQL.
+  can use `collectionOver` (`platform/database/collection.ts`), which does all of it in SQL; its
+  `unique` column (the primary key) is sorted by last for the same reason.
 - **Auth on every route.** `@Roles([...])` for a role-gated route, `@SessionOnly()` for any
   signed-in person (the handler must scope the result to that session), `@AllowAnonymous()` only
   for a public route or a signed webhook. See `docs/agents/authorization.md`.

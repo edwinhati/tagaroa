@@ -66,6 +66,7 @@ const SUPPRESSIONS = collectionOver<{
     createdAt: notificationSuppression.createdAt,
     destination: notificationSuppression.destination,
   },
+  unique: notificationSuppression.id,
 });
 
 const FIXTURES = [
@@ -258,6 +259,40 @@ describe("paging and ordering", () => {
       sms: 1,
       whatsapp: 1,
     });
+  });
+});
+
+describe("rows the sort leaves tied", () => {
+  test("are each listed on exactly one page", async () => {
+    const tied = `tied.${TOKEN}`;
+    const ids = Array.from({ length: 30 }, (_, index) => `${tied}-${index}`);
+    // One statement: every row shares `created_at`, as one transaction's do.
+    await database.insert(notificationSuppression).values(
+      ids.map((id) => ({
+        channel: "email" as const,
+        createdAt: new Date(Date.UTC(2026, 0, 3)),
+        destination: id,
+        id,
+        reason: "bounced" as const,
+      })),
+    );
+    try {
+      const listed: string[] = [];
+      for (let number = 1; number <= 10; number += 1) {
+        const collection = await page({
+          limit: "3",
+          page: String(number),
+          q: tied,
+          sort: "channel",
+        });
+        listed.push(...collection.data.map((row) => row.id));
+      }
+      expect(listed).toEqual([...ids].sort());
+    } finally {
+      await database
+        .delete(notificationSuppression)
+        .where(like(notificationSuppression.id, `${tied}-%`));
+    }
   });
 });
 
