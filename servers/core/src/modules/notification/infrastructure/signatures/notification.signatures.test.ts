@@ -67,6 +67,27 @@ test("rejects a replayed Resend request", () => {
   ).toBe(false);
 });
 
+test("a Resend timestamp is good for five minutes either way, and must be a number", () => {
+  const payload = '{"type":"email.delivered"}';
+  const at = (offsetSeconds: number) =>
+    String(Math.floor(now.getTime() / 1000) + offsetSeconds);
+  const verify = (timestamp: string) =>
+    verifySvixSignature({
+      id: "msg_1",
+      now,
+      payload,
+      secret: SVIX_SECRET,
+      signature: svixHeader("msg_1", timestamp, payload),
+      timestamp,
+    });
+
+  expect(verify(at(-300))).toBe(true);
+  expect(verify(at(300))).toBe(true);
+  expect(verify(at(-301))).toBe(false);
+  expect(verify(at(301))).toBe(false);
+  expect(verify("soon")).toBe(false);
+});
+
 test("accepts Twilio's URL-and-sorted-fields signature", () => {
   const url = "https://api.example.com/api/notifications/webhooks/twilio";
   const params = { MessageSid: "SM1", MessageStatus: "delivered" };
