@@ -125,7 +125,7 @@ describe("ending access", () => {
       () => endEmergencyAccess("elevation-1"),
       "/api/access-control/break-glass/elevation-1",
     ],
-  ])("%s deletes its record and sends no body", async (_, call, path) => {
+  ])("%s sends a bodiless DELETE and sends no body", async (_, call, path) => {
     // A 204 has no body to read; the call must still resolve.
     fetcher = stubFetch(new Response(null, { status: 204 }));
 
