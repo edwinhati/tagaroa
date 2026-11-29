@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 
 import type { Database } from "../../platform/database/database.module";
-import type { SendInput } from "../notification/application/use-cases/send-notification.use-case";
+import type { SendInput } from "../notification/application/notification.facade";
 import {
   issuedNotification,
   OnboardingHook,
@@ -126,8 +126,11 @@ const hookWith = (
       return (await send(input)) as never;
     },
   });
-  (hook as unknown as { logger: { error: (line: string) => void } }).logger = {
-    error: (line) => logged.push(line),
+  // Every argument, as Nest writes them: a stack starts with the error's message.
+  (
+    hook as unknown as { logger: { error: (...args: unknown[]) => void } }
+  ).logger = {
+    error: (...args) => logged.push(args.map(String).join(" ")),
   };
   return { hook, logged, reads: () => reads, sent };
 };
@@ -261,7 +264,7 @@ test("a reissued password goes to the personal address on file, every time", asy
   }
 });
 
-test("a refused password reset sends nothing and reads nothing", async () => {
+test("a refused password reset, or one naming no user, sends nothing and reads nothing", async () => {
   const account = {
     email: "ada@tagaroa.com",
     name: "Ada",
