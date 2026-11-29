@@ -1,4 +1,5 @@
 import { WORKSPACE_URL } from "@repo/shell/urls";
+import { useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useState } from "react";
 
@@ -41,6 +42,7 @@ const linkClass = "underline hover:text-[color:var(--sea)]";
 
 function SignOut() {
   const { back, signedIn } = Route.useLoaderData();
+  const queryClient = useQueryClient();
   const [signedOut, setSignedOut] = useState(!signedIn);
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState<string | undefined>();
@@ -48,7 +50,7 @@ function SignOut() {
   async function signOut() {
     setPending(true);
     setFailure(undefined);
-    const failed = await signOutHere();
+    const failed = await signOutHere(queryClient);
     if (failed) {
       setPending(false);
       setFailure(failed);
