@@ -95,3 +95,85 @@ test("reads WhatsApp statuses out of Meta's nesting", () => {
     },
   ]);
 });
+
+test("a Resend complaint suppresses as a complaint; sent and delayed only report sent", () => {
+  const receipt = (type: string) =>
+    resendReceipts({
+      data: { email_id: "re_1", to: ["ada@example.com"] },
+      type,
+    })[0];
+
+  expect(receipt("email.complained")).toMatchObject({
+    status: "bounced",
+    suppress: "complained",
+  });
+  for (const type of ["email.sent", "email.delivery_delayed"])
+    expect(receipt(type)).toMatchObject({ status: "sent", suppress: null });
+  // An event Resend adds later is not guessed at.
+  expect(receipt("email.opened")).toBeUndefined();
+});
+
+test("a Resend recipient that is not a list leaves the destination unknown", () => {
+  expect(
+    resendReceipts({
+      data: { email_id: "re_1", to: "ada@example.com" },
+      type: "email.bounced",
+    })[0]?.destination,
+  ).toBeNull();
+});
+
+test("Twilio's legacy SMS fields and a bare STOP opt-out are read too", () => {
+  expect(
+    twilioReceipts({ OptOutType: "STOP", SmsSid: "SM1", SmsStatus: "failed" }),
+  ).toEqual([
+    {
+      destination: null,
+      providerId: "SM1",
+      status: "bounced",
+      suppress: "opted-out",
+    },
+  ]);
+  expect(
+    twilioReceipts({ MessageSid: "SM2", MessageStatus: "delivered", To: "+1" }),
+  ).toEqual([
+    {
+      destination: "+1",
+      providerId: "SM2",
+      status: "delivered",
+      suppress: null,
+    },
+  ]);
+  // Without an id there is no message to match.
+  expect(twilioReceipts({ MessageStatus: "failed", To: "+1" })).toEqual([]);
+});
+
+test("a failed WhatsApp delivery always suppresses; sent and id-less statuses report nothing", () => {
+  const statuses = (...rows: unknown[]) =>
+    metaReceipts({ entry: [{ changes: [{ value: { statuses: rows } }] }] });
+
+  expect(
+    statuses({
+      errors: [{ code: 131026 }],
+      id: "wamid.1",
+      recipient_id: "628110",
+      status: "failed",
+    }),
+  ).toEqual([
+    {
+      destination: "+628110",
+      providerId: "wamid.1",
+      status: "bounced",
+      suppress: "failed",
+    },
+  ]);
+  expect(
+    statuses({ id: "wamid.2", recipient_id: "628110", status: "sent" }),
+  ).toEqual([]);
+  expect(statuses({ recipient_id: "628110", status: "delivered" })).toEqual([]);
+  // Only a bare WhatsApp ID gains a `+`; anything else is kept as reported.
+  expect(
+    statuses({ id: "wamid.3", recipient_id: "+628110", status: "delivered" })[0]
+      ?.destination,
+  ).toBe("+628110");
+  expect(metaReceipts({ entry: "nonsense" })).toEqual([]);
+});
