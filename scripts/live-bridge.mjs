@@ -951,23 +951,29 @@ $('connect').onclick=async()=>{await fetch('/api/connect',{method:'POST',headers
 const fromLoopback = (address = "") =>
   address === "::1" || /^(::ffff:)?127\./.test(address);
 
+const LOCAL_HOSTNAMES = ["localhost", "127.0.0.1", "[::1]"];
+const isLocalUrl = (value) => {
+  try {
+    const url = new URL(value);
+    return url.protocol === "http:" && LOCAL_HOSTNAMES.includes(url.hostname);
+  } catch {
+    return false;
+  }
+};
+
 const server = createServer(async (request, response) => {
-  if (!fromLoopback(request.socket.remoteAddress)) {
+  // A rebound DNS name reaches this socket from the browser's own loopback,
+  // and a same-origin GET carries no Origin, so the Host is what tells it apart.
+  if (
+    !fromLoopback(request.socket.remoteAddress) ||
+    !isLocalUrl(`http://${request.headers.host ?? ""}`)
+  ) {
     json(response, 403, { error: "Local connections only" });
     return;
   }
   const origin = request.headers.origin;
   if (origin) {
-    let allowed = false;
-    try {
-      const url = new URL(origin);
-      allowed =
-        url.protocol === "http:" &&
-        ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
-    } catch {
-      // Reject malformed origins below.
-    }
-    if (!allowed) {
+    if (!isLocalUrl(origin)) {
       json(response, 403, { error: "Wrong origin" });
       return;
     }
