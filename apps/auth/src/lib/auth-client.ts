@@ -70,6 +70,10 @@ export function postSignInTarget(redirect?: string): string {
   if (!redirect) return fallback;
   try {
     const target = new URL(redirect, window.location.origin);
+    // Only a page load: a `blob:` URL carries its creator's origin, and no other
+    // scheme is somewhere to send a signed-in operator.
+    if (target.protocol !== "http:" && target.protocol !== "https:")
+      return fallback;
     return trustedRedirectOrigins().includes(target.origin)
       ? target.toString()
       : fallback;
