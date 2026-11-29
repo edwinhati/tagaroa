@@ -314,6 +314,15 @@ test("subsidiaries, teams, positions, scoped assignments and emergency access pe
       })
     ).status,
   ).toBe(400);
+  // The group scope is keyed "group"; a subsidiary of that id is not it.
+  expect(
+    (
+      await send(
+        `/api/directory/positions/subsidiaries/group/${userId}`,
+        "DELETE",
+      )
+    ).status,
+  ).toBe(404);
   expect((await send(positionPath, "DELETE")).status).toBe(200);
   const own = `/api/access-control/me?organizationId=${organizationId}&teamId=${teamId}`;
   expect((await (await send(own, "GET")).json()).data.permissions).toEqual([]);
