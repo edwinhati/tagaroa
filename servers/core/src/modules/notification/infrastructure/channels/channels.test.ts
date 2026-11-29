@@ -90,3 +90,58 @@ test("Twilio sends a messaging service SID as one, and a number as From", async 
   expect(form(1).get("From")).toBe("+1555");
   expect(form(1).has("MessagingServiceSid")).toBe(false);
 });
+
+test("WhatsApp sends the approved template with its values in order", async () => {
+  const fetched = spyOn(globalThis, "fetch").mockImplementation((async () =>
+    Response.json({
+      messages: [{ id: "wamid.1" }],
+    })) as unknown as typeof fetch);
+  const whatsapp = {
+    ...message,
+    channel: "whatsapp" as const,
+    destination: "+15550101",
+    locale: "id",
+    payload: { body: "account_issued", subject: null, variables: ["Ada", "x"] },
+  };
+
+  await expect(senders.WhatsApp(whatsapp)).resolves.toEqual({
+    providerId: "wamid.1",
+  });
+
+  const [url, init] = fetched.mock.calls[0] as [string, RequestInit];
+  expect(url).toBe("https://graph.facebook.com/v21.0/1/messages");
+  expect(JSON.parse(String(init.body))).toEqual({
+    messaging_product: "whatsapp",
+    template: {
+      components: [
+        {
+          parameters: [
+            { text: "Ada", type: "text" },
+            { text: "x", type: "text" },
+          ],
+          type: "body",
+        },
+      ],
+      language: { code: "id" },
+      name: "account_issued",
+    },
+    to: "+15550101",
+    type: "template",
+  });
+});
+
+test("WhatsApp sends no body component for a template without values, and tolerates a reply without an id", async () => {
+  const fetched = spyOn(globalThis, "fetch").mockImplementation((async () =>
+    Response.json({})) as unknown as typeof fetch);
+  const whatsapp = {
+    ...message,
+    channel: "whatsapp" as const,
+    payload: { body: "hello_world", subject: null, variables: [] },
+  };
+
+  await expect(senders.WhatsApp(whatsapp)).resolves.toEqual({
+    providerId: null,
+  });
+  const init = fetched.mock.calls[0]![1] as RequestInit;
+  expect(JSON.parse(String(init.body)).template.components).toEqual([]);
+});
