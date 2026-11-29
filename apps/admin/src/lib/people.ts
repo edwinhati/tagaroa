@@ -122,7 +122,13 @@ async function readEveryPerson(): Promise<Person[]> {
 
   while (true) {
     const page = await read<{ total: number; users: Person[] }>(
-      () => authClient.admin.listUsers({ query: { limit, offset } }),
+      // Without `sortBy` the adapter sends no ORDER BY, and offset pages over
+      // an unordered read can repeat one account and skip another. The id is
+      // unique, so every page boundary falls in the same place.
+      () =>
+        authClient.admin.listUsers({
+          query: { limit, offset, sortBy: "id", sortDirection: "asc" },
+        }),
       (data) => {
         const document =
           data && typeof data === "object"

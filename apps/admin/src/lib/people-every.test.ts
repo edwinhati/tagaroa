@@ -13,7 +13,12 @@ const person = (index: number) =>
     name: `Person ${index}`,
   }) satisfies Person;
 
-type Page = { limit: number; offset: number };
+type Page = {
+  limit: number;
+  offset: number;
+  sortBy?: string;
+  sortDirection?: string;
+};
 type Answer = { data?: unknown; error?: { message?: string } | null };
 
 let listUsers = mock((_page: Page): Answer => ({}));
@@ -66,6 +71,15 @@ test("reads every page, and stops at the short one", async () => {
   expect(people).toHaveLength(230);
   expect(new Set(people.map((p) => p.id)).size).toBe(230);
   expect(offsets()).toEqual([0, 100, 200]);
+});
+
+test("every page is read in one unique order, so offsets neither repeat nor skip anyone", async () => {
+  stub(group(230));
+  await readEveryone();
+  for (const [page] of listUsers.mock.calls) {
+    expect(page.sortBy).toBe("id");
+    expect(page.sortDirection).toBe("asc");
+  }
 });
 
 test("a last page that is full stops on the total, without asking for an empty one", async () => {
