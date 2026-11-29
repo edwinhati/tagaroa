@@ -472,6 +472,25 @@ describe("assignment expiry and revocation", () => {
       expect(trail.record).not.toHaveBeenCalled();
     }
   });
+
+  test("an assignment revoked between the read and the write is not audited as changed", async () => {
+    // Read while active; the guarded update then matches nothing because a
+    // concurrent revoke landed first.
+    const update = mock<AccessControlRepository["updateAssignmentExpiry"]>(
+      async () => null,
+    );
+    const store = repository({
+      listAssignments: async () => [assignment],
+      updateAssignmentExpiry: update,
+    });
+    const trail = auditSpy();
+    const service = new AccessControlService(store.implementation, trail);
+    await expect(
+      service.updateAssignmentExpiry(assignment.id, null, actor(), NOW),
+    ).rejects.toThrow("Assignment not found");
+    expect(update).toHaveBeenCalledWith(assignment.id, null);
+    expect(trail.record).not.toHaveBeenCalled();
+  });
 });
 
 test("can delegates the exact permission and scope with the decision time", async () => {

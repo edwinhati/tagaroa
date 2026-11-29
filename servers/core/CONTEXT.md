@@ -111,6 +111,8 @@ Three things about the shape are worth knowing before adding to it:
   retained when it expires, is revoked, loses membership, or no longer meets MFA policy,
   but no longer grants access. Membership deletion and suspension revoke business grants
   atomically through access-control-owned database triggers. Rejoining never revives them.
+  A revoked assignment's expiry cannot be changed: the edit answers 404 and audits nothing,
+  even when the revoke lands between the edit's read and its write.
 - **Position** — a descriptive title and optional reporting manager at group or subsidiary
   scope. Positions explain the company hierarchy and never grant permissions.
 - **Break-glass elevation** — a super-admin's short, session-bound emergency grant for one
