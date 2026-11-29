@@ -11,8 +11,10 @@ setDefaultTimeout(60_000);
 
 /**
  * `listAssignments` is where the admin console learns whether a grant still
- * works, and why not. Each fixture below trips one rung of its ladder while
- * also tripping a lower one, so the test pins the order as well as the rungs.
+ * works, and why not. Each failing fixture trips one rung of its ladder and,
+ * above the last rung, the one below it too, so the test pins the order as well
+ * as the rungs. The expiry is a fixed past date, not the database clock, so the
+ * session's time zone cannot move it.
  */
 const run = crypto.randomUUID().slice(0, 8);
 const id = (name: string) => `${name}-${run}`;
@@ -50,7 +52,7 @@ beforeAll(async () => {
     team: boolean,
     extra: { expired?: boolean; revoked?: boolean } = {},
   ) =>
-    client`insert into access_control.access_assignment (id, role_id, user_id, organization_id, team_id, scope_key, expires_at, revoked_at) values (${id(name)}, ${id(role)}, ${id(user)}, ${id("org")}, ${team ? id("team") : null}, ${team ? id("team") : id("org")}, case when ${extra.expired === true} then now() - interval '1 hour' end, case when ${extra.revoked === true} then now() end)`;
+    client`insert into access_control.access_assignment (id, role_id, user_id, organization_id, team_id, scope_key, expires_at, revoked_at) values (${id(name)}, ${id(role)}, ${id(user)}, ${id("org")}, ${team ? id("team") : null}, ${team ? id("team") : id("org")}, case when ${extra.expired === true} then timestamp '2000-01-01' end, case when ${extra.revoked === true} then now() end)`;
 
   await grant("works", "ok", "active", false);
   await grant("works-on-team", "ok", "active", true);
