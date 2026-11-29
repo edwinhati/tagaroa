@@ -1,4 +1,4 @@
-import { expect, mock, test } from "bun:test";
+import { afterAll, expect, mock, test } from "bun:test";
 
 import { QueryClient } from "@tanstack/react-query";
 
@@ -18,7 +18,10 @@ type Answer = { data?: unknown; error?: { message?: string } | null };
 
 let listUsers = mock((_page: Page): Answer => ({}));
 
-// Better Auth's client is a proxy that cannot be stubbed in place.
+// Better Auth's client is a proxy that cannot be stubbed in place. A module mock
+// lasts for the whole Bun process, so the real one goes back after this file.
+const real = { ...(await import("@repo/shell/auth-client")) };
+afterAll(() => void mock.module("@repo/shell/auth-client", () => real));
 void mock.module("@repo/shell/auth-client", () => ({
   authClient: {
     admin: {
@@ -30,7 +33,12 @@ const { everyPersonQueryOptions } = await import("./people");
 
 /** `listUsers`, answering each `limit`/`offset` from `answer`. */
 function stub(answer: (page: Page) => Answer) {
-  listUsers = mock(answer);
+  // Past ten pages it throws, so a loop that never ends fails instead of hanging.
+  listUsers = mock((page: Page) => {
+    if (listUsers.mock.calls.length > 10)
+      throw new Error("read more than ten pages");
+    return answer(page);
+  });
 }
 
 /** A group of `count` accounts, with `total` unless told to leave it out. */
