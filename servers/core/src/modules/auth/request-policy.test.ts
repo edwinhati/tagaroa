@@ -126,6 +126,27 @@ test("an admin update may change only the fields apps/admin edits", () => {
   ).not.toThrow();
 });
 
+test("an issued account carries only the fields apps/admin sets", () => {
+  const issue = (data: Record<string, unknown>) => () =>
+    validateAdminUserUpdate("/admin/create-user", {
+      data,
+      email: "ada@tagaroa.test",
+      name: "Ada",
+      password: "x".repeat(16),
+    });
+  expect(issue({ personalEmail: "ada@personal.example" })).not.toThrow();
+  expect(issue({ personalEmail: "a@p.example", role: "admin" })).not.toThrow();
+  expect(() =>
+    validateAdminUserUpdate("/admin/create-user", { email: "a@t.test" }),
+  ).not.toThrow();
+  for (const data of [
+    { personalEmail: "a@p.example", twoFactorEnabled: true },
+    { personalEmail: "a@p.example", emailVerified: false },
+    { personalEmail: "a@p.example", id: "chosen" },
+  ])
+    expect(issue(data)).toThrow(APIError);
+});
+
 test("reads the requested role where Better Auth reads it", () => {
   // create-user grants `role ?? data.role`, so both carry the privileged check.
   expect(requestedRole("/admin/create-user", { role: "admin" })).toBe("admin");
