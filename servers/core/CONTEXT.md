@@ -61,7 +61,7 @@ Three things about the shape are worth knowing before adding to it:
 
 - **Subsidiary** — one company of the group: Better Auth's `organization`, the tenant. A
   person belongs to it through a **member** record. Users cannot create one and it is not
-  deletable. Access assigned at this scope reaches every team under it.
+  deletable, and it has no member cap (`membershipLimit` lifts Better Auth's 100). Access assigned at this scope reaches every team under it.
 - **Team** — a subdivision of one subsidiary, joined through a **team member** record. It is
   never a tenant of its own and there is no default team. A person sees the domains their
   teams are bound to (see **domain binding**). Access assigned at this scope reaches only the
