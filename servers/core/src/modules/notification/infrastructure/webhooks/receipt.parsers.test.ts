@@ -31,6 +31,12 @@ test("a Resend delivery suppresses nothing, and junk is ignored", () => {
   expect(resendReceipts("nonsense")).toEqual([]);
 });
 
+test("a Resend event named after an Object.prototype member reports nothing", () => {
+  for (const type of ["toString", "constructor", "__proto__", "valueOf"]) {
+    expect(resendReceipts({ data: { email_id: "re_1" }, type })).toEqual([]);
+  }
+});
+
 test("a Twilio STOP is an opt-out, an ordinary failure is not", () => {
   expect(
     twilioReceipts({
