@@ -38,12 +38,15 @@ export class DomainAccessService {
     return Promise.all(
       teams.map(async (team) => ({
         ...team,
-        administered: await this.access.can({
-          operator,
-          organizationId: team.organizationId,
-          permission: "domain:administer",
-          teamId: team.teamId,
-        }),
+        administered: await this.access.can(
+          {
+            operator,
+            organizationId: team.organizationId,
+            permission: "domain:administer",
+            teamId: team.teamId,
+          },
+          { recordUse: false },
+        ),
       })),
     );
   }

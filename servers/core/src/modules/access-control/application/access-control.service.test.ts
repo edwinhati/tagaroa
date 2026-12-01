@@ -889,6 +889,20 @@ describe("effectivePermissions", () => {
     expect(asked).toEqual(Object.keys(PERMISSION_CATALOG) as PermissionKey[]);
   });
 
+  test("listing what emergency access allows does not record it as used", async () => {
+    const store = repository({
+      hasEffectivePermission: async () => false,
+      hasActiveElevation: async ({ permission }) =>
+        permission === "domain:administer",
+    });
+    const trail = auditSpy();
+    const service = new AccessControlService(store.implementation, trail);
+    expect(
+      await service.effectivePermissions({ ...scope, operator: actor() }),
+    ).toEqual(["domain:administer"]);
+    expect(trail.record).not.toHaveBeenCalled();
+  });
+
   test("a person who holds nothing gets an empty list", async () => {
     const store = repository({ hasEffectivePermission: async () => false });
     const service = new AccessControlService(store.implementation, audit);

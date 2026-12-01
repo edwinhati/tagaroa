@@ -455,7 +455,16 @@ export class AccessControlService implements AccessControl {
     return this.repository.activeElevations(actor.id, actor.sessionId, now);
   }
 
-  async can({ operator, ...scope }: AccessDecisionInput): Promise<boolean> {
+  /**
+   * Whether the operator may do this now. An allow that rests only on live
+   * emergency access is audited as `access.break-glass.used` — unless
+   * `recordUse` is false, which a read-only query (what may I do?) passes so
+   * that asking does not read as using.
+   */
+  async can(
+    { operator, ...scope }: AccessDecisionInput,
+    { recordUse = true }: { recordUse?: boolean } = {},
+  ): Promise<boolean> {
     const now = new Date();
     if (
       scope.teamId !== null &&
@@ -472,6 +481,7 @@ export class AccessControlService implements AccessControl {
     if (await this.repository.hasEffectivePermission(input)) return true;
     if (!isSuperAdmin(operator.role)) return false;
     if (!(await this.repository.hasActiveElevation(input))) return false;
+    if (!recordUse) return true;
     await this.audit.record({
       actorId: operator.id,
       detail: `${input.permission} on ${input.teamId ?? input.organizationId}`,
@@ -485,7 +495,7 @@ export class AccessControlService implements AccessControl {
     for (const permission of Object.keys(
       PERMISSION_CATALOG,
     ) as PermissionKey[]) {
-      if (await this.can({ ...input, permission }))
+      if (await this.can({ ...input, permission }, { recordUse: false }))
         permissions.push(permission);
     }
     return permissions;
