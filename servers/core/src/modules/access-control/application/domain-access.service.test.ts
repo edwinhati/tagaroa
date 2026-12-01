@@ -157,11 +157,15 @@ test("mine derives administration for each bound team and current actor", async 
     },
   ]);
   for (const teamId of ["team-1", "team-2"]) {
-    expect(can).toHaveBeenCalledWith({
-      operator,
-      organizationId: "subsidiary-1",
-      teamId,
-      permission: "domain:administer",
-    });
+    // Listing domains on page load is not a use of emergency access.
+    expect(can).toHaveBeenCalledWith(
+      {
+        operator,
+        organizationId: "subsidiary-1",
+        teamId,
+        permission: "domain:administer",
+      },
+      { recordUse: false },
+    );
   }
 });

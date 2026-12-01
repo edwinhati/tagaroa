@@ -448,7 +448,15 @@ export class AccessControlService implements AccessControl {
     return this.repository.activeElevations(actor.id, actor.sessionId, now);
   }
 
-  async can({ operator, ...scope }: AccessDecisionInput): Promise<boolean> {
+  /**
+   * `recordUse: false` is for reads that only show what someone could do (the
+   * domain list every app loads, `/access-control/me`): relying on emergency
+   * access is audited where it is used, not each time a page lists it.
+   */
+  async can(
+    { operator, ...scope }: AccessDecisionInput,
+    { recordUse = true }: { recordUse?: boolean } = {},
+  ): Promise<boolean> {
     const now = new Date();
     if (
       scope.teamId !== null &&
@@ -465,6 +473,7 @@ export class AccessControlService implements AccessControl {
     if (await this.repository.hasEffectivePermission(input)) return true;
     if (!isSuperAdmin(operator.role)) return false;
     if (!(await this.repository.hasActiveElevation(input))) return false;
+    if (!recordUse) return true;
     await this.audit.record({
       actorId: operator.id,
       detail: `${input.permission} on ${input.teamId ?? input.organizationId}`,
@@ -478,7 +487,7 @@ export class AccessControlService implements AccessControl {
     for (const permission of Object.keys(
       PERMISSION_CATALOG,
     ) as PermissionKey[]) {
-      if (await this.can({ ...input, permission }))
+      if (await this.can({ ...input, permission }, { recordUse: false }))
         permissions.push(permission);
     }
     return permissions;

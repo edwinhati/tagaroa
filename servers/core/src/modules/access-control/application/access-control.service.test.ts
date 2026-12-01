@@ -814,6 +814,29 @@ test("valid scopes still require a grant or an audited super-admin elevation", a
   expect(events).toEqual(["access.break-glass.used"]);
 });
 
+test("listing what emergency access allows does not audit it as used", async () => {
+  const trail = auditSpy();
+  const store = repository({
+    hasEffectivePermission: async () => false,
+    hasActiveElevation: async () => true,
+  });
+  const service = new AccessControlService(store.implementation, trail);
+  const scope = {
+    operator: actor({ role: "super-admin" }),
+    organizationId: "subsidiary-1",
+    permission: "domain:administer" as const,
+    teamId: "team-1",
+  };
+  expect(await service.can(scope, { recordUse: false })).toBe(true);
+  const { permission: _, ...listed } = scope;
+  expect(await service.effectivePermissions(listed)).toContain(
+    "domain:administer",
+  );
+  expect(trail.record).not.toHaveBeenCalled();
+  expect(await service.can(scope)).toBe(true);
+  expect(trail.record).toHaveBeenCalledTimes(1);
+});
+
 test("an impersonated session cannot change access as the person it impersonates", async () => {
   const store = repository();
   const trail = auditSpy();
