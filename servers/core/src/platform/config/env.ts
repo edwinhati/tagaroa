@@ -83,7 +83,7 @@ const positiveInteger = (
   fallback: number,
   max = Number.MAX_SAFE_INTEGER,
 ): number => {
-  // Empty (`VAR=`) is unset, as for every optional setting.
+  // Empty (`VAR=`) is unset, as `optional()` reads it.
   const raw = config[key];
   const value = Number(raw === undefined || raw === "" ? fallback : raw);
   if (!Number.isInteger(value) || value < 1) {
