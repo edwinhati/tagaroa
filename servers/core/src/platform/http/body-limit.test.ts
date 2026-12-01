@@ -1,5 +1,11 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { createServer, request, type Server } from "node:http";
+import {
+  createServer,
+  type IncomingMessage,
+  request,
+  type Server,
+  type ServerResponse,
+} from "node:http";
 import type { AddressInfo } from "node:net";
 
 import { MAX_BODY_BYTES, bodyLimit } from "./body-limit";
@@ -79,5 +85,18 @@ describe("bodyLimit", () => {
       ),
     ).toBe(200);
     expect(await send("/api/health/live", {})).toBe(200);
+  });
+
+  test("lets a body of exactly the limit through", () => {
+    let passed = false;
+    bodyLimit(
+      {
+        headers: { "content-length": String(MAX_BODY_BYTES) },
+        url: "/api/auth/sign-in/email",
+      } as IncomingMessage,
+      {} as ServerResponse,
+      () => (passed = true),
+    );
+    expect(passed).toBe(true);
   });
 });

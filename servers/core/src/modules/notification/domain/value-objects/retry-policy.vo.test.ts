@@ -7,6 +7,9 @@ test("backs off one minute, then doubles, then stops at an hour", () => {
   expect(nextAttemptDelaySeconds(1)).toBe(60);
   expect(nextAttemptDelaySeconds(2)).toBe(120);
   expect(nextAttemptDelaySeconds(3)).toBe(240);
+  // 32 minutes is under the cap; the next doubling, 64, is not.
+  expect(nextAttemptDelaySeconds(6)).toBe(1920);
+  expect(nextAttemptDelaySeconds(7)).toBe(3600);
   expect(nextAttemptDelaySeconds(20)).toBe(3600);
 });
 
@@ -17,7 +20,16 @@ test("retries a provider outage until the attempts run out", () => {
     delaySeconds: 60,
     status: "pending",
   });
+  expect(outcomeFor(outage, 4, 5)).toEqual({
+    delaySeconds: 480,
+    status: "pending",
+  });
   expect(outcomeFor(outage, 5, 5)).toEqual({
+    delaySeconds: null,
+    status: "failed",
+  });
+  // A stale reclaim can push the count past the limit; it still stops.
+  expect(outcomeFor(outage, 6, 5)).toEqual({
     delaySeconds: null,
     status: "failed",
   });
