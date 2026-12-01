@@ -340,6 +340,13 @@ export class AccessControlService implements AccessControl {
     if (!assignment || assignment.revokedAt) {
       throw new NotFoundException("Assignment not found.");
     }
+    // Moving a lapsed grant's expiry would erase when it stopped working; a new
+    // grant brings access back with its own record.
+    if (assignment.expiresAt && assignment.expiresAt <= now) {
+      throw new BadRequestException(
+        "This assignment has expired. Grant the role again instead.",
+      );
+    }
     if (permissionsArePrivileged(rolePermissions(assignment.role))) {
       if (!isSuperAdmin(actor.role)) {
         throw new ForbiddenException(
