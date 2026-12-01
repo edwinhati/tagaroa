@@ -78,7 +78,7 @@ test("a WhatsApp opt-out blocks the number exactly as it was sent", async () => 
   expect(raised?.destination).toBe("+525555550100");
 });
 
-test("a delivery closes the message and blocks nobody", async () => {
+test("a delivery blocks nobody", async () => {
   const raised = await raisedAfter("applied", {
     receipt: { ...bounce, status: "delivered", suppress: null },
   });
