@@ -149,14 +149,20 @@ export class DrizzleTemplateRepository implements TemplateRepository {
       );
   }
 
-  async publish(id: string): Promise<boolean> {
+  async publish(
+    draft: Pick<Template, "channel" | "id" | "key" | "locale">,
+  ): Promise<boolean> {
     const published = await this.executor
       .update(notificationTemplate)
       .set({ status: "published" })
       .where(
         and(
-          eq(notificationTemplate.id, id),
+          eq(notificationTemplate.id, draft.id),
           eq(notificationTemplate.status, "draft"),
+          // The wording whose live version the caller just archived.
+          eq(notificationTemplate.key, draft.key),
+          eq(notificationTemplate.channel, draft.channel),
+          eq(notificationTemplate.locale, draft.locale),
         ),
       )
       .returning({ id: notificationTemplate.id });

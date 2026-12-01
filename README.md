@@ -88,7 +88,14 @@ bun run test:integration
 
 Run it from `servers/core`: the root script goes through Turborepo, which passes
 `TEST_DATABASE_URL` on but drops `POSTGRES_PORT`. Create `tagaroa_test` (owned
-by `tagaroa`) in that container once beforehand.
+by `tagaroa`) in that container once beforehand. Keep `POSTGRES_PORT` set on
+every later `docker compose up` too, or compose recreates the container on 5432,
+where it cannot start beside the machine's Postgres.
+
+To run one file, give its path with a leading `./`:
+`bun test ./test/integration/notification-admin.integration.ts` (with the same
+two variables). The files are named `*.integration.ts`, not `*.test.ts`, so Bun
+treats a bare name as a filter and finds nothing.
 
 Core's tables store `timestamp` without a time zone, and core compares them
 with its own UTC clock. A timestamp written with the database's `now()` is
