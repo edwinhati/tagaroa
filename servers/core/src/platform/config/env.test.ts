@@ -147,8 +147,18 @@ test("trusts private proxy hops by default and rejects a malformed one", () => {
     validateEnv({ ...production, AUTH_TRUSTED_PROXIES: "172.18.0.0/16, ::1" })
       .AUTH_TRUSTED_PROXIES,
   ).toEqual(["172.18.0.0/16", "::1"]);
+  // A prefix may run to the address's own width: 32 bits for IPv4, 128 for IPv6.
+  expect(
+    validateEnv({
+      ...production,
+      AUTH_TRUSTED_PROXIES: "10.0.0.1/32,fc00::/7,::1/128",
+    }).AUTH_TRUSTED_PROXIES,
+  ).toEqual(["10.0.0.1/32", "fc00::/7", "::1/128"]);
   for (const AUTH_TRUSTED_PROXIES of [
     "172.18.0.0/33",
+    "fc00::/129",
+    "10.0.0.0/",
+    "10.0.0.0/-1",
     "pangolin",
     "10.0.0.0/8/8",
   ]) {
