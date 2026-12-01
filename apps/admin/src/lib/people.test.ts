@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 
 import {
   listUsersQuery,
+  onboardingOutcome,
   type PeopleQuery,
   standingOf,
   validatePeopleSearch,
@@ -142,5 +143,35 @@ describe("validatePeopleSearch", () => {
     expect(validatePeopleSearch({ role: ["admin", "helpdesk"] })).toEqual({
       role: "admin",
     });
+  });
+});
+
+describe("onboardingOutcome", () => {
+  test("reads what the core service said became of the message", () => {
+    expect(
+      onboardingOutcome({
+        onboarding: { destination: "a@example.com", queued: true },
+      }),
+    ).toEqual({ destination: "a@example.com", queued: true });
+    expect(
+      onboardingOutcome({
+        onboarding: { destination: null, queued: false, reason: "No address" },
+      }),
+    ).toEqual({ destination: null, queued: false, reason: "No address" });
+  });
+
+  test("a service that said nothing promised nothing", () => {
+    expect(onboardingOutcome(undefined)).toBeNull();
+    expect(onboardingOutcome({ user: {} })).toBeNull();
+    expect(onboardingOutcome({ onboarding: null })).toBeNull();
+    expect(onboardingOutcome({ onboarding: { queued: "yes" } })).toBeNull();
+  });
+
+  test("drops fields of the wrong type rather than showing them", () => {
+    expect(
+      onboardingOutcome({
+        onboarding: { destination: 42, queued: true, reason: {} },
+      }),
+    ).toEqual({ destination: null, queued: true });
   });
 });

@@ -15,7 +15,8 @@
 set -euo pipefail
 : "${SHA:?}" "${REGISTRY:?}" "${GITHUB_OUTPUT:?}"
 # Just after a release nothing is pending, and Changesets refuses to snapshot.
-if find .changeset -maxdepth 1 -name '*.md' ! -name README.md | grep -q .; then
+# -quit, not `| grep -q`: under pipefail a long listing cut short reads as none.
+if [[ -n $(find .changeset -maxdepth 1 -name '*.md' ! -name README.md -print -quit) ]]; then
   bunx changeset version --snapshot alpha >&2
 fi
 

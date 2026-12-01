@@ -181,6 +181,9 @@ function RolesPage() {
 
       {policy.data ? (
         <RoleEditor
+          // The form seeds its fields from `role` once: a fresh one per role,
+          // or Edit shows whatever the last dialog held and saves it.
+          key={editingRole === "new" ? "new" : editingRole?.id}
           open={editingRole !== null}
           permissions={policy.data.permissions}
           role={editingRole === "new" ? null : editingRole}
