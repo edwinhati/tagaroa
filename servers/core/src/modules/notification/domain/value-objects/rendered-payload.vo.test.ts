@@ -134,6 +134,22 @@ test("refuses a WhatsApp secret, whose parameters are positional", () => {
   ).toThrow("A WhatsApp template cannot carry a secret variable");
 });
 
+// Positional: a gap would hand every later value to the wrong placeholder.
+test("refuses a WhatsApp send missing one of its ordered values", () => {
+  expect(() =>
+    renderTemplate(
+      {
+        channel: "whatsapp",
+        subject: null,
+        body: "account_issued",
+        secrets: [],
+        variables: ["name", "email"],
+      },
+      { email: "ada@example.com" },
+    ),
+  ).toThrow('Template variable "name" was not supplied');
+});
+
 test("an SMS carries no subject even when the row has one", () => {
   expect(
     renderTemplate(
