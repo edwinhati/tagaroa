@@ -5,7 +5,9 @@ import { createHash } from "node:crypto";
 
 const html = await Bun.file(Bun.argv[2] ?? "").text();
 const hashes = [
-  ...html.matchAll(/<script\b(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi),
+  ...html.matchAll(
+    /<script\b(?![^>]*[\s"'/]src\s*=)[^>]*>([\s\S]*?)<\/script>/gi,
+  ),
 ].map(
   ([, body = ""]) =>
     `'sha256-${createHash("sha256").update(body).digest("base64")}'`,
