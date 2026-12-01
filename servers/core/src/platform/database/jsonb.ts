@@ -11,8 +11,6 @@ import { customType } from "drizzle-orm/pg-core";
  * database was `"{\"body\":…}"`, a scalar. Every SQL-level expression against
  * it returns null, which is why the delivery log's "What was sent" was empty
  * while the same message rendered and sent correctly.
- *
- * Migration `0011` repairs the rows written before this existed.
  */
 export const jsonb = <T>(name: string) =>
   customType<{ data: T; driverData: unknown }>({
