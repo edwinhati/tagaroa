@@ -1,5 +1,15 @@
 # @servers/core
 
+## 0.2.6
+
+### Patch Changes
+
+- 1f118bf: ISSUE-267: Record emergency access as used only when it lets a super-admin act. Loading the workspace's domain list and `GET /access-control/me` no longer write an `access.break-glass.used` audit row for every team and permission emergency access would allow, so the audit trail shows real use.
+- c2c86fe: ISSUE-268: Keep message text out of core's log when a channel has no provider outside production. The log line now names the channel, destination and message id only, so a temporary password sent by SMS or email no longer lands in the development log; the admin screen that issues it still shows it. The admin Notifications overview's console-mode banner now says the log notes each message without its text.
+- 1b8a8bf: ISSUE-269: Start core when `NOTIFICATION_BATCH_SIZE`, `NOTIFICATION_MAX_ATTEMPTS`, `NOTIFICATION_POLL_MS` or `NOTIFICATION_WEBHOOK_URL` is set but empty. An empty value now means "use the default", as it already did for the settings core reads through `optional()`, instead of failing startup with "must be a positive integer" or "must be a valid URL".
+- 8434f74: ISSUE-271: The admin overview's timeline and a person's linked accounts order by id after the time, so walking their pages never repeats one entry and drops another recorded in the same millisecond.
+- dc1f8f6: ISSUE-264: Send a queued notification at once on a database server that is not set to UTC. Core now holds its database session to UTC, so times Postgres stamps (`now()`) agree with the times core writes and reads; before, a server in Asia/Jakarta kept every new message waiting seven hours and showed audit times seven hours off.
+
 ## 0.2.5
 
 ### Patch Changes

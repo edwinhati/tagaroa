@@ -1,5 +1,12 @@
 # @apps/admin
 
+## 0.1.6
+
+### Patch Changes
+
+- c2c86fe: ISSUE-268: Keep message text out of core's log when a channel has no provider outside production. The log line now names the channel, destination and message id only, so a temporary password sent by SMS or email no longer lands in the development log; the admin screen that issues it still shows it. The admin Notifications overview's console-mode banner now says the log notes each message without its text.
+- 6dfd7a5: ISSUE-270: Count SMS parts in the template editor the way carriers bill them. Text with an emoji or another character outside the GSM-7 alphabet now counts as UCS-2 (70 characters alone, 67 per part), and `€`, `{`, `}`, `[`, `]`, `~`, `^`, `|` and `\` count as two characters, so the editor no longer under-reports the parts a message costs.
+
 ## 0.1.5
 
 ### Patch Changes
