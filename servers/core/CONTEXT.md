@@ -81,8 +81,9 @@ Three things about the shape are worth knowing before adding to it:
   review week in `reviewWeekStart` (`@repo/contracts/identity`, shared with business access
   reviews).
 - **Attention** — a fact about a person an operator should act on: a temporary password
-  still unchanged, an address unverified for a week, membership of no subsidiary. A banned
-  account raises none; it is already the answer.
+  still unchanged, an address unverified for a week, membership of no team (`no-subsidiary`:
+  subsidiary membership alone opens no working domain, so it is judged on team membership).
+  A banned account raises none; it is already the answer.
 - **HR record** — a Frappe HR Employee, the record of who works here. It drives two things
   only: an ordinary account for an active employee who has none, and offboarding on the
   relieving date of one who has left. A privileged account is never adopted or offboarded by
