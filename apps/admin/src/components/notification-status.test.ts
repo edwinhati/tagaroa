@@ -5,8 +5,11 @@ import {
   NOTIFICATION_CHANNELS,
   SUPPRESSION_REASONS,
 } from "@repo/contracts/notifications";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 
 import {
+  ChannelName,
   channelLabel,
   exactTime,
   reasonLabel,
@@ -54,6 +57,10 @@ test("a value named after an Object.prototype member is unknown, not a function"
     expect(statusLabel(name)).toBe(name);
     expect(reasonLabel(name)).toBe(name);
     expect(channelLabel(name)).toBe(name);
+    // An inherited function must not be rendered as the channel's icon.
+    expect(
+      renderToStaticMarkup(createElement(ChannelName, { channel: name })),
+    ).toContain(name);
   }
 });
 
