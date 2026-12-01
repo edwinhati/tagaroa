@@ -59,8 +59,9 @@ bun run test:e2e -- --project=chromium   # the auth then admin browser suites
 
 `test:e2e` runs `apps/auth`'s Playwright suite and then `apps/admin`'s, one
 after the other because both change the same seeded operator. With no
-`--project` it runs chromium, webkit and mobile-chromium, as the pull request
-does. `docs/agents/bun-playwright-testing.md` covers the browser setup.
+`--project` it runs chromium, webkit and mobile-chromium; the pull request runs
+those and firefox, one job per browser.
+`docs/agents/bun-playwright-testing.md` covers the browser setup.
 
 `format` only checks; `bun run format:fix` rewrites the files it flags.
 
