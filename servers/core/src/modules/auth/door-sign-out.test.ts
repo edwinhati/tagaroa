@@ -113,6 +113,39 @@ test.each([
   expect(door?.searchParams.has("request")).toBe(false);
 });
 
+test("a return address keeps its own query, and the state is added encoded", async () => {
+  const withQuery = `${RETURN}?from=tagaroa`;
+  const door = await endSession({
+    client: { ...registered, postLogoutRedirectUris: [withQuery] },
+    query: {
+      client_id: "netbird",
+      post_logout_redirect_uri: withQuery,
+      state: "a&next=https://evil.example",
+    },
+  });
+
+  const url = new URL((await sealed(door))!.url);
+  expect(url.origin + url.pathname).toBe(RETURN);
+  expect([...url.searchParams]).toEqual([
+    ["from", "tagaroa"],
+    ["state", "a&next=https://evil.example"],
+  ]);
+});
+
+test("an empty or missing state adds nothing to the return address", async () => {
+  for (const state of ["", undefined]) {
+    const door = await endSession({
+      query: {
+        client_id: "netbird",
+        post_logout_redirect_uri: RETURN,
+        ...(state === undefined ? {} : { state }),
+      },
+    });
+
+    expect((await sealed(door))?.url).toBe(RETURN);
+  }
+});
+
 test("an end-session posted as a form is read from its body", async () => {
   const door = await endSession({
     body: {
