@@ -239,10 +239,17 @@ export class PublishTemplateUseCase {
             draft.channel,
             draft.locale,
           );
-          // A discard can land between the read and here; throwing rolls the
+          // A discard, or an edit that moves the draft to another key, channel
+          // or locale, can land between the read and here; throwing rolls the
           // archive back, so the live wording stays.
-          if (!(await templates.publish(id)))
-            throw new NotFoundException("No draft with that id");
+          if (!(await templates.publish(draft))) {
+            const current = await templates.findById(id);
+            if (!current || current.status !== "draft")
+              throw new NotFoundException("No draft with that id");
+            throw new ConflictException(
+              "This draft changed while it was being published. Reload, then publish again.",
+            );
+          }
           return draft;
         }),
       "Another version of this wording was published at the same time. Reload, then publish again.",

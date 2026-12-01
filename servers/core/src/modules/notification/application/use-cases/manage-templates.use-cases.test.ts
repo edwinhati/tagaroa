@@ -76,26 +76,38 @@ test("a sort applies before paging, so page two is the sort's second page", asyn
 /**
  * `discarded`: the draft is gone by the time `publish` writes, as after a
  * concurrent discard. `raced`: another draft of the wording was published
- * meanwhile, so the write meets the one-published-row index.
+ * meanwhile, so the write meets the one-published-row index. `moved`: an edit
+ * changed the draft's key after it was read, so it is no longer the wording
+ * whose live version was just archived.
  */
 const publish = async (
   status: TemplateStatus,
   discarded = false,
   raced = false,
+  moved = false,
 ) => {
   const writes: string[] = [];
   const audited: string[] = [];
+  let reads = 0;
   const templates = {
-    archivePublished: async () => {
-      writes.push("archive");
+    archivePublished: async (key: string) => {
+      writes.push(`archive ${key}`);
     },
     findById: async (id: string) =>
-      template(id, "account.a", 1, "2026-01-01T00:00:00Z", status),
-    publish: async (id: string) => {
-      writes.push(`publish ${id}`);
+      discarded && reads++ > 0
+        ? undefined
+        : template(
+            id,
+            moved && reads++ > 0 ? "account.b" : "account.a",
+            1,
+            "2026-01-01T00:00:00Z",
+            status,
+          ),
+    publish: async (draft: Template) => {
+      writes.push(`publish ${draft.id} as ${draft.key}`);
       if (raced)
         throw new Error("update failed", { cause: { errno: "23505" } });
-      return !discarded;
+      return !discarded && !moved;
     },
   } as unknown as TemplateRepository;
   const unitOfWork = {
@@ -119,7 +131,7 @@ test("publishing a draft retires the live version and promotes the draft", async
   expect(await publish("draft")).toEqual({
     audited: ["notification.template.published"],
     outcome: "published",
-    writes: ["archive", "publish t1"],
+    writes: ["archive account.a", "publish t1 as account.a"],
   });
 });
 
@@ -136,6 +148,20 @@ test("a draft discarded before the write is refused, so the transaction undoes t
   const { audited, outcome } = await publish("draft", true);
   // Thrown inside the unit of work, so its archive rolls back with it.
   expect(outcome).toBeInstanceOf(NotFoundException);
+  expect(audited).toEqual([]);
+});
+
+test("a draft edited onto another wording before the write is a conflict, so the archive is undone", async () => {
+  const { audited, outcome, writes } = await publish(
+    "draft",
+    false,
+    false,
+    true,
+  );
+  // The write names the wording it archived, so it cannot promote the draft
+  // under the key the edit moved it to and leave account.a with no live wording.
+  expect(writes).toEqual(["archive account.a", "publish t1 as account.a"]);
+  expect(outcome).toBeInstanceOf(ConflictException);
   expect(audited).toEqual([]);
 });
 

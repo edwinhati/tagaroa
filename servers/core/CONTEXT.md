@@ -142,6 +142,9 @@ Three things about the shape are worth knowing before adding to it:
 - **Wording** — a `notification.template` row. Versioned and published rather than edited in
   place, so correcting a typo never rewrites what someone already received. Only a draft is
   edited, discarded or published; publishing retires the live version in the same transaction.
+  A draft discarded between the publish's read and its write answers 404, and one edited onto
+  another key, channel or locale in that gap answers 409; either way the retired version is
+  restored and nothing is audited.
 - **Message** — one row in `notification.message`, which is both the queue and the log.
   Inserted in the caller's transaction; delivered later by the **dispatcher**. Its `payload`
   is rendered at enqueue and kept forever, so anything the wording declares a **secret**
