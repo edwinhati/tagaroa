@@ -28,7 +28,7 @@ import {
 } from "../../../lib/directory";
 import { type VisibleAttentionKind } from "../../../lib/identity-operations";
 
-const isOrganizationGap = (
+const isTeamGap = (
   issue: IdentityIssue,
 ): issue is IdentityIssue & { kind: "no-team" } => issue.kind === "no-team";
 
@@ -156,8 +156,8 @@ function Reviews() {
 
           <ReviewIssues
             framed={false}
-            issues={dashboard.data.attention.filter(isOrganizationGap)}
-            title="Organization gaps"
+            issues={dashboard.data.attention.filter(isTeamGap)}
+            title="Team gaps"
           />
         </div>
       )}
