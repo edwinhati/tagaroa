@@ -38,6 +38,12 @@ destructive=$(commit 'destructive')
 fails bash "$gates" migrations "$v020" "$destructive"
 grep -q '0002_dedup.sql changes or removes existing schema' out
 git reset -q --hard "$v020"
+# A DROP followed by more SQL than a pipe holds: `grep -q` stopping early must
+# not read as "adds only".
+{ printf 'DROP TABLE "a";\n'; for i in $(seq 1 5000); do printf 'CREATE INDEX "i%s" ON "b" ("id");\n' "$i"; done; } > servers/core/drizzle/0002_big.sql
+fails bash "$gates" migrations "$v020" "$(commit 'large destructive')"
+grep -q '0002_big.sql changes or removes existing schema' out
+git reset -q --hard "$v020"
 printf -- '-- migration-guard: allow  \nDELETE FROM "a";\n' > servers/core/drizzle/0002_dedup.sql
 fails bash "$gates" migrations "$v020" "$(commit 'empty reason')"
 git reset -q --hard "$v020"
