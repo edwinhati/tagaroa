@@ -488,9 +488,11 @@ test("subsidiaries, teams, positions, scoped assignments and emergency access pe
   expect(auditEvents.map((event: { type: string }) => event.type)).toContain(
     "access.break-glass.activated",
   );
-  expect(auditEvents.map((event: { type: string }) => event.type)).toContain(
-    "access.break-glass.used",
-  );
+  // Asking what emergency access allows is not using it (ISSUE-267). A
+  // guarded route records the use; the service unit tests pin that.
+  expect(
+    auditEvents.map((event: { type: string }) => event.type),
+  ).not.toContain("access.break-glass.used");
   await sql`update access_control.break_glass_elevation set expires_at = now() - interval '1 second' where id = ${elevationId}`;
   expect(
     (await (await send("/api/access-control/break-glass", "GET")).json()).data,
