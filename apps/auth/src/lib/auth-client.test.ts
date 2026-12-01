@@ -40,4 +40,37 @@ describe("postSignInTarget", () => {
     );
     expect(postSignInTarget("http://[")).toBe("http://localhost:3000");
   });
+
+  test("a scheme-less allowlist entry trusts nothing, not every opaque origin", () => {
+    // `new URL("localhost:3002").origin` is "null", as is a `javascript:` URL's.
+    const configured = process.env.VITE_TRUSTED_REDIRECT_ORIGINS;
+    process.env.VITE_TRUSTED_REDIRECT_ORIGINS = "localhost:3002";
+    try {
+      expect(postSignInTarget("javascript:alert(document.cookie)")).toBe(
+        "http://localhost:3000",
+      );
+      expect(postSignInTarget("data:text/html,<script>1</script>")).toBe(
+        "http://localhost:3000",
+      );
+    } finally {
+      process.env.VITE_TRUSTED_REDIRECT_ORIGINS = configured;
+    }
+  });
+
+  test("a scheme-less post-sign-in URL trusts no opaque origin either", () => {
+    const configured = process.env.VITE_POST_SIGNIN_URL;
+    process.env.VITE_POST_SIGNIN_URL = "localhost:3000";
+    try {
+      expect(postSignInTarget("javascript:alert(1)")).toBe("localhost:3000");
+    } finally {
+      process.env.VITE_POST_SIGNIN_URL = configured;
+    }
+  });
+
+  test("only http and https targets are followed, even on a trusted origin", () => {
+    // A blob: URL reports the origin of the page that made it.
+    expect(postSignInTarget("blob:http://localhost:5173/x")).toBe(
+      "http://localhost:3000",
+    );
+  });
 });
