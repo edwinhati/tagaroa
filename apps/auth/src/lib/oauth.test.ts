@@ -1,10 +1,68 @@
-import { describe, expect, test } from "bun:test";
+import { afterAll, afterEach, describe, expect, mock, test } from "bun:test";
 
 import type { SessionState } from "@repo/shell/session-state";
 import { QueryClient } from "@tanstack/react-query";
 
-import { signedOAuthQuery, signOutHere } from "./oauth";
+import * as authClientModule from "./auth-client";
+import { finishOAuth, signedOAuthQuery, signOutHere } from "./oauth";
 import { sessionQueryOptions } from "./session";
+
+describe("finishOAuth", () => {
+  const calls: { body: unknown; path: string }[] = [];
+  let result: { data?: unknown; error?: unknown } = {};
+  // Better Auth's client is a proxy `spyOn` cannot patch, so the module is.
+  // Module mocks outlive this file, so the real exports stay and come back.
+  const actual = { ...authClientModule };
+  void mock.module("./auth-client", () => ({
+    ...actual,
+    authClient: {
+      $fetch: async (path: string, init: { body: unknown }) => {
+        calls.push({ body: init.body, path });
+        return result;
+      },
+    },
+  }));
+  afterAll(() => void mock.module("./auth-client", () => actual));
+  const answer = (next: typeof result) => {
+    result = next;
+  };
+
+  afterEach(() => {
+    calls.length = 0;
+  });
+
+  test("an app that asked for consent is given it, not sent round again", async () => {
+    answer({ data: { redirect: true } });
+    const query = "client_id=netbird&prompt=login+consent&sig=abc";
+
+    expect(await finishOAuth(query)).toBeUndefined();
+    expect(calls).toEqual([
+      { body: { accept: true, oauth_query: query }, path: "/oauth2/consent" },
+    ]);
+  });
+
+  test("any other request continues the sign-in it came from", async () => {
+    answer({ data: { redirect: true } });
+    // "noconsent" is one prompt, not the word consent inside another.
+    const query = "client_id=netbird&prompt=noconsent&sig=abc";
+
+    expect(await finishOAuth(query)).toBeUndefined();
+    expect(calls).toEqual([
+      {
+        body: { oauth_query: query, postLogin: true },
+        path: "/oauth2/continue",
+      },
+    ]);
+  });
+
+  test("a refusal is answered with a sentence to show", async () => {
+    answer({ error: { message: "Client is disabled", status: 400 } });
+
+    expect(await finishOAuth("client_id=netbird&sig=abc")).toBe(
+      "Client is disabled",
+    );
+  });
+});
 
 describe("signedOAuthQuery", () => {
   test("is undefined on an ordinary visit", () => {
