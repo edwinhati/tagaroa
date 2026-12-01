@@ -9,7 +9,10 @@ import {
 import {
   DELIVERY_FACETS,
   type DeliverySearch,
+  SUPPRESSION_FACETS,
+  type SuppressionSearch,
   validateDeliverySearch,
+  validateSuppressionSearch,
 } from "./notifications";
 
 test("keeps only the collection state the core service accepts", () => {
@@ -105,4 +108,33 @@ test("what the router hands the page carries nothing the service would refuse", 
   expect(
     collectionRequest("/api/notifications/messages", search, DELIVERY_FACETS),
   ).toBe("/api/notifications/messages?limit=25&page=1");
+});
+
+test("the suppression list keeps its own sorts and facets, not the message log's", () => {
+  // Core refuses a sort or facet value it does not know with a 400, and the
+  // two logs sort and filter by different fields.
+  const raw = {
+    channel: ["sms", "fax"],
+    reason: "bounced",
+    sort: "-reason",
+    status: "failed",
+  };
+  const search = {
+    ...raw,
+    ...validateSuppressionSearch(raw),
+  } as SuppressionSearch;
+  expect(
+    collectionRequest(
+      "/api/notifications/suppressions",
+      search,
+      SUPPRESSION_FACETS,
+    ),
+  ).toBe(
+    "/api/notifications/suppressions?limit=25&page=1&sort=-reason&channel=sms&reason=bounced",
+  );
+
+  // `status` sorts messages, not suppressions; `lost` is no reason.
+  expect(
+    validateSuppressionSearch({ reason: "lost", sort: "status" }),
+  ).toMatchObject({ reason: undefined, sort: undefined });
 });
