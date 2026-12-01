@@ -17,6 +17,8 @@ export class DrizzlePositionRepository implements PositionRepository {
   constructor(@Inject(DATABASE) private readonly database: Database) {}
 
   list(): Promise<PositionRecord[]> {
+    // The id breaks ties: /api/directory pages this list one fresh read at a
+    // time, and rows sharing a title could otherwise swap across a page boundary.
     return this.database
       .select({
         id: personPosition.id,
@@ -28,7 +30,7 @@ export class DrizzlePositionRepository implements PositionRepository {
         userId: personPosition.userId,
       })
       .from(personPosition)
-      .orderBy(asc(personPosition.title));
+      .orderBy(asc(personPosition.title), asc(personPosition.id));
   }
 
   listForUser(userId: string): Promise<PositionRecord[]> {
