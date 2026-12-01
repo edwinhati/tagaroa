@@ -25,7 +25,9 @@ export class DrizzleAuditEventRepository implements AuditEventRepository {
     const rows = await this.database
       .select()
       .from(authAuditEvent)
-      .orderBy(desc(authAuditEvent.createdAt))
+      // The id breaks ties: events recorded in the same millisecond would
+      // otherwise trade places between the dashboard's fresh read per page.
+      .orderBy(desc(authAuditEvent.createdAt), desc(authAuditEvent.id))
       .limit(limit);
 
     return rows.map(auditEventMapper.toDomain);

@@ -6,12 +6,13 @@ import { PgDialect } from "drizzle-orm/pg-core";
 import { type Database } from "../../../../../platform/database/database.module";
 import { DrizzlePersonRepository } from "./drizzle-person.repository";
 import { DrizzlePositionRepository } from "./drizzle-position.repository";
+import { DrizzleSessionRepository } from "./drizzle-session.repository";
 import { DrizzleSubsidiaryRepository } from "./drizzle-subsidiary.repository";
 
 /**
  * `/api/directory` and its dashboard page these lists with a fresh read per
- * page, so each read must order the rows the same way every time: a name or a
- * title alone ties, and tied rows may come back in any order.
+ * page, so each read must order the rows the same way every time: a name, a
+ * title or a timestamp alone ties, and tied rows may come back in any order.
  */
 const orderOf = async (
   read: (database: Database) => Promise<unknown>,
@@ -21,8 +22,11 @@ const orderOf = async (
     from: () => query,
     orderBy: (...columns: SQL[]) => {
       order = columns;
-      return Promise.resolve([]);
+      return Object.assign(Promise.resolve([]), {
+        limit: () => Promise.resolve([]),
+      });
     },
+    where: () => query,
   };
   await read({ select: () => query } as unknown as Database);
   return new PgDialect().sqlToQuery(sql.join(order, sql`, `)).sql;
@@ -55,4 +59,20 @@ test("positions break a shared title by id", async () => {
   ).toBe(
     '"directory"."person_position"."title" asc, "directory"."person_position"."id" asc',
   );
+});
+
+test("a person's linked accounts break a shared creation time by id", async () => {
+  expect(
+    await orderOf((database) =>
+      new DrizzlePersonRepository(database).linkedAccountsOf("u1"),
+    ),
+  ).toBe('"auth"."account"."created_at" asc, "auth"."account"."id" asc');
+});
+
+test("sign-ins on the timeline break a shared creation time by id", async () => {
+  expect(
+    await orderOf((database) =>
+      new DrizzleSessionRepository(database).listSignIns(10),
+    ),
+  ).toBe('"auth"."session"."created_at" desc, "auth"."session"."id" desc');
 });

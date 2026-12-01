@@ -58,6 +58,8 @@ export class DrizzlePersonRepository implements PersonRepository {
   }
 
   async linkedAccountsOf(userId: string): Promise<LinkedAccount[]> {
+    // The id breaks ties: /api/directory/users/:userId/accounts pages this list
+    // one fresh read at a time.
     return this.database
       .select({
         accountId: account.accountId,
@@ -67,7 +69,7 @@ export class DrizzlePersonRepository implements PersonRepository {
       })
       .from(account)
       .where(eq(account.userId, userId))
-      .orderBy(asc(account.createdAt));
+      .orderBy(asc(account.createdAt), asc(account.id));
   }
 
   async personalEmailOf(userId: string): Promise<string | null> {
