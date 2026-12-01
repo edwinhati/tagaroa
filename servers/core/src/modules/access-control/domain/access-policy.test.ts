@@ -29,4 +29,11 @@ describe("business access policy", () => {
       "team",
     ]);
   });
+
+  // `every` over no permissions is true, so without the guard an empty role
+  // would be assignable at every scope; createRole refuses on this `[]`.
+  test("no permissions share no scope and grant nothing privileged", () => {
+    expect(scopesForPermissions([])).toEqual([]);
+    expect(permissionsArePrivileged([])).toBe(false);
+  });
 });
