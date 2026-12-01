@@ -198,16 +198,48 @@ export const deleteTemplate = (id: string) =>
     "Could not discard that draft.",
   );
 
-/** A GSM-7 SMS on its own holds 160 characters. */
-export const SMS_SEGMENT = 160;
+// GSM 03.38: the default alphabet, and the extension table whose characters
+// each take an escape plus the character, so count twice.
+const GSM_BASIC = new Set(
+  "@£$¥èéùìòÇ\nØø\rÅåΔ_ΦΓΛΩΠΨΣΘΞÆæßÉ !\"#¤%&'()*+,-./0123456789:;<=>?¡ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÑÜ§¿abcdefghijklmnopqrstuvwxyzäöñüà",
+);
+const GSM_EXTENDED = new Set("\f^{}\\[~]|€");
+
+export interface SmsParts {
+  /** What the limit counts: GSM-7 septets, or UTF-16 code units for UCS-2. */
+  length: number;
+  /** What one SMS on its own holds in this encoding. */
+  single: number;
+  /** The parts it is billed as. */
+  segments: number;
+}
 
 /**
- * GSM-7 segments a text is billed as. A long text is split into parts that
- * each give 7 characters to the header joining them up again, so they hold
- * 153 each, not 160.
+ * The SMS parts a text is billed as. Text wholly in the GSM-7 alphabet holds
+ * 160 characters alone and 153 per part once split (the header joining the
+ * parts takes 7). Any other character — an emoji, most non-Latin script —
+ * sends the whole text as UCS-2: 70 alone, 67 per part.
  */
-export const smsSegments = (length: number): number =>
-  length <= SMS_SEGMENT ? 1 : Math.ceil(length / 153);
+export const smsParts = (text: string): SmsParts => {
+  let septets = 0;
+  for (const char of text) {
+    if (GSM_BASIC.has(char)) septets += 1;
+    else if (GSM_EXTENDED.has(char)) septets += 2;
+    else {
+      const length = text.length;
+      return {
+        length,
+        single: 70,
+        segments: length <= 70 ? 1 : Math.ceil(length / 67),
+      };
+    }
+  }
+  return {
+    length: septets,
+    single: 160,
+    segments: septets <= 160 ? 1 : Math.ceil(septets / 153),
+  };
+};
 
 /** `{{name}}` — what the wording asks the sender to supply. */
 export const placeholdersIn = (text: string): string[] => [
