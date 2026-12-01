@@ -10,6 +10,10 @@ import { WhatsAppMark } from "./brand-mark";
 
 export { MONO };
 
+/** A lookup that ignores inherited keys, so "toString" or "constructor" is unknown, not a function. */
+const own = <T,>(map: Record<string, T>, key: string): T | undefined =>
+  Object.hasOwn(map, key) ? map[key] : undefined;
+
 /**
  * The vocabulary of a message's life, in one place.
  *
@@ -29,7 +33,7 @@ const STATUS = {
 } as const satisfies Record<MessageStatus, { label: string; tone: MarkTone }>;
 
 export const statusLabel = (status: string): string =>
-  STATUS[status as MessageStatus]?.label ?? status;
+  own<{ label: string }>(STATUS, status)?.label ?? status;
 
 const REASON = {
   bounced: "Bounced",
@@ -40,7 +44,7 @@ const REASON = {
 
 /** Why a destination is suppressed: its own words, not a message's status. */
 export const reasonLabel = (reason: string): string =>
-  REASON[reason as SuppressionReason] ?? reason;
+  own<string>(REASON, reason) ?? reason;
 
 export function Status({
   className,
@@ -49,7 +53,7 @@ export function Status({
   className?: string;
   status: string;
 }) {
-  const entry = STATUS[status as keyof typeof STATUS];
+  const entry = own<{ label: string; tone: MarkTone }>(STATUS, status);
   const tone: MarkTone = entry?.tone ?? "waiting";
 
   return (
@@ -91,7 +95,7 @@ const CHANNEL_ICONS: Record<string, LucideIcon> = {
 };
 
 export const channelLabel = (channel: string): string =>
-  CHANNEL_LABELS[channel] ?? channel;
+  own(CHANNEL_LABELS, channel) ?? channel;
 
 /**
  * Channel name with its mark. WhatsApp uses the brand glyph; email and SMS
@@ -106,7 +110,9 @@ export function ChannelName({
   channel: string;
   className?: string;
 }) {
-  const Icon = CHANNEL_ICONS[channel];
+  const Icon = Object.hasOwn(CHANNEL_ICONS, channel)
+    ? CHANNEL_ICONS[channel]
+    : undefined;
 
   return (
     <span className={cn("gap-1.5 inline-flex items-center", className)}>
