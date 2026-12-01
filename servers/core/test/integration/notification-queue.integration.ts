@@ -275,9 +275,10 @@ test("a suppression arriving after enqueue blocks its channel and lifting it per
       .update(notificationMessage)
       .set({ nextAttemptAt: new Date(0) })
       .where(inArray(notificationMessage.id, [email.id, sms.id]));
+    // Raised in other letter case than the queued send: the same inbox.
     const refusal = Suppression.raise({
       channel: "email",
-      destination,
+      destination: destination.toUpperCase(),
       reason: "bounced",
     });
     await suppressions.add(refusal);

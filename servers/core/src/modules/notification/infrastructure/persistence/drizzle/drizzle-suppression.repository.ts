@@ -1,6 +1,6 @@
 import { Inject, Injectable } from "@nestjs/common";
 import type { NotificationChannel } from "@repo/contracts/notifications";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 
 import { DATABASE } from "../../../../../platform/database/database.module";
 import { QueuedMessage } from "../../../domain/entities/queued-message.entity";
@@ -9,6 +9,10 @@ import type { SuppressionRepository } from "../../../domain/repositories/suppres
 import type { Executor } from "./notification.executor";
 import { suppressionMapper } from "./notification.mappers";
 import { notificationSuppression } from "./schema";
+
+// Matched case-blind, as QueuedMessage.suppressionKey keys them.
+// ponytail: lower() skips the destination index, add an expression index if the list grows large.
+const folded = sql<string>`lower(${notificationSuppression.destination})`;
 
 @Injectable()
 export class DrizzleSuppressionRepository implements SuppressionRepository {
@@ -24,7 +28,7 @@ export class DrizzleSuppressionRepository implements SuppressionRepository {
       .where(
         and(
           eq(notificationSuppression.channel, channel),
-          eq(notificationSuppression.destination, destination),
+          eq(folded, destination.toLowerCase()),
         ),
       )
       .limit(1);
@@ -46,7 +50,12 @@ export class DrizzleSuppressionRepository implements SuppressionRepository {
         destination: notificationSuppression.destination,
       })
       .from(notificationSuppression)
-      .where(inArray(notificationSuppression.destination, [...destinations]));
+      .where(
+        inArray(
+          folded,
+          destinations.map((destination) => destination.toLowerCase()),
+        ),
+      );
 
     return new Set(
       rows.map((row) =>
