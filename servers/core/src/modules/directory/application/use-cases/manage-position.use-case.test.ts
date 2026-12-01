@@ -200,6 +200,20 @@ describe("ManagePositionUseCase", () => {
     );
   });
 
+  test("a loop already stored elsewhere is refused rather than walked forever", async () => {
+    // ada ⇄ grace predates the check; linus reporting to ada walks into it.
+    const useCase = new ManagePositionUseCase(
+      positions([reportsTo("ada", "grace"), reportsTo("grace", "ada")]),
+      people,
+      subsidiaries(),
+      audit,
+    );
+
+    await expect(useCase.save(draft("linus", "ada"))).rejects.toThrow(
+      "create a cycle",
+    );
+  });
+
   test("accepts a valid chain and records the change", async () => {
     const { events, trail } = recordingAudit();
     const useCase = new ManagePositionUseCase(
