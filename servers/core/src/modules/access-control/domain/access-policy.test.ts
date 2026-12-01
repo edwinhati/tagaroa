@@ -13,6 +13,15 @@ describe("business access policy", () => {
     expect(isPermissionKey("domain:anything")).toBe(false);
   });
 
+  // `key in PERMISSION_CATALOG` would accept these, and `scopesForPermissions`
+  // would then read `.scopes` of a function and throw instead of refusing.
+  test.each(["constructor", "toString", "__proto__", "hasOwnProperty"])(
+    "refuses the inherited name %p",
+    (name) => {
+      expect(isPermissionKey(name)).toBe(false);
+    },
+  );
+
   test("derives privilege and assignable scopes from permissions", () => {
     expect(permissionsArePrivileged(["domain:administer"])).toBe(true);
     expect(scopesForPermissions(["domain:administer"])).toEqual([
