@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { describe, expect, test } from "bun:test";
 
 import { ConflictException, NotFoundException } from "@nestjs/common";
 import type { TemplateStatus } from "@repo/contracts/notifications";
@@ -171,4 +171,83 @@ test("an edit that moves a draft onto a version its new wording already has is a
 
   expect(outcome).toBeInstanceOf(ConflictException);
   expect(audited).toEqual([]);
+});
+
+describe("EditTemplateUseCase", () => {
+  const edit = async (
+    updated: boolean,
+    current: ReturnType<typeof template> | undefined,
+  ) => {
+    const audited: { detail?: string | null; type: string }[] = [];
+    const templates = {
+      findById: async () => current,
+      updateDraft: async () => updated,
+    } as unknown as TemplateRepository;
+    const audit = {
+      record: async ({
+        detail,
+        type,
+      }: {
+        detail?: string | null;
+        type: string;
+      }) => {
+        audited.push({ detail, type });
+      },
+    } as unknown as AuditTrail;
+    const outcome = await new EditTemplateUseCase(templates, audit)
+      .execute(
+        "t1",
+        {
+          body: "Hello",
+          channel: "email",
+          key: "account.a",
+          locale: "en",
+          secrets: [],
+          subject: "Hi",
+          variables: [],
+        },
+        new Date("2026-01-01T00:00:00Z"),
+        "operator",
+      )
+      .then(
+        () => "edited",
+        (error: unknown) => error,
+      );
+    return { audited, outcome };
+  };
+
+  test("a saved edit records which version changed", async () => {
+    expect(
+      await edit(true, template("t1", "account.a", 3, "2026-01-02T00:00:00Z")),
+    ).toEqual({
+      audited: [
+        {
+          detail: "account.a:email:en:v3",
+          type: "notification.template.edited",
+        },
+      ],
+      outcome: "edited",
+    });
+  });
+
+  test("a draft saved in another editor since it was read is a 409, unaudited", async () => {
+    const { audited, outcome } = await edit(
+      false,
+      template("t1", "account.a", 3, "2026-01-02T00:00:00Z"),
+    );
+    expect(outcome).toBeInstanceOf(ConflictException);
+    expect(audited).toEqual([]);
+  });
+
+  test("a missing, published or archived version is a 404, unaudited", async () => {
+    for (const current of [
+      undefined,
+      template("t1", "account.a", 3, "2026-01-02T00:00:00Z", "published"),
+      template("t1", "account.a", 3, "2026-01-02T00:00:00Z", "archived"),
+    ]) {
+      const { audited, outcome } = await edit(false, current);
+      expect(outcome).toBeInstanceOf(NotFoundException);
+      expect(audited).toEqual([]);
+    }
+  });
 });
