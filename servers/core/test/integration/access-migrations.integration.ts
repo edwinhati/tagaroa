@@ -58,6 +58,8 @@ test.skipIf(Boolean(process.env.TEST_DATABASE_URL))(
       await client`insert into auth.session (id, user_id, token, created_at, updated_at, expires_at) values ('session', 'person', 'fixture-token', now(), now(), now() + interval '1 hour')`;
       await client`insert into access_control.access_assignment (id, user_id, role_id, organization_id, team_id, scope_key) values ('assignment', 'person', 'system-domain-administrator', 'subsidiary', 'engineering', 'engineering')`;
       await client`insert into access_control.break_glass_elevation (id, user_id, session_id, organization_id, team_id, scope_key, permission, reason, expires_at) values ('emergency', 'person', 'session', 'subsidiary', 'engineering', 'engineering', 'domain:administer', 'Fixture emergency', now() + interval '15 minutes')`;
+      // Already over: leaving the team or a ban must not stamp a false end on it.
+      await client`insert into access_control.break_glass_elevation (id, user_id, organization_id, team_id, scope_key, permission, reason, activated_at, expires_at) values ('lapsed', 'person', 'subsidiary', 'engineering', 'engineering', 'domain:administer', 'Fixture lapsed emergency', '2020-01-01', '2020-01-01 00:15')`;
       expect(
         (
           await client`select revoked_at from access_control.access_assignment where id = 'assignment'`
@@ -81,6 +83,17 @@ test.skipIf(Boolean(process.env.TEST_DATABASE_URL))(
           await client`select ended_at from access_control.break_glass_elevation where id = 'emergency'`
         )[0].ended_at,
       ).not.toBeNull();
+      expect(
+        (
+          await client`select ended_at from access_control.break_glass_elevation where id = 'lapsed'`
+        )[0].ended_at,
+      ).toBeNull();
+      await client`insert into auth."user" (id, name, email, created_at, updated_at) values ('suspended', 'Suspended fixture', 'suspended@tagaroa.test', now(), now())`;
+      await client`insert into access_control.break_glass_elevation (id, user_id, organization_id, team_id, scope_key, permission, reason, expires_at, activated_at) values ('suspended-live', 'suspended', 'subsidiary', 'engineering', 'engineering', 'domain:administer', 'Fixture live emergency', now() + interval '15 minutes', now()), ('suspended-lapsed', 'suspended', 'subsidiary', 'engineering', 'engineering', 'domain:administer', 'Fixture lapsed emergency', '2020-01-01 00:15', '2020-01-01')`;
+      await client`update auth."user" set banned = true where id = 'suspended'`;
+      expect(
+        await client`select id from access_control.break_glass_elevation where user_id = 'suspended' and ended_at is not null`,
+      ).toEqual([{ id: "suspended-live" }]);
       await client`insert into access_control.access_review (id, kind, subject_id, snapshot, decision, note, reviewed_at) values ('first', 'emergency', 'emergency', 'snapshot', 'flagged', 'Investigate this activation', now()), ('second', 'emergency', 'emergency', 'snapshot', 'confirmed', 'Investigation closed', now())`;
       await client`update auth.team set name = 'Platform delivery' where id = 'engineering'`;
       await migrate(drizzle({ client }), { migrationsFolder: folder });
