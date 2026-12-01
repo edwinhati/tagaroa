@@ -9,6 +9,7 @@ import {
   REFUSALS,
   requireFresh,
   requireOwnSession,
+  sessionRefusal,
   temporaryPasswordExpired,
   temporaryPasswordRefusal,
 } from "./session-policy";
@@ -130,4 +131,38 @@ test("a temporary password expires only while it still has to be replaced", () =
     undefined,
   ])
     expect(temporaryPasswordExpired(user, now)).toBe(false);
+});
+
+test("a session is refused for its first unfinished step, in the door's order", () => {
+  // The door asks for a new password before authenticator setup, so a
+  // privileged account on an issued password hears about the password first.
+  expect(
+    sessionRefusal({
+      user: {
+        mustChangePassword: true,
+        role: "admin",
+        twoFactorEnabled: false,
+      },
+    }),
+  ).toBe(REFUSALS.temporaryPassword);
+  // An impersonated write is refused for the impersonation only once the
+  // target's own account is in order.
+  expect(
+    sessionRefusal(
+      {
+        session: { impersonatedBy: "operator" },
+        user: { role: "helpdesk", twoFactorEnabled: false },
+      },
+      "POST",
+    ),
+  ).toBe(REFUSALS.privilegedTwoFactor);
+  expect(
+    sessionRefusal(
+      {
+        session: { impersonatedBy: "operator" },
+        user: { role: "helpdesk", twoFactorEnabled: true },
+      },
+      "POST",
+    ),
+  ).toBe(REFUSALS.impersonated);
 });
