@@ -1,5 +1,6 @@
 import { afterEach, expect, spyOn, test } from "bun:test";
 
+import { ChannelError } from "../../domain/errors/channel.error";
 import type { OutgoingMessage } from "../../domain/repositories/message-carrier.port";
 import { outcomeFor } from "../../domain/value-objects/retry-policy.vo";
 import { resendSender } from "./resend.channel";
@@ -148,4 +149,79 @@ test("WhatsApp sends no body component for a template without values, and tolera
   });
   const init = fetched.mock.calls[0]![1] as RequestInit;
   expect(JSON.parse(String(init.body)).template.components).toEqual([]);
+});
+
+// Each adapter must route a refusal through `failed`: one that returned the
+// error body as a success would mark the message sent, and one that threw a
+// plain Error would retry, and bill, a number that can never succeed.
+for (const [provider, send] of Object.entries(senders)) {
+  test(`${provider} fails a 4xx for good and a 5xx for a retry`, async () => {
+    for (const [status, permanent] of [
+      [400, true],
+      [503, false],
+    ] as const) {
+      spyOn(globalThis, "fetch").mockResolvedValue(
+        new Response("refused", { status }),
+      );
+      const error = await send(message).catch((caught: unknown) => caught);
+      (globalThis.fetch as unknown as { mockRestore(): void }).mockRestore();
+
+      expect(error).toBeInstanceOf(ChannelError);
+      expect((error as ChannelError).permanent).toBe(permanent);
+    }
+  });
+}
+
+test("Twilio posts to the account's messages with its credentials, and asks for receipts only when told where", async () => {
+  const fetched = spyOn(globalThis, "fetch").mockImplementation((async () =>
+    Response.json({})) as unknown as typeof fetch);
+  const sms = { ...message, channel: "sms" as const, destination: "+15550101" };
+  const callback = "https://api.example.test/api/notifications/webhooks/twilio";
+
+  await expect(senders.Twilio(sms)).resolves.toEqual({ providerId: null });
+  await twilioSender({
+    accountSid: "AC1",
+    authToken: "t",
+    from: "+1555",
+    statusCallback: callback,
+  })(sms);
+
+  const [url, init] = fetched.mock.calls[0] as [string, RequestInit];
+  expect(url).toBe(
+    "https://api.twilio.com/2010-04-01/Accounts/AC1/Messages.json",
+  );
+  expect(new Headers(init.headers).get("authorization")).toBe(
+    `Basic ${Buffer.from("AC1:t").toString("base64")}`,
+  );
+  const form = (call: number) =>
+    new URLSearchParams(
+      String((fetched.mock.calls[call]![1] as RequestInit).body),
+    );
+  expect(form(0).get("To")).toBe("+15550101");
+  expect(form(0).get("Body")).toBe("Hello");
+  expect(form(0).has("StatusCallback")).toBe(false);
+  expect(form(1).get("StatusCallback")).toBe(callback);
+});
+
+test("Resend sends the stored text beside the laid-out HTML, to the one address", async () => {
+  const fetched = spyOn(globalThis, "fetch").mockResolvedValue(
+    Response.json({ id: "re_1" }),
+  );
+
+  await senders.Resend({
+    ...message,
+    payload: { body: "Hello", subject: null, variables: [] },
+  });
+
+  const [url, init] = fetched.mock.calls[0] as [string, RequestInit];
+  expect(url).toBe("https://api.resend.com/emails");
+  expect(new Headers(init.headers).get("authorization")).toBe("Bearer re_key");
+  const body = JSON.parse(String(init.body));
+  expect(body).toMatchObject({
+    from: "Tagaroa <no-reply@x.dev>",
+    subject: "",
+    text: "Hello",
+    to: ["ada@example.com"],
+  });
+  expect(body.html).toContain("Hello");
 });
