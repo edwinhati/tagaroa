@@ -161,3 +161,45 @@ test("an empty queue asks nothing of the carrier", async () => {
 
   expect(calls.outgoing).toEqual([]);
 });
+
+test("a message that lost its credential is never handed to the carrier", async () => {
+  const spent = QueuedMessage.restore({
+    attempts: 1,
+    channel: "email",
+    claimedAt: new Date(),
+    destination: "spent@example.com",
+    id: "spent",
+    locale: "en",
+    payload: {
+      body: "Password: {{password}}",
+      subject: "Welcome",
+      variables: [],
+    },
+    secrets: null,
+  });
+  const { calls, run } = drain({
+    claimed: [spent],
+    send: async () => ({ providerId: "re_3" }),
+  });
+
+  await run();
+
+  expect(calls.outgoing).toEqual([]);
+  expect(calls.sent).toEqual([]);
+  expect(calls.failed.map(({ id }) => id)).toEqual(["spent"]);
+});
+
+test("one message failing leaves the rest of the batch to be sent", async () => {
+  const { calls, run } = drain({
+    claimed: [queued("a"), queued("b"), queued("c")],
+    send: async (message) => {
+      if (message.id === "b") throw new Error("timeout");
+      return { providerId: `re_${message.id}` };
+    },
+  });
+
+  await run();
+
+  expect(calls.sent.map(({ id }) => id).sort()).toEqual(["a", "c"]);
+  expect(calls.failed.map(({ id }) => id)).toEqual(["b"]);
+});
