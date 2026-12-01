@@ -1,5 +1,38 @@
 # @servers/core
 
+## 0.2.5
+
+### Patch Changes
+
+- b6fcb55: ISSUE-260: An identity administrator who did not create a subsidiary can now add people to its teams and remove them. The admin app writes team rosters through new audited core routes, `POST` and `DELETE /api/auth-management/subsidiaries/:organizationId/teams/:teamId/members`, instead of Better Auth's `add-team-member`, which only a member of that subsidiary could use.
+- 8a67dd9: ISSUE-163: Issuing an account with its role in `data.role` is now held to the same checks as a role given beside it: only a super administrator, signed in within the last 15 minutes, can issue a privileged account either way.
+- 1aef555: ISSUE-228: `/admin/create-user` now refuses `data` fields apps/admin never sets, such as `twoFactorEnabled` or `emailVerified`, with `USER_FIELD_NOT_EDITABLE`, as `/admin/update-user` already did. An account issued with `twoFactorEnabled` set and no factor could not finish a password sign-in.
+- 8d182b3: ISSUE-214: The group directory and the admin overview order people, subsidiaries, teams and positions by id after the name or title, so walking past the first 100 never repeats one person or position and drops another that shares their name.
+- 1809cc4: ISSUE-251: Ending emergency access that has already expired now answers 404 instead of stamping a new end time on it, which falsified when the access ended and voided the review already recorded for it.
+- d9b8b99: ISSUE-252: Removing someone from a team or subsidiary, or banning them, no longer stamps an end time on emergency access that had already expired, which falsified when it ended and voided the review already recorded for it.
+- e549167: ISSUE-256: `PATCH /access-control/assignments/:id` now refuses an assignment that has already expired, with 400, instead of moving its expiry and silently bringing the access back with no record of the gap. Grant the role again to restore access.
+- da4e54f: ISSUE-207: Changing a business-access assignment's expiry after someone else has revoked it now answers 404 "Assignment not found." instead of 200 with no data, and no longer writes an "expiry updated" event to the audit trail for a change that never happened.
+- 543e192: ISSUE-165: The hourly HR pass now fails when Frappe returns no employee list (a 404, or an answer with no data) instead of reading it as nobody working there.
+- 73aafbc: ISSUE-259: A jsonb value read back as a string that looks like a JSON number, boolean, null or quoted string now stays a string instead of changing type.
+- 44f34d9: ISSUE-226: Removed a code comment in the jsonb column type that pointed at a migration the squash deleted. No behaviour changes.
+- 1d91f14: ISSUE-261: The back office now calls someone who belongs to no team "No team" ("Not on any team") instead of "No subsidiary", which was wrong for people already in a subsidiary. The attention kind core reports is renamed from `no-subsidiary` to `no-team` to match.
+- fb1c527: ISSUE-221: The notification log and the suppression list order rows by id after the requested sort, so paging through messages that share a status, channel or send time never lists one twice and skips another.
+- 6f080cb: ISSUE-170: Send a notification value that reads like a placeholder exactly as written. A display name of `{{password}}` used to go out as the temporary password in the onboarding and password-reset emails, because the send step took it for the password's slot. On any other message the same text stopped delivery: every attempt failed until the message gave up. Such a value is now kept out of the message log the same way a secret is, so the log shows `{{name}}` where it stood. Two values that only form a placeholder side by side are refused when the message is queued.
+- 6be0e20: ISSUE-208: Core now refuses to start when `NOTIFICATION_POLL_MS` is above 2147483647. A longer timer was clamped to 1 ms, so the dispatcher polled the queue in a tight loop instead of rarely.
+- 17398d3: ISSUE-167: Answer two more unique-index collisions with a 409 instead of a 500: publishing a notification draft while another version of the same wording is being published, and creating a subsidiary whose slug is taken (whether by an earlier subsidiary or by one created at the same moment).
+- 1af0e54: ISSUE-237: A Resend webhook whose event type names an Object.prototype member, such as toString, is now ignored instead of answering 500 and being retried forever.
+- 439b4a9: ISSUE-171: Count only a role's unrevoked, unexpired assignments in the access policy, so a role whose assignments were all revoked or have expired can be archived from the Roles page again, and editing it no longer claims to update assignments that are gone.
+- 86d1d21: ISSUE-223: Deleting a subsidiary position whose subsidiary id is `group` now answers 404 instead of deleting that person's group-level position.
+- 295a678: ISSUE-215: A subsidiary takes members past 100. Better Auth caps an organization at 100 members by default, so adding the 101st person to a subsidiary was refused with "Organization membership limit reached".
+- 6f14b8e: ISSUE-255: A suppressed email address now blocks every spelling of it: a bounce or complaint recorded for Ana@company.example also stops sends to ana@company.example.
+- 2bb6d2e: ISSUE-169: Answer a team created under a subsidiary that does not exist with a 404 instead of a 500. Send SMS through a Twilio messaging service when `TWILIO_FROM` holds its SID (`MG…`): Twilio refused every such message, because the SID went out as the `From` number.
+- 75f76e8: ISSUE-204: Corrected the Team entity's doc comment: a team's bound domain, not its name, admits people to a working domain. No behaviour changes.
+- 3d85e21: ISSUE-157: Answer two unique-index collisions properly instead of with a 500: an edited notification draft whose new key, channel or language already has that version number is refused with a 409, and two identical business-access grants sent at once both get the one assignment that was created (or a 409 if it is already gone).
+- bcb0944: ISSUE-175: Refuse an account edit that sets the personal email to the new work email it sets in the same request, as issuing an account already does, and stop the admin dashboard filtering every attention issue once per person.
+- 4f72f7b: ISSUE-262: Issuing or editing an account with a field admins may not set now says "Only the name, email, personal email and role can be set.", which reads right for issuing as well as editing.
+- 03af3e7: ISSUE-258: A failed WhatsApp delivery now suppresses the number only when Meta's error says it cannot receive WhatsApp (131026 or 131021) or the recipient opted out (131050). A rate limit, the 24-hour window, Meta declining one message or a generic error bounces that message without blocking every later one to a working number.
+- 11bb19c: ISSUE-164: A WhatsApp opt-out or failure reported by Meta now suppresses the number in the same `+`-prefixed (E.164) form sends use, so later WhatsApp messages to that number are refused. Before, Meta's bare WhatsApp ID was stored, and no send ever matched it.
+
 ## 0.2.4
 
 ### Patch Changes

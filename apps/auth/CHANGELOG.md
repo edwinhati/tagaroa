@@ -1,5 +1,20 @@
 # @apps/auth
 
+## 0.2.3
+
+### Patch Changes
+
+- b6fcb55: ISSUE-260: An identity administrator who did not create a subsidiary can now add people to its teams and remove them. The admin app writes team rosters through new audited core routes, `POST` and `DELETE /api/auth-management/subsidiaries/:organizationId/teams/:teamId/members`, instead of Better Auth's `add-team-member`, which only a member of that subsidiary could use.
+- 5e0060b: ISSUE-212: A table exported to CSV keeps a cell that starts like a formula (`=`, `+`, `-`, `@`, their full-width forms, or a tab or line break) as text, whatever type the value has, so a spreadsheet no longer runs a value like a display name as a formula. Plain numbers are left as they are.
+- 508f092: ISSUE-239: The choose-password step now says a new password longer than 256 characters is too long before submitting it, instead of leaving the server to refuse it.
+- bf4cdb9: ISSUE-191: An inline script that carries a `data-src` attribute is now hashed into the web Content-Security-Policy, so the browser runs it instead of blocking it.
+- 1d91f14: ISSUE-261: The back office now calls someone who belongs to no team "No team" ("Not on any team") instead of "No subsidiary", which was wrong for people already in a subsidiary. The attention kind core reports is renamed from `no-subsidiary` to `no-team` to match.
+- c15366e: ISSUE-196: The sign-in door no longer follows a `?redirect=` with an opaque origin (`javascript:`, `data:`) when an entry in `VITE_TRUSTED_REDIRECT_ORIGINS` has no scheme, such as `localhost:3002`. Such an entry now trusts nothing, where before it trusted every opaque origin. It also follows only `http:` and `https:` redirects, so a `blob:` URL is refused even when it names a trusted origin.
+- 03073e6: ISSUE-253: Two-factor setup no longer shows a manual key for a counter-based (`otpauth://hotp/`) link, whose codes would never match the time-based check at sign-in.
+- 4813948: ISSUE-166: Sessions from Edge on Android and iOS now read "Edge on Android" and "Edge on iPhone" rather than Chrome or Safari. "Return to your account" now says it can't reach the sign-in service when the request gets no answer, and lets you try again, instead of staying on "Returning…".
+- 074807a: ISSUE-209: After signing out on the door's sign-out page, "Sign in again" opens the sign-in form. Before, the page still held the session it had read, so the link sent the signed-out person to the workspace (which bounced them back) or to a password or authenticator step they could no longer complete.
+- bcd211e: ISSUE-189: The theme provider now stops listening for the system colour-scheme change once nothing subscribes to it, instead of leaving one listener behind each time.
+
 ## 0.2.2
 
 ### Patch Changes
