@@ -29,6 +29,8 @@ export class DrizzleSessionRepository implements SessionRepository {
   }
 
   async listSignIns(limit: number): Promise<SignIn[]> {
+    // The id breaks ties: the dashboard pages the timeline these feed one fresh
+    // read at a time, and sign-ins in one millisecond could trade places.
     return this.database
       .select({
         at: session.createdAt,
@@ -37,7 +39,7 @@ export class DrizzleSessionRepository implements SessionRepository {
         userId: session.userId,
       })
       .from(session)
-      .orderBy(desc(session.createdAt))
+      .orderBy(desc(session.createdAt), desc(session.id))
       .limit(limit);
   }
 }
