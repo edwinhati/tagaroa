@@ -6,7 +6,7 @@ import { type Person } from "../entities/person.entity";
  * Everything the group should act on, across everybody.
  *
  * A service rather than a method because the question spans people: whether an
- * account is in no subsidiary can only be answered against the whole membership
+ * account is on no team can only be answered against the whole team membership
  * list, which no single `Person` holds.
  */
 export const attentionFor = (

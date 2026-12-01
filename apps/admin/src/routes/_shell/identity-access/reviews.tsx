@@ -30,8 +30,7 @@ import { type VisibleAttentionKind } from "../../../lib/identity-operations";
 
 const isOrganizationGap = (
   issue: IdentityIssue,
-): issue is IdentityIssue & { kind: "no-subsidiary" } =>
-  issue.kind === "no-subsidiary";
+): issue is IdentityIssue & { kind: "no-team" } => issue.kind === "no-team";
 
 export const Route = createFileRoute("/_shell/identity-access/reviews")({
   component: Reviews,

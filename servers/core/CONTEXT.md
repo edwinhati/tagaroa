@@ -81,7 +81,7 @@ Three things about the shape are worth knowing before adding to it:
   review week in `reviewWeekStart` (`@repo/contracts/identity`, shared with business access
   reviews).
 - **Attention** — a fact about a person an operator should act on: a temporary password
-  still unchanged, an address unverified for a week, membership of no team (`no-subsidiary`:
+  still unchanged, an address unverified for a week, membership of no team (`no-team`:
   subsidiary membership alone opens no working domain, so it is judged on team membership).
   A banned account raises none; it is already the answer.
 - **HR record** — a Frappe HR Employee, the record of who works here. It drives two things

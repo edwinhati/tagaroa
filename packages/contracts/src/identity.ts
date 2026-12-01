@@ -206,7 +206,7 @@ export const canManageTarget = (
 export type AttentionKind =
   | "temporary-password"
   | "unverified-email"
-  | "no-subsidiary";
+  | "no-team";
 
 /** The session rules core enforces, as `/api/auth-management/access-policy` reports them. */
 export interface AuthenticationPolicy {
