@@ -69,6 +69,28 @@ describe("newPasswordSchema", () => {
     ).toBe(`Use at least ${PASSWORD_LENGTH.min} characters.`);
   });
 
+  test("accepts a new password at the maximum length", () => {
+    const longest = "a".repeat(PASSWORD_LENGTH.max);
+    expect(
+      newPasswordSchema.safeParse({
+        ...valid,
+        password: longest,
+        confirm: longest,
+      }).success,
+    ).toBe(true);
+  });
+
+  test("rejects a new password over the maximum length the server takes", () => {
+    const tooLong = "a".repeat(PASSWORD_LENGTH.max + 1);
+    expect(
+      errorFor(
+        newPasswordSchema,
+        { ...valid, password: tooLong, confirm: tooLong },
+        "password",
+      ),
+    ).toBe(`Use at most ${PASSWORD_LENGTH.max} characters.`);
+  });
+
   test("rejects reusing the temporary password", () => {
     expect(
       errorFor(
