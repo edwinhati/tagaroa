@@ -496,6 +496,15 @@ test("subsidiaries, teams, positions, scoped assignments and emergency access pe
     (await (await send("/api/access-control/break-glass", "GET")).json()).data,
   ).toEqual([]);
   expect((await (await send(own, "GET")).json()).data.permissions).toEqual([]);
+  // Expired is already over: ending it again would rewrite when it ended.
+  expect(
+    (await send(`/api/access-control/break-glass/${elevationId}`, "DELETE"))
+      .status,
+  ).toBe(404);
+  const [expired] = await sql`
+    select ended_at from access_control.break_glass_elevation where id = ${elevationId}
+  `;
+  expect(expired.ended_at).toBeNull();
   await sql`update access_control.break_glass_elevation set expires_at = now() + interval '1 minute' where id = ${elevationId}`;
   expect(
     (await send(`/api/access-control/break-glass/${elevationId}`, "DELETE"))
