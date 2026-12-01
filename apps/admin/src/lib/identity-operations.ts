@@ -13,11 +13,11 @@ export const attentionCopy = {
     label: "Unverified email",
     title: "Email remains unverified",
   },
-  "no-subsidiary": {
+  "no-team": {
     action: "Assign access",
     consequence: "They cannot reach a working domain until they join a team.",
-    label: "No subsidiary",
-    title: "No subsidiary access",
+    label: "No team",
+    title: "Not on any team",
   },
 } satisfies Partial<
   Record<

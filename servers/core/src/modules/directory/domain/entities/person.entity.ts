@@ -78,7 +78,7 @@ export class Person {
    * A banned account raises nothing: it is already the answer, and listing it
    * beside the accounts that still need a decision buries the ones that do.
    */
-  attention(hasSubsidiary: boolean, now: Date): AttentionIssue[] {
+  attention(onATeam: boolean, now: Date): AttentionIssue[] {
     if (this.banned) return [];
 
     const common = {
@@ -102,8 +102,8 @@ export class Person {
         kind: "unverified-email",
       });
     }
-    if (!hasSubsidiary) {
-      issues.push({ ...common, kind: "no-subsidiary" });
+    if (!onATeam) {
+      issues.push({ ...common, kind: "no-team" });
     }
     return issues;
   }

@@ -25,9 +25,9 @@ describe("attentionFor", () => {
     expect(issues[0]!.ageDays).toBe(7);
   });
 
-  test("raises someone who is in no subsidiary", () => {
+  test("raises someone who is on no team", () => {
     const issues = attentionFor([person()], new Set(), NOW);
-    expect(issues.map((issue) => issue.kind)).toEqual(["no-subsidiary"]);
+    expect(issues.map((issue) => issue.kind)).toEqual(["no-team"]);
   });
 
   test("raises every issue a person has at once", () => {
@@ -37,7 +37,7 @@ describe("attentionFor", () => {
       mustChangePassword: true,
     });
     expect(attentionFor([troubled], new Set(), NOW).map((i) => i.kind)).toEqual(
-      ["temporary-password", "unverified-email", "no-subsidiary"],
+      ["temporary-password", "unverified-email", "no-team"],
     );
   });
 

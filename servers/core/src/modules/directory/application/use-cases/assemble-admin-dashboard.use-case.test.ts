@@ -35,7 +35,7 @@ test("gives each person only their own attention issues", async () => {
     dashboard.people.map(({ attention, userId }) => [userId, attention]),
   ).toEqual([
     ["u1", ["temporary-password"]],
-    ["u2", ["unverified-email", "no-subsidiary"]],
+    ["u2", ["unverified-email", "no-team"]],
     ["u3", []],
   ]);
 });
