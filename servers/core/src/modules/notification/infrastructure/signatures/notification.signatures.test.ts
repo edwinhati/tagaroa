@@ -108,6 +108,19 @@ test("accepts Twilio's URL-and-sorted-fields signature", () => {
   ).toBe(false);
 });
 
+test("orders Twilio's fields by code unit, capitals first, as Twilio does", () => {
+  const url = "https://api.example.com/api/notifications/webhooks/twilio";
+  // localeCompare would put `apiVersion` before `To`; Twilio signs `To` first.
+  const params = { To: "+1555", apiVersion: "2010-04-01", Body: "" };
+  const signature = createHmac("sha1", "token")
+    .update(`${url}BodyTo+1555apiVersion2010-04-01`, "utf8")
+    .digest("base64");
+
+  expect(
+    verifyTwilioSignature({ authToken: "token", params, signature, url }),
+  ).toBe(true);
+});
+
 test("accepts Meta's sha256 body signature and rejects a wrong secret", () => {
   const payload = '{"entry":[]}';
   const signature = `sha256=${createHmac("sha256", "app-secret").update(payload).digest("hex")}`;

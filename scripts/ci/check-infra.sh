@@ -5,7 +5,8 @@
 #   - every *.test.sh self-test that runs with stubs only
 #   - the dev wrapper's own tests (scripts/with-live.test.mjs and
 #     scripts/live-bridge.test.mjs; the bridge's terminal tests skip themselves
-#     without ttyd, tmux or the impeccable skill)
+#     without ttyd, tmux or the impeccable skill), and the migration guard's
+#     (scripts/ci/check-migrations.test.mjs), which CI's migrations job runs too
 #   - that every Bun version matches engines.bun
 #
 #   bash scripts/ci/check-infra.sh      (or: bun run check:infra)
@@ -43,7 +44,7 @@ while IFS= read -r test; do
   esac || failed+=("$test")
 done < <(git ls-files '*.test.sh')
 
-for test in scripts/with-live.test.mjs scripts/live-bridge.test.mjs; do
+for test in scripts/with-live.test.mjs scripts/live-bridge.test.mjs scripts/ci/check-migrations.test.mjs; do
   section "$test"
   node --test "$test" || failed+=("$test")
 done

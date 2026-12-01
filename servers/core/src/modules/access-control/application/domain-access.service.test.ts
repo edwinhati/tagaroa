@@ -1,5 +1,7 @@
 import { expect, mock, test } from "bun:test";
 
+import { ForbiddenException } from "@nestjs/common";
+
 import type { AuditTrail } from "../../audit/application/audit.facade";
 import type { Operator } from "../../auth/session-policy";
 import type { AccessControlRepository } from "../domain/repositories/access-control.repository";
@@ -117,6 +119,18 @@ test("missing teams and stale authentication cannot change bindings", async () =
   ).rejects.toThrow("Sign in again");
   expect(stale.bind).not.toHaveBeenCalled();
   expect(stale.record).not.toHaveBeenCalled();
+});
+
+test("an impersonated session cannot change a binding as the person it acts for", async () => {
+  const { service, bind, record } = fixture();
+  await expect(
+    service.bind("team-1", "engineering", {
+      ...actor(),
+      impersonatedBy: "super-admin-1",
+    }),
+  ).rejects.toThrow(ForbiddenException);
+  expect(bind).not.toHaveBeenCalled();
+  expect(record).not.toHaveBeenCalled();
 });
 
 test("mine derives administration for each bound team and current actor", async () => {

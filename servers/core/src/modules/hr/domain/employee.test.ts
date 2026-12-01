@@ -64,3 +64,12 @@ test("nothing happens to an account that is already offboarded or never existed"
     "none",
   );
 });
+
+test("only a leaver offboards: an inactive or suspended record leaves a live account alone", () => {
+  for (const status of ["Inactive", "Suspended"])
+    expect(decide({ ...joiner, status }, { banned: false }, today)).toEqual({
+      kind: "none",
+    });
+  // An account already in step says nothing, so the sync logs nothing for it.
+  expect(decide(joiner, { banned: false }, today)).toEqual({ kind: "none" });
+});
