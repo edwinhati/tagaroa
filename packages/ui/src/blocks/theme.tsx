@@ -64,17 +64,25 @@ function emit() {
   for (const listener of listeners) listener();
 }
 
-function subscribe(listener: () => void) {
+/**
+ * The list the `change` listener is on. `matchMedia` answers a new object on
+ * every call, so removing from a fresh one would leave this one listening.
+ */
+let darkQuery: MediaQueryList | null = null;
+
+export function subscribe(listener: () => void) {
   listeners.add(listener);
   if (listeners.size === 1) {
     window.addEventListener("storage", emit);
-    window.matchMedia(DARK_QUERY).addEventListener("change", emit);
+    darkQuery = window.matchMedia(DARK_QUERY);
+    darkQuery.addEventListener("change", emit);
   }
   return () => {
     listeners.delete(listener);
     if (listeners.size === 0) {
       window.removeEventListener("storage", emit);
-      window.matchMedia(DARK_QUERY).removeEventListener("change", emit);
+      darkQuery?.removeEventListener("change", emit);
+      darkQuery = null;
     }
   };
 }
