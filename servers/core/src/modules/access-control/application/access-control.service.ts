@@ -352,6 +352,8 @@ export class AccessControlService implements AccessControl {
       throw new BadRequestException("Expiration must be in the future.");
     }
     const updated = await this.repository.updateAssignmentExpiry(id, expiresAt);
+    // Revoked since it was read: the guarded update matched nothing.
+    if (!updated) throw new NotFoundException("Assignment not found.");
     await this.audit.record({
       actorId: actor.id,
       detail: expiresAt?.toISOString() ?? "No expiration",

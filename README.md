@@ -56,6 +56,8 @@ bun run check:infra        # when infra, scripts or workflows change
 bun run test:integration   # needs the local Postgres
 ```
 
+`format` only checks; `bun run format:fix` rewrites the files it flags.
+
 Run `bun install` again after pulling a dependency bump: a stale `node_modules` fails
 `check-types` and the tests against the old package rather than the pinned one.
 

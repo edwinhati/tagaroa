@@ -61,3 +61,29 @@ test("a schedule not run at startup waits for its first interval", async () => {
     interval.mockRestore();
   }
 });
+
+test("a tick while a pass runs is skipped, not queued, and shutdown waits for the pass", async () => {
+  const job = new Job(null);
+  let finish!: () => void;
+  job.run.mockImplementationOnce(
+    () => new Promise<void>((resolve) => (finish = resolve)),
+  );
+
+  const first = job.tick();
+  await job.tick();
+  expect(job.run).toHaveBeenCalledTimes(1);
+
+  let stopped = false;
+  const stopping = job.onModuleDestroy().then(() => (stopped = true));
+  // A macrotask, so every microtask a shutdown that didn't wait would need has run.
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(stopped).toBe(false);
+
+  finish();
+  await Promise.all([first, stopping]);
+  expect(stopped).toBe(true);
+
+  // The pass is over, so the next tick runs again.
+  await job.tick();
+  expect(job.run).toHaveBeenCalledTimes(2);
+});

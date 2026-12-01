@@ -472,6 +472,25 @@ describe("assignment expiry and revocation", () => {
       expect(trail.record).not.toHaveBeenCalled();
     }
   });
+
+  test("an assignment revoked between the read and the write is not audited as changed", async () => {
+    // Read while active; the guarded update then matches nothing because a
+    // concurrent revoke landed first.
+    const update = mock<AccessControlRepository["updateAssignmentExpiry"]>(
+      async () => null,
+    );
+    const store = repository({
+      listAssignments: async () => [assignment],
+      updateAssignmentExpiry: update,
+    });
+    const trail = auditSpy();
+    const service = new AccessControlService(store.implementation, trail);
+    await expect(
+      service.updateAssignmentExpiry(assignment.id, null, actor(), NOW),
+    ).rejects.toThrow("Assignment not found");
+    expect(update).toHaveBeenCalledWith(assignment.id, null);
+    expect(trail.record).not.toHaveBeenCalled();
+  });
 });
 
 test("can delegates the exact permission and scope with the decision time", async () => {
@@ -601,6 +620,57 @@ describe("AccessControlService", () => {
       teamId: "team-1",
       userId: "person-1",
     });
+  });
+
+  test("granting access the person already holds answers with it, unwritten and unaudited", async () => {
+    // A permanent grant and one that ends later are both still held.
+    for (const live of [
+      assignment,
+      { ...assignment, expiresAt: new Date(NOW.getTime() + 1) },
+    ]) {
+      const trail = auditSpy();
+      const revokeAssignment = mock<
+        AccessControlRepository["revokeAssignment"]
+      >(async () => null);
+      const store = repository({
+        findActiveAssignment: async () => live,
+        revokeAssignment,
+      });
+      const service = new AccessControlService(store.implementation, trail);
+
+      expect(
+        await service.grantAssignment(assignmentInput, actor(), NOW),
+      ).toEqual(live);
+      expect(store.granted).toHaveLength(0);
+      expect(revokeAssignment).not.toHaveBeenCalled();
+      expect(trail.record).not.toHaveBeenCalled();
+    }
+  });
+
+  test("an expired holding, even one ending this instant, is revoked by the actor and replaced", async () => {
+    const trail = auditSpy();
+    const revokeAssignment = mock<AccessControlRepository["revokeAssignment"]>(
+      async () => null,
+    );
+    const store = repository({
+      findActiveAssignment: async () => ({ ...assignment, expiresAt: NOW }),
+      revokeAssignment,
+    });
+    const service = new AccessControlService(store.implementation, trail);
+
+    const granted = await service.grantAssignment(
+      assignmentInput,
+      actor(),
+      NOW,
+    );
+
+    expect(revokeAssignment.mock.calls).toEqual([
+      [assignment.id, "operator", NOW],
+    ]);
+    expect(store.granted).toHaveLength(1);
+    expect(granted.id).not.toBe(assignment.id);
+    expect(granted).toMatchObject({ grantedBy: "operator", revokedAt: null });
+    expect(trail.record).toHaveBeenCalledTimes(1);
   });
 
   test("a grant that loses the unique-index race answers with the winner's row", async () => {
@@ -815,5 +885,38 @@ describe("effectivePermissions", () => {
     expect(
       await service.effectivePermissions({ ...scope, operator: actor() }),
     ).toEqual([]);
+  });
+});
+
+describe("endBreakGlass", () => {
+  test("ends the elevation this session holds and records that it ended", async () => {
+    const endElevation = mock<AccessControlRepository["endElevation"]>(
+      async () => true,
+    );
+    const store = repository({ endElevation });
+    const trail = auditSpy();
+    const service = new AccessControlService(store.implementation, trail);
+
+    expect(await service.endBreakGlass("elevation-1", actor(), NOW)).toEqual({
+      ended: true,
+    });
+    // Keyed by the session, so one session cannot end another's elevation.
+    expect(endElevation).toHaveBeenCalledWith("elevation-1", "session-1", NOW);
+    expect(trail.record).toHaveBeenCalledWith({
+      actorId: "operator",
+      detail: "elevation-1",
+      type: "access.break-glass.ended",
+    });
+  });
+
+  test("an elevation the repository could not end for this session is a 404, unaudited", async () => {
+    const store = repository({ endElevation: async () => false });
+    const trail = auditSpy();
+    const service = new AccessControlService(store.implementation, trail);
+
+    await expect(
+      service.endBreakGlass("elevation-1", actor(), NOW),
+    ).rejects.toThrow("Active emergency access not found.");
+    expect(trail.record).not.toHaveBeenCalled();
   });
 });

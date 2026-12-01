@@ -168,6 +168,46 @@ test("a stale operator cannot grant a privileged role through create-user data",
   expect((await response.json()).code).toBe("SESSION_NOT_FRESH");
 });
 
+test("only a super-admin grants a privileged role, wherever the write names it", async () => {
+  const cookie = await adminCookie("admin");
+  const employee = await issueAccount("PrivilegeGrantPassword123!");
+  const target = await (await signIn(employee.email, employee.password)).json();
+  const email = `employee-${crypto.randomUUID()}@tagaroa.test`;
+  const issued = {
+    email,
+    name: "Privileged Grant",
+    password: "PrivilegedGrantPassword123!",
+  };
+  for (const [path, body] of [
+    ["set-role", { userId: target.user.id, role: "admin" }],
+    ["set-role", { userId: target.user.id, role: ["user", "helpdesk"] }],
+    ["update-user", { userId: target.user.id, data: { role: "admin" } }],
+    [
+      "create-user",
+      { ...issued, role: "admin", data: { personalEmail: `p.${email}` } },
+    ],
+    [
+      "create-user",
+      { ...issued, data: { personalEmail: `p.${email}`, role: "admin" } },
+    ],
+  ] as const) {
+    const response = await request(`/api/auth/admin/${path}`, {
+      method: "POST",
+      headers: { cookie },
+      body: JSON.stringify(body),
+    });
+    expect(response.status).toBe(403);
+    expect((await response.json()).code).toBe("SUPER_ADMIN_REQUIRED");
+  }
+  const sql = app.get<Database>(DATABASE).$client;
+  const [row] =
+    await sql`select role from auth."user" where id = ${target.user.id}`;
+  expect(row.role).toBe("user");
+  expect(
+    await sql`select 1 from auth."user" where email = ${email}`,
+  ).toHaveLength(0);
+});
+
 test("offboarding atomically suspends identity and removes memberships, sessions and business grants", async () => {
   const cookie = await adminCookie("super-admin");
   const targetCookie = await adminCookie("user");

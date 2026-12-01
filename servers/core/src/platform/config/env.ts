@@ -81,11 +81,13 @@ const positiveInteger = (
   config: Record<string, unknown>,
   key: string,
   fallback: number,
+  max = Number.MAX_SAFE_INTEGER,
 ): number => {
   const value = Number(config[key] ?? fallback);
   if (!Number.isInteger(value) || value < 1) {
     throw new Error(`${key} must be a positive integer`);
   }
+  if (value > max) throw new Error(`${key} must be at most ${max}`);
   return value;
 };
 
@@ -322,7 +324,14 @@ export const validateEnv = (config: Record<string, unknown>): AppEnv => {
       "NOTIFICATION_MAX_ATTEMPTS",
       5,
     ),
-    NOTIFICATION_POLL_MS: positiveInteger(config, "NOTIFICATION_POLL_MS", 2000),
+    // A timer longer than 2^31 - 1 ms is clamped to 1 ms, which would poll the
+    // queue in a tight loop rather than rarely.
+    NOTIFICATION_POLL_MS: positiveInteger(
+      config,
+      "NOTIFICATION_POLL_MS",
+      2000,
+      2_147_483_647,
+    ),
     NOTIFICATION_WEBHOOK_URL: validUrl(
       String(
         config.NOTIFICATION_WEBHOOK_URL ??
