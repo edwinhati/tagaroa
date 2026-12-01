@@ -151,7 +151,8 @@ Three things about the shape are worth knowing before adding to it:
   reassembly cannot mistake it for the slot it names; values that only form one side by side
   (`{{pass` then `word}}`) are refused at enqueue.
 - **Suppression** — a destination the workspace has stopped writing to, and why. Checked at
-  enqueue and again at send, on the exact destination string. A receipt that matches a
+  enqueue and again at send, on the destination with its letter case folded
+  (`Ana@x.test` and `ana@x.test` are one address). A receipt that matches a
   message raises it on that message's own destination, as it was sent, never on the form
   the provider reports (Meta's WhatsApp ID has no `+`, and can differ from the number
   sent); only an unmatched receipt falls back to the reported one, given its `+`. Phone

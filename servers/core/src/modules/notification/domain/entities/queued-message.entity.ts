@@ -48,11 +48,15 @@ export class QueuedMessage {
     return new QueuedMessage(props);
   }
 
+  /**
+   * Case-folded: Ana@x.test and ana@x.test reach the same inbox, so a refusal
+   * from one blocks the other. Phone numbers carry no letters to fold.
+   */
   static suppressionKey(
     channel: NotificationChannel,
     destination: string,
   ): string {
-    return `${channel}:${destination}`;
+    return `${channel}:${destination.toLowerCase()}`;
   }
 
   get id(): string {

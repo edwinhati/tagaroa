@@ -88,3 +88,10 @@ test("a value that reads like a placeholder goes out as written", () => {
     variables: [],
   });
 });
+
+test("a suppression key ignores letter case, so one refusal covers every spelling of an address", () => {
+  expect(QueuedMessage.suppressionKey("email", "Ana@Tagaroa.Test")).toBe(
+    QueuedMessage.suppressionKey("email", "ana@tagaroa.test"),
+  );
+  expect(QueuedMessage.suppressionKey("sms", "+6281234")).toBe("sms:+6281234");
+});
