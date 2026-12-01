@@ -769,6 +769,8 @@ test("an admin who did not create a subsidiary manages its team rosters through 
   expect((await admin(`${roster}/${userId}`, "DELETE")).status).toBe(200);
   expect(await rows()).toBe(0);
   expect((await admin(`${roster}/${userId}`, "DELETE")).status).toBe(404);
+  // Removing someone outside the subsidiary is "not on this team", not "add them".
+  expect((await admin(`${roster}/${stranger}`, "DELETE")).status).toBe(404);
   const trail = await sql`
     select type from directory.auth_audit_event
     where target_user_id = ${userId} and detail = ${teamId}

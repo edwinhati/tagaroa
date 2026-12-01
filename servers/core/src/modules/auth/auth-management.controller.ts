@@ -269,7 +269,11 @@ export class AuthManagementController {
     @Body({ schema: addTeamMemberBody }) { userId }: AddTeamMemberBody,
     @Session() session: UserSession,
   ) {
-    const teams = await this.rosterOf(organizationId, teamId, userId);
+    const teams = await this.rosterOf(organizationId, teamId);
+    if (!(await teams.findMemberByOrgId({ userId, organizationId })))
+      throw new BadRequestException(
+        "Add them to the subsidiary before adding them to one of its teams.",
+      );
     const member = await teams.findOrCreateTeamMember({ teamId, userId });
     await this.audit.record({
       actorId: session.user.id,
@@ -288,7 +292,7 @@ export class AuthManagementController {
     @Param("userId") userId: string,
     @Session() session: UserSession,
   ) {
-    const teams = await this.rosterOf(organizationId, teamId, userId);
+    const teams = await this.rosterOf(organizationId, teamId);
     if (!(await teams.findTeamMember({ teamId, userId })))
       throw new NotFoundException("That person is not on this team.");
     await teams.removeTeamMember({ teamId, userId });
@@ -301,22 +305,14 @@ export class AuthManagementController {
     return { data: { removed: true as const } };
   }
 
-  /** The org adapter, once the team is the subsidiary's and the person is in it. */
-  private async rosterOf(
-    organizationId: string,
-    teamId: string,
-    userId: string,
-  ) {
+  /** The org adapter, once the team is known to be the subsidiary's. */
+  private async rosterOf(organizationId: string, teamId: string) {
     // The adapter is typed for the default options; ours only narrow them.
     const context = (await this.auth.instance
       .$context) as unknown as AuthContext;
     const teams = getOrgAdapter(context);
     if (!(await teams.findTeamById({ teamId, organizationId })))
       throw new NotFoundException("Team not found.");
-    if (!(await teams.findMemberByOrgId({ userId, organizationId })))
-      throw new BadRequestException(
-        "Add them to the subsidiary before adding them to one of its teams.",
-      );
     return teams;
   }
 }
