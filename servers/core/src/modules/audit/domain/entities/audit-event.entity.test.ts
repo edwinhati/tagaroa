@@ -19,3 +19,9 @@ test("leaves the optional facts null and gives each event its own id", () => {
   expect(first.createdAt).toBeNull();
   expect(first.id).not.toBe(second.id);
 });
+
+test("keeps the type trimmed, so a search for it finds the row", () => {
+  expect(AuditEvent.record({ actorId: null, type: " system.act\n" }).type).toBe(
+    "system.act",
+  );
+});
