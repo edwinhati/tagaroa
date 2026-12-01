@@ -23,6 +23,25 @@ test("accepts the longest poll interval a timer can hold", () => {
   ).toBe(2_147_483_647);
 });
 
+test("an empty notification setting falls back to its default", () => {
+  const env = validateEnv({
+    BETTER_AUTH_SECRET: "a".repeat(32),
+    BETTER_AUTH_URL: "http://localhost:8080",
+    DATABASE_URL: "postgresql://tagaroa:tagaroa@localhost/tagaroa",
+    NOTIFICATION_BATCH_SIZE: "",
+    NOTIFICATION_MAX_ATTEMPTS: "",
+    NOTIFICATION_POLL_MS: "",
+    NOTIFICATION_WEBHOOK_URL: "",
+  });
+
+  expect(env.NOTIFICATION_BATCH_SIZE).toBe(20);
+  expect(env.NOTIFICATION_MAX_ATTEMPTS).toBe(5);
+  expect(env.NOTIFICATION_POLL_MS).toBe(2000);
+  expect(env.NOTIFICATION_WEBHOOK_URL).toBe(
+    "http://localhost:8080/api/notifications/webhooks",
+  );
+});
+
 const production = {
   NODE_ENV: "production",
   BETTER_AUTH_SECRET: "a".repeat(32),

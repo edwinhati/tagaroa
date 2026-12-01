@@ -198,16 +198,54 @@ export const deleteTemplate = (id: string) =>
     "Could not discard that draft.",
   );
 
-/** A GSM-7 SMS on its own holds 160 characters. */
-export const SMS_SEGMENT = 160;
+// GSM 03.38: the default alphabet, and the extension table whose characters
+// each take an escape plus the character, so count twice. 0x09 is the capital
+// Ç the ETSI table shows; Unicode's mapping reads it as ç, which is left out so
+// it counts as UCS-2 and can only over-count, never under-bill.
+const GSM_BASIC = new Set(
+  "@£$¥èéùìòÇ\nØø\rÅåΔ_ΦΓΛΩΠΨΣΘΞÆæßÉ !\"#¤%&'()*+,-./0123456789:;<=>?¡ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÑÜ§¿abcdefghijklmnopqrstuvwxyzäöñüà",
+);
+const GSM_EXTENDED = new Set("\f^{}\\[~]|€");
+
+export interface SmsParts {
+  /** What the limit counts: GSM-7 septets, or UTF-16 code units for UCS-2. */
+  length: number;
+  /** What one SMS on its own holds in this encoding. */
+  single: number;
+  /** The parts it is billed as. */
+  segments: number;
+}
 
 /**
- * GSM-7 segments a text is billed as. A long text is split into parts that
- * each give 7 characters to the header joining them up again, so they hold
- * 153 each, not 160.
+ * The SMS parts a text is billed as. Text wholly in the GSM-7 alphabet holds
+ * 160 characters alone and 153 per part once split (the header joining the
+ * parts takes 7). Any other character — an emoji, most non-Latin script —
+ * sends the whole text as UCS-2: 70 alone, 67 per part.
  */
-export const smsSegments = (length: number): number =>
-  length <= SMS_SEGMENT ? 1 : Math.ceil(length / 153);
+export const smsParts = (text: string): SmsParts => {
+  const chars = [...text];
+  const gsm = chars.every((c) => GSM_BASIC.has(c) || GSM_EXTENDED.has(c));
+  const sizes = chars.map((c) =>
+    gsm ? (GSM_EXTENDED.has(c) ? 2 : 1) : c.length,
+  );
+  const length = sizes.reduce((sum, size) => sum + size, 0);
+  const [single, perPart] = gsm ? [160, 153] : [70, 67];
+  let segments = 1;
+  if (length > single) {
+    // A part never splits a character: not an escape from the extension
+    // character after it, nor an emoji's surrogate pair. So a part can end
+    // one short, and a plain `length / perPart` would under-count.
+    let used = 0;
+    for (const size of sizes) {
+      if (used + size > perPart) {
+        segments += 1;
+        used = 0;
+      }
+      used += size;
+    }
+  }
+  return { length, segments, single };
+};
 
 /** `{{name}}` — what the wording asks the sender to supply. */
 export const placeholdersIn = (text: string): string[] => [
