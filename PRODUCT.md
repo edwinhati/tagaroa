@@ -55,7 +55,7 @@ self-serve signup artifact. Teams subdivide a subsidiary.
 - An operator therefore meets one workspace, never nine apps. A domain that has no front
   end yet is a planned door, not a missing page — say so rather than 404ing.
 - Nobody meets the nine. A person is shown the domains they work in — the teams they belong
-  to in the core service, matched to the domain registry by name — and no evidence that the
+  to in the core service, through the domain each team is bound to — and no evidence that the
   rest exist. Someone in engineering alone sees one label.
 - In development the proxy is `localhost:3000` (what a person opens), the shell
   `localhost:3002`, the back office `localhost:3003`, the door `localhost:3001`, each domain
