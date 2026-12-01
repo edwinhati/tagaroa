@@ -3,6 +3,7 @@ import { expect, test } from "bun:test";
 import { APIError } from "better-auth/api";
 
 import {
+  bearerToken,
   disablesActiveSuperAdmin,
   removesSuperAdminRole,
   requestedRole,
@@ -11,6 +12,20 @@ import {
   validateProfileUpdate,
   validateTemporaryPassword,
 } from "./request-policy";
+
+test("reads a bearer header exactly as Better Auth's bearer plugin does", () => {
+  expect(bearerToken("Bearer abc.sig")).toBe("abc.sig");
+  expect(bearerToken("bearer   abc.sig  ")).toBe("abc.sig");
+  expect(bearerToken("Bearer abc.s%2Bg%3D")).toBe("abc.s+g=");
+  // The dot is looked for before decoding, as the plugin does.
+  expect(bearerToken("Bearer abc%2Esig")).toBe("");
+  // Spellings the plugin ignores leave the cookie's session in charge.
+  for (const header of ["Bearer\tabc.sig", "Bearerabc.sig", "Basic abc.sig"])
+    expect(bearerToken(header)).toBe("");
+  // So does an unsigned token, since signatures are required.
+  expect(bearerToken("Bearer raw-session-token")).toBe("");
+  expect(bearerToken(null)).toBe("");
+});
 
 test("holds a self-service profile update to the display name", () => {
   expect(validateProfileUpdate("/update-user", { name: " Ada " })).toEqual({
