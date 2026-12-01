@@ -44,6 +44,12 @@ export interface CollectionSpec {
   filters?: Record<string, Facet>;
   /** Applied after a request's own sort, so the request always wins. */
   defaultSort?: string;
+  /**
+   * A unique column, sorted by last. Every page is a fresh read, and rows the
+   * sort leaves tied (a status, or one transaction's `created_at`) can trade
+   * places between reads, so one is listed twice and another never.
+   */
+  unique: AnyPgColumn;
 }
 
 /**
@@ -114,9 +120,14 @@ export function collectionOver<TRow>(table: PgTable, spec: CollectionSpec) {
         and(search, ...facets.map(chosenIn));
 
       const where = narrowedBy(names);
-      const order = query.sort.map(({ direction, field }) =>
-        direction === "desc" ? desc(spec.sort[field]!) : asc(spec.sort[field]!),
-      );
+      const order = [
+        ...query.sort.map(({ direction, field }) =>
+          direction === "desc"
+            ? desc(spec.sort[field]!)
+            : asc(spec.sort[field]!),
+        ),
+        asc(spec.unique),
+      ];
 
       const rows = database
         .select(spec.select)
