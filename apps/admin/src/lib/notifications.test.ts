@@ -56,3 +56,19 @@ test("one character outside GSM-7 bills the whole text as UCS-2: 70, then 67 per
     segments: 1,
   });
 });
+
+test("a part never splits a character, so it can end one short", () => {
+  // 306 septets would fit two parts of 153, but the € straddles the first
+  // boundary: its escape cannot end part one, so part one holds 152.
+  expect(smsParts(`${"a".repeat(152)}€${"a".repeat(152)}`)).toEqual({
+    length: 306,
+    single: 160,
+    segments: 3,
+  });
+  // Likewise an emoji's surrogate pair across the 67th code unit.
+  expect(smsParts(`${"a".repeat(66)}👋${"a".repeat(66)}`)).toEqual({
+    length: 134,
+    single: 70,
+    segments: 3,
+  });
+});

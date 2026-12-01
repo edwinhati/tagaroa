@@ -199,7 +199,9 @@ export const deleteTemplate = (id: string) =>
   );
 
 // GSM 03.38: the default alphabet, and the extension table whose characters
-// each take an escape plus the character, so count twice.
+// each take an escape plus the character, so count twice. 0x09 is the capital
+// Ç the ETSI table shows; Unicode's mapping reads it as ç, which is left out so
+// it counts as UCS-2 and can only over-count, never under-bill.
 const GSM_BASIC = new Set(
   "@£$¥èéùìòÇ\nØø\rÅåΔ_ΦΓΛΩΠΨΣΘΞÆæßÉ !\"#¤%&'()*+,-./0123456789:;<=>?¡ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÑÜ§¿abcdefghijklmnopqrstuvwxyzäöñüà",
 );
@@ -221,24 +223,28 @@ export interface SmsParts {
  * sends the whole text as UCS-2: 70 alone, 67 per part.
  */
 export const smsParts = (text: string): SmsParts => {
-  let septets = 0;
-  for (const char of text) {
-    if (GSM_BASIC.has(char)) septets += 1;
-    else if (GSM_EXTENDED.has(char)) septets += 2;
-    else {
-      const length = text.length;
-      return {
-        length,
-        single: 70,
-        segments: length <= 70 ? 1 : Math.ceil(length / 67),
-      };
+  const chars = [...text];
+  const gsm = chars.every((c) => GSM_BASIC.has(c) || GSM_EXTENDED.has(c));
+  const sizes = chars.map((c) =>
+    gsm ? (GSM_EXTENDED.has(c) ? 2 : 1) : c.length,
+  );
+  const length = sizes.reduce((sum, size) => sum + size, 0);
+  const [single, perPart] = gsm ? [160, 153] : [70, 67];
+  let segments = 1;
+  if (length > single) {
+    // A part never splits a character: not an escape from the extension
+    // character after it, nor an emoji's surrogate pair. So a part can end
+    // one short, and a plain `length / perPart` would under-count.
+    let used = 0;
+    for (const size of sizes) {
+      if (used + size > perPart) {
+        segments += 1;
+        used = 0;
+      }
+      used += size;
     }
   }
-  return {
-    length: septets,
-    single: 160,
-    segments: septets <= 160 ? 1 : Math.ceil(septets / 153),
-  };
+  return { length, segments, single };
 };
 
 /** `{{name}}` — what the wording asks the sender to supply. */
