@@ -184,3 +184,35 @@ test("an undeliverable WhatsApp number (131026) suppresses; sent and id-less sta
   ).toBe("+628110");
   expect(metaReceipts({ entry: "nonsense" })).toEqual([]);
 });
+
+test("a WhatsApp failure that says nothing lasting about the number bounces without suppressing it", () => {
+  const failed = (errors: unknown) =>
+    metaReceipts({
+      entry: [
+        {
+          changes: [
+            {
+              value: {
+                statuses: [
+                  {
+                    errors,
+                    id: "wamid.9",
+                    recipient_id: "628110",
+                    status: "failed",
+                  },
+                ],
+              },
+            },
+          ],
+        },
+      ],
+    })[0]?.suppress;
+
+  // Rate limit, the 24-hour window, Meta declining one message, a generic error, none.
+  for (const code of [131048, 131056, 131047, 131049, 131000]) {
+    expect(failed([{ code }])).toBeNull();
+  }
+  expect(failed(undefined)).toBeNull();
+  expect(failed([{ code: 131021 }])).toBe("failed");
+  expect(failed([{ code: 131048 }, { code: 131050 }])).toBe("opted-out");
+});

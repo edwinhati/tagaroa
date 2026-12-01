@@ -76,8 +76,17 @@ export const twilioReceipts = (
   return [];
 };
 
-/** Meta's code for a recipient who stopped the business messaging them. */
-const META_OPTED_OUT = 131050;
+/**
+ * The Meta error codes that end a number's usefulness. Any other failure (rate
+ * limits, the 24-hour window, Meta declining one message, a template fault)
+ * says nothing lasting about the number, so it bounces that message only, as
+ * Twilio's do.
+ */
+const META_SUPPRESSING = new Map<unknown, NonNullable<Receipt["suppress"]>>([
+  [131050, "opted-out"], // the recipient stopped the business messaging them
+  [131026, "failed"], // undeliverable: no WhatsApp on the number, or it cannot receive
+  [131021, "failed"], // the recipient is the sending number itself
+]);
 
 export const metaReceipts = (payload: unknown): Receipt[] =>
   asArray(asObject(payload)?.entry).flatMap((entry) =>
@@ -102,17 +111,15 @@ export const metaReceipts = (payload: unknown): Receipt[] =>
           }
           if (status !== "failed") return [];
 
-          const optedOut = asArray(update?.errors).some(
-            (error) => asObject(error)?.code === META_OPTED_OUT,
+          const codes = asArray(update?.errors).map(
+            (error) => asObject(error)?.code,
           );
-          return [
-            {
-              destination,
-              providerId,
-              status: "bounced",
-              suppress: optedOut ? "opted-out" : "failed",
-            },
-          ];
+          // An opt-out outranks any other reason reported alongside it.
+          const suppress = codes.includes(131050)
+            ? "opted-out"
+            : (codes.map((code) => META_SUPPRESSING.get(code)).find(Boolean) ??
+              null);
+          return [{ destination, providerId, status: "bounced", suppress }];
         },
       ),
     ),

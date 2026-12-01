@@ -159,8 +159,9 @@ Three things about the shape are worth knowing before adding to it:
   verified against that provider's signing secret before a row is touched; an unconfigured
   secret fails the check. Receipts may arrive out of order, so a late one never demotes a
   message (`replaceableBy`). A hard bounce, complaint or opt-out also raises a
-  **suppression** on that provider's channel, and so does any failed WhatsApp delivery
-  (reason `failed`). `RecordReceiptsUseCase` decides what a receipt
+  **suppression** on that provider's channel, and so does a WhatsApp failure that ends the
+  number's usefulness (Meta's 131026 undeliverable or 131021, reason `failed`); rate limits,
+  the 24-hour window and other one-off failures bounce the message only. `RecordReceiptsUseCase` decides what a receipt
   means; the controller only authenticates and parses.
 - **Secret** — a template variable whose value must never be written down: `password`, on
   the two account templates. Declared on the **wording**, so a template carries its own
