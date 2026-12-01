@@ -88,3 +88,37 @@ test("historical self-reviews and reviews without an accountable reviewer do not
     expect(row!.reviewed).toBe(false);
   }
 });
+
+test("a confirmation at Monday midnight, or in the instant of the last edit, still counts", () => {
+  const week = reviewWeekStart(NOW);
+  for (const [reviewed, updatedAt] of [
+    [week, daysBefore(30)],
+    [NOW, NOW],
+  ] as const) {
+    const [row] = privilegedAccess(
+      [person({ role: "admin", updatedAt })],
+      [
+        AccessReview.restore({
+          reviewedAt: reviewed,
+          reviewedBy: "r",
+          userId: "u1",
+        }),
+      ],
+      week,
+    );
+    expect(row!.reviewed).toBe(true);
+  }
+  // One millisecond before Monday is last week's.
+  const [lastWeek] = privilegedAccess(
+    [person({ role: "admin", updatedAt: daysBefore(30) })],
+    [
+      AccessReview.restore({
+        reviewedAt: new Date(week.getTime() - 1),
+        reviewedBy: "r",
+        userId: "u1",
+      }),
+    ],
+    week,
+  );
+  expect(lastWeek!.reviewed).toBe(false);
+});

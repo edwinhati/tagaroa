@@ -108,3 +108,19 @@ export function RootDocument() {
     /ImpeccableLiveRoot|impeccable-live-tanstack/,
   );
 });
+
+test("a dev command killed by a signal is reported as killed, not as a clean exit", () => {
+  const appRoot = mkdtempSync(join(tmpdir(), "tagaroa-with-live-signal-"));
+  const result = spawnSync(
+    process.execPath,
+    [script, process.execPath, "-e", 'process.kill(process.pid, "SIGTERM")'],
+    {
+      cwd: appRoot,
+      env: { ...process.env, IMPECCABLE_LIVE: "0" },
+      encoding: "utf8",
+    },
+  );
+
+  assert.equal(result.status, null, result.stderr);
+  assert.equal(result.signal, "SIGTERM");
+});

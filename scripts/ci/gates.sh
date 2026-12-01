@@ -19,7 +19,12 @@
 #   Nothing is printed when core keeps its version, or for the first release
 #   (no prod version): its database is empty and its .env set up by hand.
 set -euo pipefail
-non_additive='drop (table|column|schema|index|constraint)|rename|alter column|truncate|delete from|set not null|alter table .* type '
+# Any DROP (a trigger or function as much as a table); CREATE OR REPLACE, which
+# overwrites a definition the previous image ran against; and what switches a
+# safeguard off without dropping it: a disabled trigger, an altered function or
+# policy, a revoked grant, row level security turned off. Matched per statement,
+# with whitespace squeezed, so a line break or a double space hides nothing.
+non_additive='(^|[^a-z0-9_])drop |create or replace|rename|alter column|truncate|delete from|set not null|alter table .* type |disable trigger|alter function|(^|[^a-z0-9_])revoke |disable row level|no force row level|alter policy'
 
 case ${1:-} in
   range)
@@ -41,7 +46,10 @@ case ${1:-} in
       sql=$(git show "$to:$file")
       allow=$(grep -m1 -E '^-- migration-guard: allow ' <<< "$sql" || true)
       reason=$(sed -E 's/^-- migration-guard: allow +//' <<< "$allow")
-      if grep -v '^[[:space:]]*--' <<< "$sql" | grep -qiE "$non_additive"; then
+      # Not a pipe: under pipefail, `grep -q` exiting at the first match kills a
+      # writer still holding more than a pipe's worth, and the match reads as none.
+      code=$(grep -v '^[[:space:]]*--' <<< "$sql" | tr -s '[:space:]' ' ' | tr ';' '\n' || true)
+      if grep -qiE "$non_additive" <<< "$code"; then
         if [[ -n ${reason// /} ]]; then echo "$name: not additive, allowed: $reason"
         else echo "::error::$name changes or removes existing schema, which a rollback cannot undo. If that is safe, say why in the file: -- migration-guard: allow <reason>"; failed=1; fi
       elif [[ -n $allow ]]; then

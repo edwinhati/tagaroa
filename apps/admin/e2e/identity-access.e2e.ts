@@ -1457,11 +1457,15 @@ test("a super administrator creates, edits and archives a business role with key
     ).resolves.toEqual([]);
     await dialog.getByRole("button", { name: "Save role" }).click();
     await expect(dialog).toHaveCount(0);
+    // A fresh page, so Edit can only show the role's own values and not what
+    // the create dialog left behind.
+    await page.reload();
     let row = page.getByRole("row").filter({ hasText: name });
     await expect(row).toBeVisible();
     await row.getByRole("button", { name: "Edit role" }).click();
     const edit = page.getByRole("dialog", { name: `Edit ${name}` });
     await expect(edit.getByLabel("Stable key")).toHaveCount(0);
+    await expect(edit.getByLabel("Name", { exact: true })).toHaveValue(name);
     await expect(edit.getByLabel("Description")).toHaveValue(
       "QA explicit scoped access",
     );
@@ -1470,6 +1474,13 @@ test("a super administrator creates, edits and archives a business role with key
     await edit.getByLabel("Name", { exact: true }).fill(`${name} updated`);
     await edit.getByRole("button", { name: "Save role" }).click();
     await expect(edit).toHaveCount(0);
+    await create.click();
+    await expect(
+      page
+        .getByRole("dialog", { name: "Create a business role" })
+        .getByLabel("Name", { exact: true }),
+    ).toHaveValue("");
+    await page.keyboard.press("Escape");
     await page.reload();
     row = page.getByRole("row").filter({ hasText: `${name} updated` });
     await expect(row).toBeVisible();

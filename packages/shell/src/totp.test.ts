@@ -17,3 +17,16 @@ test("refuses malformed or non-TOTP setup links", () => {
     setupKeyFromTotpUri("otpauth://totp/Tagaroa?secret=not-valid"),
   ).toBeNull();
 });
+
+test("strips padding and spaces and upper-cases the key, so it matches what an app shows", () => {
+  expect(
+    setupKeyFromTotpUri("otpauth://totp/Tagaroa?secret=jbsw%20y3dp%3D%3D"),
+  ).toBe("JBSWY3DP");
+  // A secret that is nothing but padding is no secret.
+  expect(
+    setupKeyFromTotpUri("otpauth://totp/Tagaroa?secret=%3D%3D"),
+  ).toBeNull();
+  expect(setupKeyFromTotpUri("otpauth://totp/Tagaroa")).toBeNull();
+  // A short tail stays its own group rather than being dropped.
+  expect(formatSetupKey("ABCDEF")).toBe("ABCD EF");
+});

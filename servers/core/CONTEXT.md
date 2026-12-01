@@ -61,7 +61,7 @@ Three things about the shape are worth knowing before adding to it:
 
 - **Subsidiary** — one company of the group: Better Auth's `organization`, the tenant. A
   person belongs to it through a **member** record. Users cannot create one and it is not
-  deletable. Access assigned at this scope reaches every team under it.
+  deletable, and it has no member cap (`membershipLimit` lifts Better Auth's 100). Access assigned at this scope reaches every team under it.
 - **Team** — a subdivision of one subsidiary, joined through a **team member** record. It is
   never a tenant of its own and there is no default team. A person sees the domains their
   teams are bound to (see **domain binding**). Access assigned at this scope reaches only the
@@ -81,8 +81,9 @@ Three things about the shape are worth knowing before adding to it:
   review week in `reviewWeekStart` (`@repo/contracts/identity`, shared with business access
   reviews).
 - **Attention** — a fact about a person an operator should act on: a temporary password
-  still unchanged, an address unverified for a week, membership of no subsidiary. A banned
-  account raises none; it is already the answer.
+  still unchanged, an address unverified for a week, membership of no team (`no-subsidiary`:
+  subsidiary membership alone opens no working domain, so it is judged on team membership).
+  A banned account raises none; it is already the answer.
 - **HR record** — a Frappe HR Employee, the record of who works here. It drives two things
   only: an ordinary account for an active employee who has none, and offboarding on the
   relieving date of one who has left. A privileged account is never adopted or offboarded by
@@ -111,6 +112,8 @@ Three things about the shape are worth knowing before adding to it:
   retained when it expires, is revoked, loses membership, or no longer meets MFA policy,
   but no longer grants access. Membership deletion and suspension revoke business grants
   atomically through access-control-owned database triggers. Rejoining never revives them.
+  A revoked assignment's expiry cannot be changed: the edit answers 404 and audits nothing,
+  even when the revoke lands between the edit's read and its write.
 - **Position** — a descriptive title and optional reporting manager at group or subsidiary
   scope. Positions explain the company hierarchy and never grant permissions.
 - **Break-glass elevation** — a super-admin's short, session-bound emergency grant for one

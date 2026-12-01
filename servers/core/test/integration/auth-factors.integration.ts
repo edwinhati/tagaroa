@@ -389,6 +389,27 @@ test("an identity admin cannot rewrite second-factor or temporary-password state
   expect((await update({ name: "Renamed Employee" })).status).toBe(200);
 });
 
+test("an identity admin cannot issue an account with second-factor state set", async () => {
+  const cookie = await adminCookie();
+  const email = `preset-${crypto.randomUUID()}@tagaroa.test`;
+  const response = await request("/api/auth/admin/create-user", {
+    method: "POST",
+    headers: { cookie },
+    body: JSON.stringify({
+      data: { personalEmail: `personal.${email}`, twoFactorEnabled: true },
+      email,
+      name: "Preset Factor",
+      password: "PresetFactor123!",
+    }),
+  });
+  expect(response.status).toBe(400);
+  expect((await response.json()).code).toBe("USER_FIELD_NOT_EDITABLE");
+  const sql = app.get<Database>(DATABASE).$client;
+  expect(await sql`select id from auth."user" where email = ${email}`).toEqual(
+    [],
+  );
+});
+
 test("an expired temporary password is refused after the second factor too", async () => {
   const employee = await enrolledEmployee("ExpiringFactor123!");
   const sql = app.get<Database>(DATABASE).$client;

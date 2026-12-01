@@ -12,6 +12,17 @@ test("defaults the core service to port 8080", () => {
   expect(env.PORT).toBe(8080);
 });
 
+test("accepts the longest poll interval a timer can hold", () => {
+  expect(
+    validateEnv({
+      BETTER_AUTH_SECRET: "a".repeat(32),
+      BETTER_AUTH_URL: "http://localhost:8080",
+      DATABASE_URL: "postgresql://tagaroa:tagaroa@localhost/tagaroa",
+      NOTIFICATION_POLL_MS: "2147483647",
+    }).NOTIFICATION_POLL_MS,
+  ).toBe(2_147_483_647);
+});
+
 const production = {
   NODE_ENV: "production",
   BETTER_AUTH_SECRET: "a".repeat(32),
@@ -181,6 +192,10 @@ test("names the variable and the rule each startup failure broke", () => {
         ],
       ),
     ),
+    [
+      { NOTIFICATION_POLL_MS: "2147483648" },
+      "NOTIFICATION_POLL_MS must be at most 2147483647",
+    ],
     [
       { NOTIFICATION_WEBHOOK_URL: "nope" },
       "NOTIFICATION_WEBHOOK_URL must be a valid URL",
