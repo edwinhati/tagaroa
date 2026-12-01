@@ -1,7 +1,7 @@
 import { Button } from "@repo/ui/components/button";
 import { useQuery } from "@tanstack/react-query";
 import { CheckIcon, CopyIcon } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { accessPolicyQueryOptions } from "../lib/people";
 import { PANEL } from "./admin-surface";
@@ -19,20 +19,37 @@ export function createTemporaryPassword(): string {
     .replace(/=+$/, "");
 }
 
+/**
+ * Copies the password, answering whether it landed. A browser with no
+ * Clipboard API (any page not served over HTTPS) is a refusal like any other,
+ * so the operator is told to select it instead of the button doing nothing.
+ */
+export const copyPassword = async (
+  password: string,
+  clipboard: Pick<Clipboard, "writeText"> | undefined,
+): Promise<"copied" | "refused"> => {
+  try {
+    if (!clipboard) return "refused";
+    await clipboard.writeText(password);
+    return "copied";
+  } catch {
+    return "refused";
+  }
+};
+
 /** A credential shown once, with an explicit clipboard failure state. */
 export function TemporaryPassword({ password }: { password: string }) {
   const policy = useQuery(accessPolicyQueryOptions);
   const [state, setState] = useState<"idle" | "copied" | "refused">("idle");
+  // Only the latest copy's reset runs, so a second click keeps its "Copied".
+  const reset = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   const copy = () => {
-    void navigator.clipboard
-      ?.writeText(password)
-      .then(
-        () => setState("copied"),
-        () => setState("refused"),
-      )
-      .catch(() => setState("refused"))
-      .finally(() => setTimeout(() => setState("idle"), 4000));
+    void copyPassword(password, navigator.clipboard).then((result) => {
+      setState(result);
+      clearTimeout(reset.current);
+      reset.current = setTimeout(() => setState("idle"), 4000);
+    });
   };
 
   return (
