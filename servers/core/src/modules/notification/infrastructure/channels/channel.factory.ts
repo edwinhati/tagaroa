@@ -52,11 +52,16 @@ const senderFor = <K extends Credential>(
   return config ? SENDERS[credential](config) : undefined;
 };
 
+/**
+ * Says a message went nowhere, without its text: by now the text has its
+ * secrets restored, and a temporary password must not reach a log. The admin
+ * screen that issues the password already shows it.
+ */
 const consoleSender =
   (logger: Logger): ChannelSender =>
   async (message) => {
     logger.log(
-      `${message.channel} to ${message.destination}: ${message.payload.subject ?? message.payload.body}`,
+      `${message.channel} to ${message.destination} (message ${message.id}) not sent: no ${message.channel} provider configured`,
     );
     return { providerId: `console_${message.id}` };
   };
