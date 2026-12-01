@@ -71,14 +71,17 @@ skips creating it, though it still runs `docker compose up` for the compose
 Postgres first.
 
 Core's tables store `timestamp` without a time zone, and core compares them
-with its own UTC clock. A timestamp written with the database's `now()`
-(column defaults, and the fixtures in the integration suite) is therefore only
-right when the database runs in UTC. The compose Postgres does, because the
-image defaults to it. On a server in another time zone, run
-`alter database <database> set timezone to 'UTC'` before the suite or the app
-connects; it applies to new sessions, and a role-level `timezone` setting or a
-client `PGTZ` overrides it. Otherwise those timestamps are off by the offset,
-and the `auth-factors` integration tests fail.
+with its own UTC clock. A timestamp written with the database's `now()` is
+therefore only right in a UTC session. Core's own connections
+(`createDatabase` in `servers/core/src/platform/database/database.module.ts`)
+ask for one when they connect, so the app works whatever time zone the server
+is set to. The integration suite's fixtures open their own connections and
+write with `now()` too. The compose Postgres runs in UTC, because the image
+defaults to it. On a server in another time zone, run
+`alter database <database> set timezone to 'UTC'` before the suite connects; it
+applies to new sessions, and a role-level `timezone` setting or a client `PGTZ`
+overrides it. Otherwise the fixtures' timestamps are off by the offset, and the
+`auth-factors` integration tests fail.
 
 ## More
 
