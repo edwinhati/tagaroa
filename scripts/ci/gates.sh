@@ -46,7 +46,10 @@ case ${1:-} in
       sql=$(git show "$to:$file")
       allow=$(grep -m1 -E '^-- migration-guard: allow ' <<< "$sql" || true)
       reason=$(sed -E 's/^-- migration-guard: allow +//' <<< "$allow")
-      if grep -v '^[[:space:]]*--' <<< "$sql" | tr -s '[:space:]' ' ' | tr ';' '\n' | grep -qiE "$non_additive"; then
+      # Not a pipe: under pipefail, `grep -q` exiting at the first match kills a
+      # writer still holding more than a pipe's worth, and the match reads as none.
+      code=$(grep -v '^[[:space:]]*--' <<< "$sql" | tr -s '[:space:]' ' ' | tr ';' '\n' || true)
+      if grep -qiE "$non_additive" <<< "$code"; then
         if [[ -n ${reason// /} ]]; then echo "$name: not additive, allowed: $reason"
         else echo "::error::$name changes or removes existing schema, which a rollback cannot undo. If that is safe, say why in the file: -- migration-guard: allow <reason>"; failed=1; fi
       elif [[ -n $allow ]]; then

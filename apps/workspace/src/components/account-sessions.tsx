@@ -13,16 +13,21 @@ import { relativeTime } from "@repo/ui/lib/relative-time";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
-async function readSessions() {
+export async function readSessions() {
   const [listed, current] = await Promise.all([
     authCall(
       () => authClient.listSessions(),
       "Could not read your active sessions.",
     ),
-    authClient.getSession(),
+    // A failed read must fail the list: taken as "no current session", it
+    // offered "End" on this device and counted it among the others.
+    authCall(
+      () => authClient.getSession(),
+      "Could not read your active sessions.",
+    ),
   ]);
   return {
-    currentToken: current.data?.session.token ?? null,
+    currentToken: current?.session.token ?? null,
     sessions: listed ?? [],
   };
 }

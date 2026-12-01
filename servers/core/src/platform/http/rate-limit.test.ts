@@ -73,6 +73,14 @@ test("each client behind the proxy has its own count", async () => {
   expect(await from("198.51.100.66")).toBe(200);
 });
 
+// The proxy appends the address it saw, so anything to its left is the
+// client's own claim. Rotating that claim must not buy a fresh count.
+test("a forged forwarded address does not give a client a new count", async () => {
+  expect(await from("1.1.1.1, 203.0.113.50")).toBe(200);
+  expect(await from("2.2.2.2, 203.0.113.50")).toBe(200);
+  expect(await from("3.3.3.3, 203.0.113.50")).toBe(429);
+});
+
 test("a route can take a tighter limit, and a probe none", async () => {
   expect(await from("192.0.2.10", "/hook")).toBe(200);
   expect(await from("192.0.2.10", "/hook")).toBe(429);
