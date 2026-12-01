@@ -164,7 +164,7 @@ export const validateAdminUserUpdate = (path: string, body: unknown): void => {
     return;
   throw new APIError("BAD_REQUEST", {
     code: "USER_FIELD_NOT_EDITABLE",
-    message: "Only the name, email, personal email and role can be changed.",
+    message: "Only the name, email, personal email and role can be set.",
   });
 };
 

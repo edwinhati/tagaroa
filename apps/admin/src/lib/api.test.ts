@@ -147,6 +147,23 @@ describe("exhaustNested", () => {
     }
   });
 
+  test("stops when a nested next link comes round again", async () => {
+    const fetcher = stubPages({
+      "/doc?teamsPage=2": { data: { teams: page(["t2"], "/doc?teamsPage=2") } },
+    });
+    try {
+      const teams = await exhaustNested(
+        { teams: page(["t1"], "/doc?teamsPage=2") },
+        (document) => document.teams,
+        "Failed",
+      );
+      expect(teams).toEqual(["t1", "t2"]);
+      expect(fetcher).toHaveBeenCalledTimes(1);
+    } finally {
+      fetcher.mockRestore();
+    }
+  });
+
   test("a single page needs no request", async () => {
     const fetcher = stubPages({});
     try {
