@@ -73,12 +73,15 @@ Postgres there, move the compose one with `POSTGRES_PORT` and point the suite at
 it:
 
 ```sh
+cd servers/core
 POSTGRES_PORT=55450 \
 TEST_DATABASE_URL=postgresql://tagaroa:tagaroa@127.0.0.1:55450/tagaroa_test \
 bun run test:integration
 ```
 
-Create `tagaroa_test` (owned by `tagaroa`) in that container once beforehand.
+Run it from `servers/core`: the root script goes through Turborepo, which passes
+`TEST_DATABASE_URL` on but drops `POSTGRES_PORT`. Create `tagaroa_test` (owned
+by `tagaroa`) in that container once beforehand.
 
 Core's tables store `timestamp` without a time zone, and core compares them
 with its own UTC clock. A timestamp written with the database's `now()` is
