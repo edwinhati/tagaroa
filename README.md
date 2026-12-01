@@ -63,8 +63,10 @@ Run `bun install` again after pulling a dependency bump: a stale `node_modules` 
 
 `test:integration` starts the compose Postgres, connects as `postgres:postgres`
 on 5432 and creates `tagaroa_test` owned by the `tagaroa` role (missing on an
-old volume: see "Run it locally"). To use another database, set
-`TEST_DATABASE_URL`. The suite then migrates that database and
+old volume: see "Run it locally"). A Postgres installed on the machine and
+already listening on 127.0.0.1:5432 answers instead of the compose one and fails
+the same way, so stop it or use another database. To use another database,
+set `TEST_DATABASE_URL`. The suite then migrates that database and
 skips creating it, though it still runs `docker compose up` for the compose
 Postgres first.
 
