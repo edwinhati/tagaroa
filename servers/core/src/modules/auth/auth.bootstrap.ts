@@ -1,16 +1,12 @@
-import { SQL } from "bun";
-import { drizzle } from "drizzle-orm/bun-sql";
-
 import { validateEnv } from "../../platform/config/env";
+import { createDatabase } from "../../platform/database/database.module";
 import * as schema from "../../schema.registry";
 import { createAuth } from "./auth";
 import { createAuthRepository } from "./infrastructure/persistence/auth.persistence.module";
 
 const env = validateEnv(Bun.env);
-const client = new SQL(env.DATABASE_URL);
-
 export const auth = createAuth(
-  createAuthRepository(drizzle({ client, schema })),
+  createAuthRepository(createDatabase(env.DATABASE_URL, schema)),
   {
     appName: env.AUTH_APP_NAME,
     baseURL: env.BETTER_AUTH_URL,

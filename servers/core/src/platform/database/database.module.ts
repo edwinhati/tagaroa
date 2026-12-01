@@ -10,8 +10,17 @@ export const DATABASE = getDrizzleToken();
 
 type DatabaseSchema = Record<string, unknown>;
 
-const createDatabase = (databaseUrl: string, schema: DatabaseSchema) =>
-  drizzle({ client: new SQL(databaseUrl), schema });
+/**
+ * The columns are `timestamp` without a zone, and Drizzle writes and reads a
+ * `Date` in them as UTC. A `now()` default writes the session's wall clock, so
+ * the session is held to UTC: on a server set to Asia/Jakarta a queued message
+ * would otherwise wait seven hours before the drainer saw it as due.
+ */
+export const createDatabase = (databaseUrl: string, schema: DatabaseSchema) =>
+  drizzle({
+    client: new SQL(databaseUrl, { connection: { TimeZone: "UTC" } }),
+    schema,
+  });
 
 export type Database = ReturnType<typeof createDatabase>;
 
