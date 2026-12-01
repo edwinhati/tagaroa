@@ -4,6 +4,7 @@ import { type ZodType } from "zod";
 
 import {
   addMemberBody,
+  addTeamMemberBody,
   approveRecoveryBody,
   createSubsidiaryBody,
   createTeamBody,
@@ -144,6 +145,24 @@ describe("addMemberBody", () => {
     expect(message({ userId: " " })).toBe("Person is required.");
     expect(message({ userId: "u-1", teamId: null })).toBe("Team is required.");
     expect(message({ userId: "u-1", teamId: "" })).toBe("Team is required.");
+  });
+});
+
+describe("addTeamMemberBody", () => {
+  const message = (input: unknown) => messageOf(addTeamMemberBody, input);
+
+  test("keeps only a trimmed person id", () => {
+    expect(addTeamMemberBody.parse({ teamId: "t-1", userId: " u-1 " })).toEqual(
+      { userId: "u-1" },
+    );
+  });
+
+  test("refuses a body with no person, or no object at all", () => {
+    expect(message({})).toBe("Person is required.");
+    expect(message({ userId: "   " })).toBe("Person is required.");
+    expect(message({ userId: 7 })).toBe("Person is required.");
+    expect(message(["u-1"])).toBe("Request body must be a JSON object.");
+    expect(message(null)).toBe("Request body must be a JSON object.");
   });
 });
 
