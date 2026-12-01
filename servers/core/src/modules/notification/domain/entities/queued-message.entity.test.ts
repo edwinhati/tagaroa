@@ -89,6 +89,16 @@ test("a value that reads like a placeholder goes out as written", () => {
   });
 });
 
+test("a password with $ patterns in it goes out exactly as it was issued", () => {
+  // An admin types the temporary password. A string replacement would read
+  // `$&`, `$$` and `$1` as patterns and send a different password.
+  const password = "Pa$$w0rd-$&-$1-$`-$'";
+  expect(
+    claimed({ body: "Password: {{password}}", subject: null }, { password })
+      .outgoingPayload.body,
+  ).toBe(`Password: ${password}`);
+});
+
 test("a suppression key ignores letter case, so one refusal covers every spelling of an address", () => {
   expect(QueuedMessage.suppressionKey("email", "Ana@Tagaroa.Test")).toBe(
     QueuedMessage.suppressionKey("email", "ana@tagaroa.test"),
