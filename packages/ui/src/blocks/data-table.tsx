@@ -478,8 +478,19 @@ export function DataTableSelectionCell({
   );
 }
 
-const csvCell = (value: unknown) =>
-  `"${String(value ?? "").replaceAll('"', '""')}"`;
+// Text a spreadsheet would run as a formula: `=HYPERLINK(...)` as a display
+// name, or in a list or object rendered to text. A leading `'` keeps it text
+// (OWASP CSV injection, including its full-width forms). A plain number, typed
+// or as text, can't start a formula and is left as it is.
+const FORMULA_START = /^[=+\-@\t\r\n＝＋－＠]/;
+const PLAIN_NUMBER = /^[+-]?\d+(\.\d+)?$/;
+
+const csvCell = (value: unknown) => {
+  const text = String(value ?? "");
+  const safe =
+    FORMULA_START.test(text) && !PLAIN_NUMBER.test(text) ? `'${text}` : text;
+  return `"${safe.replaceAll('"', '""')}"`;
+};
 
 export function toCsv(rows: readonly Record<string, unknown>[]): string {
   const columns = [...new Set(rows.flatMap((row) => Object.keys(row)))];
