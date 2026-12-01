@@ -1,6 +1,100 @@
 import { expect, test } from "bun:test";
 
-import { isFresh, temporaryPasswordExpired } from "./session-policy";
+import { ForbiddenException } from "@nestjs/common";
+import type { UserSession } from "@thallesp/nestjs-better-auth";
+
+import {
+  isFresh,
+  operatorOf,
+  REFUSALS,
+  requireFresh,
+  requireOwnSession,
+  temporaryPasswordExpired,
+  temporaryPasswordRefusal,
+} from "./session-policy";
+
+const refusalOf = (act: () => void) => {
+  try {
+    act();
+  } catch (error) {
+    expect(error).toBeInstanceOf(ForbiddenException);
+    return (error as ForbiddenException).getResponse();
+  }
+  return undefined;
+};
+
+test("an operator is read from the session, with missing fields closed", () => {
+  const operator = operatorOf({
+    session: { createdAt: "2026-08-31T11:50:00.000Z", id: "s1" },
+    user: { id: "u1", role: "admin", twoFactorEnabled: null },
+  } as unknown as UserSession);
+  expect(operator).toEqual({
+    id: "u1",
+    impersonatedBy: null,
+    role: "admin",
+    sessionCreatedAt: new Date("2026-08-31T11:50:00.000Z"),
+    sessionId: "s1",
+    // Only `true` counts as enrolled; null is not a second factor.
+    twoFactorEnabled: false,
+  });
+  expect(
+    operatorOf({
+      session: { createdAt: new Date(0), id: "s2", impersonatedBy: "op" },
+      user: { id: "u2", twoFactorEnabled: true },
+    } as unknown as UserSession),
+  ).toMatchObject({ impersonatedBy: "op", twoFactorEnabled: true });
+});
+
+test("a sensitive change needs a sign-in under fifteen minutes old", () => {
+  const now = new Date("2026-08-31T12:00:00Z");
+  expect(
+    refusalOf(() =>
+      requireFresh(
+        { sessionCreatedAt: new Date("2026-08-31T11:46:00Z") },
+        "Sign in again.",
+        now,
+      ),
+    ),
+  ).toBeUndefined();
+  expect(
+    refusalOf(() =>
+      requireFresh(
+        { sessionCreatedAt: new Date("2026-08-31T11:45:00Z") },
+        "Sign in again.",
+        now,
+      ),
+    ),
+  ).toEqual({ code: "SESSION_NOT_FRESH", message: "Sign in again." });
+});
+
+test("an impersonated session never stands in for the operator", () => {
+  expect(refusalOf(() => requireOwnSession({}))).toBeUndefined();
+  expect(
+    refusalOf(() => requireOwnSession({ impersonatedBy: null })),
+  ).toBeUndefined();
+  expect(refusalOf(() => requireOwnSession({ impersonatedBy: "op" }))).toEqual(
+    REFUSALS.impersonated,
+  );
+});
+
+test("an issued password is refused as replaceable until it expires", () => {
+  expect(temporaryPasswordRefusal(undefined)).toBeUndefined();
+  expect(temporaryPasswordRefusal({ mustChangePassword: false })).toBe(
+    undefined,
+  );
+  expect(
+    temporaryPasswordRefusal({
+      mustChangePassword: true,
+      temporaryPasswordExpiresAt: new Date(Date.now() + 60_000),
+    }),
+  ).toBe(REFUSALS.temporaryPassword);
+  expect(
+    temporaryPasswordRefusal({
+      mustChangePassword: true,
+      temporaryPasswordExpiresAt: new Date(Date.now() - 60_000),
+    }),
+  ).toBe(REFUSALS.temporaryPasswordExpired);
+});
 
 test("a sign-in is fresh for fifteen minutes, and never from the future", () => {
   const now = new Date("2026-08-31T12:00:00Z");
