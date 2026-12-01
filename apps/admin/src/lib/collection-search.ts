@@ -43,7 +43,8 @@ export function parseCollectionSearch(
   const page = Number(search.page);
   const size = Number(search.size);
   return {
-    page: Number.isInteger(page) && page > 1 ? page : undefined,
+    // Safe, as core requires: it answers `?page=1e21` with page 1.
+    page: Number.isSafeInteger(page) && page > 1 ? page : undefined,
     q: q || undefined,
     size:
       size !== PAGE_SIZE.default && PAGE_SIZES.includes(size)

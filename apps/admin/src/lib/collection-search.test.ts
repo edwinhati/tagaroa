@@ -41,6 +41,16 @@ test("a query the router parsed as a number is still a search, and bad pages and
   expect(parseCollectionSearch({ q: "x".repeat(250) }, []).q).toHaveLength(200);
 });
 
+test("a page core would not honour is dropped, so the table and the rows agree", () => {
+  // Core answers an unsafe page with page 1; kept here, the table would show
+  // page 1e21 over page one's rows, and Previous (1e21 - 1 === 1e21) goes nowhere.
+  for (const page of ["1e21", "9007199254740993", String(2 ** 53)])
+    expect(parseCollectionSearch({ page }, []).page).toBeUndefined();
+  expect(
+    parseCollectionSearch({ page: String(Number.MAX_SAFE_INTEGER) }, []).page,
+  ).toBe(Number.MAX_SAFE_INTEGER);
+});
+
 test("every known facet value is offered, counted zero when no bucket names it", () => {
   expect(
     facetOptions(
