@@ -4,7 +4,9 @@ const BASE32 = /^[A-Z2-7]+$/;
 export function setupKeyFromTotpUri(uri: string): string | null {
   try {
     const parsed = new URL(uri);
-    if (parsed.protocol !== "otpauth:") return null;
+    // An hotp:// link is counter-based: codes from it never match a TOTP check.
+    if (parsed.protocol !== "otpauth:" || parsed.host.toLowerCase() !== "totp")
+      return null;
     const secret = (parsed.searchParams.get("secret") ?? "")
       .replace(/=+$/, "")
       .replaceAll(" ", "")

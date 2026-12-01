@@ -60,6 +60,7 @@ const MESSAGES = collectionOver<MessageRow>(notificationMessage, {
     key: notificationMessage.key,
     status: notificationMessage.status,
   } satisfies Record<(typeof MESSAGE_SORT_FIELDS)[number], unknown>,
+  unique: notificationMessage.id,
 });
 
 const SUPPRESSIONS = collectionOver<SuppressionRow>(notificationSuppression, {
@@ -88,6 +89,7 @@ const SUPPRESSIONS = collectionOver<SuppressionRow>(notificationSuppression, {
     destination: notificationSuppression.destination,
     reason: notificationSuppression.reason,
   } satisfies Record<(typeof SUPPRESSION_SORT_FIELDS)[number], unknown>,
+  unique: notificationSuppression.id,
 });
 
 /** Postgres counts are bigint, which arrives as a string unless it is cast. */

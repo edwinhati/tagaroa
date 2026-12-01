@@ -55,7 +55,7 @@ self-serve signup artifact. Teams subdivide a subsidiary.
 - An operator therefore meets one workspace, never nine apps. A domain that has no front
   end yet is a planned door, not a missing page — say so rather than 404ing.
 - Nobody meets the nine. A person is shown the domains they work in — the teams they belong
-  to in the core service, matched to the domain registry by name — and no evidence that the
+  to in the core service, through the domain each team is bound to — and no evidence that the
   rest exist. Someone in engineering alone sees one label.
 - In development the proxy is `localhost:3000` (what a person opens), the shell
   `localhost:3002`, the back office `localhost:3003`, the door `localhost:3001`, each domain
@@ -102,8 +102,9 @@ nobody mistakes it for their own work):
   also ends every session they hold; make or unmake an admin; revoke every session; ban and
   lift a ban.
 - **Subsidiaries** — the operating companies, the teams inside them, and who is in each.
-  This is where the workspace's domain rule is decided: a team named after a domain puts
-  that domain on its members' rule, and a team named after nothing is marked as such.
+  This is where the workspace's domain rule is decided: each team is bound to the one domain
+  it opens, or to none, and that binding puts the domain on its members' rule. A team's name
+  decides nothing.
 
 Out of scope for v1 here: creating a subsidiary or a team (both are company facts, made in
 the core service), impersonation, an audit log, and a session list per person. Hiding is not

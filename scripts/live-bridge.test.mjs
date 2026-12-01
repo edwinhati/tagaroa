@@ -13,6 +13,7 @@ import {
   symlinkSync,
   writeFileSync,
 } from "node:fs";
+import { get } from "node:http";
 import { networkInterfaces, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
@@ -101,6 +102,24 @@ test("bridge serves its dashboard and rejects invalid connections", async () => 
       body: JSON.stringify({ app: "apps/admin", agent: "cursor" }),
     });
     assert.equal(foreign.status, 403);
+
+    // DNS rebinding: a page on a name that now resolves to 127.0.0.1 reads
+    // same-origin, so its GET carries no Origin, only its own Host.
+    const rebound = await new Promise((resolve, reject) => {
+      get(
+        {
+          headers: { Host: `attacker.example:${port}` },
+          host: "127.0.0.1",
+          path: "/api/status",
+          port,
+        },
+        (response) => {
+          response.resume();
+          resolve(response.statusCode);
+        },
+      ).on("error", reject);
+    });
+    assert.equal(rebound, 403);
 
     const appOrigin = "http://localhost:3003";
     const preflight = await fetch(`${base}/api/connect`, {

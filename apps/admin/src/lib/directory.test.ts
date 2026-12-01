@@ -2,7 +2,11 @@ import { expect, spyOn, test } from "bun:test";
 
 import { isCancelledError, QueryClient } from "@tanstack/react-query";
 
-import { directoryQueryOptions } from "./directory";
+import {
+  type Directory,
+  directoryQueryOptions,
+  teamNamesByUser,
+} from "./directory";
 
 test("cancelling a paginated directory read aborts the active request", async () => {
   const client = new QueryClient();
@@ -58,4 +62,20 @@ test("cancelling a paginated directory read aborts the active request", async ()
     client.clear();
     fetcher.mockRestore();
   }
+});
+
+test("each person's team names come from every team they are in", () => {
+  const team = (name: string, memberIds: string[]) =>
+    ({ memberIds, name }) as Directory["teams"][number];
+  expect(
+    teamNamesByUser({
+      teams: [
+        team("Platform", ["ana", "ben"]),
+        team("Payroll", ["ana"]),
+        team("Empty", []),
+      ],
+    } as unknown as Directory),
+  ).toEqual({ ana: ["Platform", "Payroll"], ben: ["Platform"] });
+  // Not read yet: nobody is in a team, rather than a crash.
+  expect(teamNamesByUser(undefined)).toEqual({});
 });

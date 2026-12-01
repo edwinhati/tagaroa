@@ -1,6 +1,6 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { type PositionRecord } from "@repo/contracts/directory";
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, isNull } from "drizzle-orm";
 
 import {
   DATABASE,
@@ -17,6 +17,8 @@ export class DrizzlePositionRepository implements PositionRepository {
   constructor(@Inject(DATABASE) private readonly database: Database) {}
 
   list(): Promise<PositionRecord[]> {
+    // The id breaks ties: /api/directory pages this list one fresh read at a
+    // time, and rows sharing a title could otherwise swap across a page boundary.
     return this.database
       .select({
         id: personPosition.id,
@@ -28,7 +30,7 @@ export class DrizzlePositionRepository implements PositionRepository {
         userId: personPosition.userId,
       })
       .from(personPosition)
-      .orderBy(asc(personPosition.title));
+      .orderBy(asc(personPosition.title), asc(personPosition.id));
   }
 
   listForUser(userId: string): Promise<PositionRecord[]> {
@@ -98,7 +100,11 @@ export class DrizzlePositionRepository implements PositionRepository {
       .where(
         and(
           eq(personPosition.userId, userId),
-          eq(personPosition.scopeKey, scopeKey(organizationId)),
+          // The column, not the scope key: a subsidiary id of "group" would
+          // otherwise name the group-scoped position.
+          organizationId === null
+            ? isNull(personPosition.organizationId)
+            : eq(personPosition.organizationId, organizationId),
         ),
       )
       .returning({ id: personPosition.id });

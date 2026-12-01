@@ -118,7 +118,9 @@ Three things about the shape are worth knowing before adding to it:
   scope. Positions explain the company hierarchy and never grant permissions.
 - **Break-glass elevation** — a super-admin's short, session-bound emergency grant for one
   permission and scope, with a reason. It expires after 15 minutes and every use is audited.
-  `apps/admin` calls it **emergency access**.
+  Only an unexpired elevation can be ended early; ending an expired one answers 404 and
+  leaves its end time, and the review taken of it, alone. `apps/admin` calls it
+  **emergency access**.
 - **Impersonation** — a super-admin's Better Auth session as another person
   (`session.impersonatedBy`). `auth.ts` lets it reach only an allowlist of read routes and
   `stop-impersonating`, refusing everything else with `IMPERSONATED_SESSION`; outside

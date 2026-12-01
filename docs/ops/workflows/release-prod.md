@@ -38,8 +38,11 @@ only with a new version, so both compare the commit that set prod's core version
 from `CORE_IMAGE` in the VM's `.release.env`) with the sha. A release that keeps prod's
 core version, or the first release, has nothing to check.
 
-- **Migrations only add.** A migration added since then that drops, renames, alters a
-  column's type or nullability, truncates or deletes fails the release, because a
+- **Migrations only add.** A migration added since then that drops anything (a trigger
+  or function as much as a table), replaces a definition (`CREATE OR REPLACE`), switches
+  a safeguard off (a disabled trigger, an altered function or policy, a revoked grant,
+  row level security turned off), renames, alters a column's type or nullability,
+  truncates or deletes fails the release, because a
   rollback restores images, never the schema. One that is safe anyway carries
   `-- migration-guard: allow <reason>` in its file; an allow on a migration that only
   adds fails too. Pull requests run the same check on the migrations they add, so the

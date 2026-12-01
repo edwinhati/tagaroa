@@ -11,8 +11,6 @@ import { customType } from "drizzle-orm/pg-core";
  * database was `"{\"body\":…}"`, a scalar. Every SQL-level expression against
  * it returns null, which is why the delivery log's "What was sent" was empty
  * while the same message rendered and sent correctly.
- *
- * Migration `0011` repairs the rows written before this existed.
  */
 export const jsonb = <T>(name: string) =>
   customType<{ data: T; driverData: unknown }>({
@@ -21,10 +19,14 @@ export const jsonb = <T>(name: string) =>
     toDriver: (value) => value,
     /**
      * Bun returns `jsonb` as text on some paths and as a parsed value on
-     * others, so this accepts either rather than assuming one.
+     * others, so this accepts either rather than assuming one. Only text that
+     * opens an object or array is parsed: every column holds one, and a string
+     * Bun already parsed, such as "123" or "true", must not turn into a number
+     * or a boolean on the way back.
      */
     fromDriver: (value) => {
-      if (typeof value !== "string") return value as T;
+      if (typeof value !== "string" || !/^\s*[[{]/.test(value))
+        return value as T;
       try {
         return JSON.parse(value) as T;
       } catch {

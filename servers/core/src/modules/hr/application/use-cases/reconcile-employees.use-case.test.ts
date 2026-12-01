@@ -1,4 +1,6 @@
-import { expect, test } from "bun:test";
+import { expect, spyOn, test } from "bun:test";
+
+import { Logger } from "@nestjs/common";
 
 import type { Action, Employee } from "../../domain/employee";
 import { ReconcileEmployeesUseCase } from "./reconcile-employees.use-case";
@@ -53,4 +55,39 @@ test("a source that cannot be read fails the pass instead of syncing nobody", as
   );
 
   await expect(reconcile.execute()).rejects.toThrow("Frappe answered 503");
+});
+
+test("the pass logs one line counting each outcome, failures included", async () => {
+  const outcomes: Record<string, Action | Error> = {
+    broken: new Error("Frappe answered 500"),
+    joiner: { kind: "issue" },
+    leaver: { kind: "offboard" },
+    settled: { kind: "none" },
+  };
+  const reconcile = new ReconcileEmployeesUseCase(
+    {
+      employee: async () => undefined,
+      employees: async () => Object.keys(outcomes).map(employee),
+    },
+    {
+      execute: async (record: Employee) => {
+        const outcome = outcomes[record.name]!;
+        if (outcome instanceof Error) throw outcome;
+        return outcome;
+      },
+    } as unknown as SyncEmployeeUseCase,
+  );
+  const log = spyOn(Logger.prototype, "log").mockImplementation(() => {});
+  const error = spyOn(Logger.prototype, "error").mockImplementation(() => {});
+
+  try {
+    await reconcile.execute();
+    expect(error).toHaveBeenCalledWith("Could not sync broken");
+    expect(log).toHaveBeenCalledWith(
+      "Reconciled 4 employees: 1 issued, 1 offboarded, 1 failed",
+    );
+  } finally {
+    log.mockRestore();
+    error.mockRestore();
+  }
 });

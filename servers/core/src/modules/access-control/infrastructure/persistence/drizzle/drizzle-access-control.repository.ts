@@ -509,6 +509,9 @@ export class DrizzleAccessControlRepository implements AccessControlRepository {
           eq(breakGlassElevation.id, id),
           eq(breakGlassElevation.sessionId, sessionId),
           isNull(breakGlassElevation.endedAt),
+          // An expired elevation already ended: stamping it now would record a
+          // false end and void the review taken of it (endedAt is in its snapshot).
+          gt(breakGlassElevation.expiresAt, now),
         ),
       )
       .returning({ id: breakGlassElevation.id });
