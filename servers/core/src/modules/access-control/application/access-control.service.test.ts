@@ -473,6 +473,30 @@ describe("assignment expiry and revocation", () => {
     }
   });
 
+  test("an expired assignment cannot be revived by moving its expiry", async () => {
+    const update = mock<AccessControlRepository["updateAssignmentExpiry"]>(
+      async () => null,
+    );
+    const store = repository({
+      listAssignments: async () => [
+        { ...assignment, expiresAt: new Date(NOW.getTime() - 1) },
+      ],
+      updateAssignmentExpiry: update,
+    });
+    const trail = auditSpy();
+    const service = new AccessControlService(store.implementation, trail);
+    await expect(
+      service.updateAssignmentExpiry(
+        assignment.id,
+        new Date(NOW.getTime() + 86_400_000),
+        actor(),
+        NOW,
+      ),
+    ).rejects.toThrow("This assignment has expired");
+    expect(update).not.toHaveBeenCalled();
+    expect(trail.record).not.toHaveBeenCalled();
+  });
+
   test("an assignment revoked between the read and the write is not audited as changed", async () => {
     // Read while active; the guarded update then matches nothing because a
     // concurrent revoke landed first.
