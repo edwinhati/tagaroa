@@ -32,4 +32,10 @@ describe("jsonb", () => {
   test("returns an already-parsed string that is not JSON as it is", () => {
     expect(table.payload.mapFromDriverValue("not json")).toBe("not json");
   });
+
+  test("keeps an already-parsed string that reads as a JSON scalar a string", () => {
+    for (const value of ["123", "true", "null", '"quoted"']) {
+      expect(table.payload.mapFromDriverValue(value)).toBe(value);
+    }
+  });
 });
