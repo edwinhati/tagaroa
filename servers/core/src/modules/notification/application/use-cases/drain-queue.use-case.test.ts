@@ -98,6 +98,21 @@ test("a destination suppressed while queued is never handed to the carrier", asy
   expect(calls.outgoing.map((message) => message.id)).toEqual(["b"]);
 });
 
+test("a suppression on another channel does not stop this channel's message", async () => {
+  // keysAmong matches on destination alone, so the same string refused on
+  // WhatsApp comes back; only the channel in the key tells them apart.
+  const { calls, run } = drain({
+    claimed: [queued("a")],
+    send: async () => ({ providerId: "re_3" }),
+    suppressed: ["whatsapp:a@example.com", "sms:a@example.com"],
+  });
+
+  await run();
+
+  expect(calls.suppressed).toEqual([]);
+  expect(calls.sent).toEqual([{ id: "a", providerId: "re_3" }]);
+});
+
 test("a failure is recorded without the provider's words, which may echo the secret", async () => {
   const { calls, run } = drain({
     claimed: [queued("a")],
