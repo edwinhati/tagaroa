@@ -39,7 +39,8 @@ import {
   createTemplate,
   editTemplate,
   placeholdersIn,
-  smsParts,
+  SMS_SEGMENT,
+  smsSegments,
 } from "../lib/notifications";
 import { CodeEditor } from "./code-editor";
 import { ChannelName, MONO } from "./notification-status";
@@ -140,7 +141,6 @@ function Form({
   const [channel, setChannel] = useState<Channel>(template?.channel ?? "email");
   const [subject, setSubject] = useState(template?.subject ?? "");
   const [body, setBody] = useState(template?.body ?? "");
-  const sms = smsParts(body);
   const [variables, setVariables] = useState(
     (template?.variables ?? []).join(", "),
   );
@@ -275,8 +275,9 @@ function Form({
               </FieldLabel>
               {channel === "sms" ? (
                 <span className={`${MONO} text-muted-foreground`}>
-                  {sms.length}/{sms.single} · {sms.segments} segment
-                  {sms.segments > 1 ? "s" : ""}
+                  {body.length}/{SMS_SEGMENT} · {smsSegments(body.length)}{" "}
+                  segment
+                  {body.length > SMS_SEGMENT ? "s" : ""}
                 </span>
               ) : null}
             </div>

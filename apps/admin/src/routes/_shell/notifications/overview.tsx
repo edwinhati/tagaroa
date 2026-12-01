@@ -104,8 +104,8 @@ function ConsoleMode() {
     <SurfaceBanner tone="info">
       <p>
         <span className="font-medium text-foreground">Console mode.</span> No
-        provider credentials are configured, so messages do not leave this
-        machine. The service log notes each one, without its text.
+        provider credentials are configured, so messages are written to the
+        service log and do not leave this machine.
       </p>
     </SurfaceBanner>
   );

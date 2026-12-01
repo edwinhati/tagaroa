@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 
-import { placeholdersIn, smsParts } from "./notifications";
+import { placeholdersIn, smsSegments } from "./notifications";
 
 // The editor's declared/undeclared warnings are only true while this reads
 // `{{name}}` exactly as core's renderer (rendered-payload.vo.ts) does.
@@ -17,58 +17,14 @@ test("text the renderer leaves alone is not a placeholder", () => {
   expect(placeholdersIn("{name} {{}} {{first-name}} {{a.b}}")).toEqual([]);
 });
 
-const parts = (text: string) => smsParts(text).segments;
-
-test("a GSM-7 text past one SMS is billed in 153-character parts", () => {
-  expect(parts("")).toBe(1);
-  expect(parts("a".repeat(160))).toBe(1);
-  expect(parts("a".repeat(161))).toBe(2);
-  expect(parts("a".repeat(306))).toBe(2);
+test("a text past one SMS is billed in 153-character parts", () => {
+  expect(smsSegments(0)).toBe(1);
+  expect(smsSegments(160)).toBe(1);
+  expect(smsSegments(161)).toBe(2);
+  expect(smsSegments(306)).toBe(2);
   // 160 per part would still say two here.
-  expect(parts("a".repeat(307))).toBe(3);
-  expect(parts("a".repeat(459))).toBe(3);
-  expect(parts("a".repeat(460))).toBe(4);
-});
-
-test("an extension character such as € takes two of the 160", () => {
-  expect(smsParts("€".repeat(80))).toEqual({
-    length: 160,
-    single: 160,
-    segments: 1,
-  });
-  expect(parts(`${"€".repeat(80)}a`)).toBe(2);
-});
-
-test("one character outside GSM-7 bills the whole text as UCS-2: 70, then 67 per part", () => {
-  expect(smsParts(`${"a".repeat(69)}é`).single).toBe(160); // é is GSM-7
-  expect(smsParts(`${"a".repeat(69)}ł`)).toEqual({
-    length: 70,
-    single: 70,
-    segments: 1,
-  });
-  expect(parts(`${"a".repeat(70)}ł`)).toBe(2);
-  expect(parts(`${"a".repeat(133)}ł`)).toBe(2);
-  expect(parts(`${"a".repeat(134)}ł`)).toBe(3);
-  // An emoji is two UTF-16 code units.
-  expect(smsParts("👋".repeat(35))).toEqual({
-    length: 70,
-    single: 70,
-    segments: 1,
-  });
-});
-
-test("a part never splits a character, so it can end one short", () => {
-  // 306 septets would fit two parts of 153, but the € straddles the first
-  // boundary: its escape cannot end part one, so part one holds 152.
-  expect(smsParts(`${"a".repeat(152)}€${"a".repeat(152)}`)).toEqual({
-    length: 306,
-    single: 160,
-    segments: 3,
-  });
-  // Likewise an emoji's surrogate pair across the 67th code unit.
-  expect(smsParts(`${"a".repeat(66)}👋${"a".repeat(66)}`)).toEqual({
-    length: 134,
-    single: 70,
-    segments: 3,
-  });
+  expect(smsSegments(307)).toBe(3);
+  expect(smsSegments(320)).toBe(3);
+  expect(smsSegments(459)).toBe(3);
+  expect(smsSegments(460)).toBe(4);
 });

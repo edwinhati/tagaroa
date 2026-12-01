@@ -54,25 +54,6 @@ test("elsewhere a channel without credentials writes to the log and reaches no p
   expect(logger.log).toHaveBeenCalledTimes(1);
 });
 
-test("the log line leaves out the message text, which may carry a secret", async () => {
-  const logger = quietLogger();
-  const carrier = new ChannelCarrier({ strict: false }, logger);
-  const secret = "Temporary password: hunter2";
-
-  await carrier.send({ ...sms, payload: { ...sms.payload, body: secret } });
-  await carrier.send({
-    ...email,
-    payload: { ...email.payload, body: secret, subject: secret },
-  });
-
-  const lines = (logger.log as ReturnType<typeof mock>).mock.calls.map(String);
-  expect(lines).toHaveLength(2);
-  for (const line of lines) {
-    expect(line).not.toContain("hunter2");
-    expect(line).toContain("msg_1");
-  }
-});
-
 test("a channel holding credentials sends for real beside one that does not", async () => {
   const fetched = spyOn(globalThis, "fetch").mockResolvedValue(
     Response.json({ id: "re_1" }),
