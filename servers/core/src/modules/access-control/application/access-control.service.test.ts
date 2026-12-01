@@ -241,6 +241,24 @@ describe("role lifecycle", () => {
     }
   });
 
+  test("a role archived after it was read is not reported as edited or archived again", async () => {
+    // Both reads saw a live role; the guarded writes then matched nothing.
+    const store = repository({
+      archiveRole: async () => false,
+      findRole: async () => ({ ...role, system: false }),
+      updateRole: async () => false,
+    });
+    const trail = auditSpy();
+    const service = new AccessControlService(store.implementation, trail);
+    await expect(
+      service.updateRole(role.id, roleInput, actor(), NOW),
+    ).rejects.toThrow("Role not found");
+    await expect(service.archiveRole(role.id, actor(), NOW)).rejects.toThrow(
+      "Role not found",
+    );
+    expect(trail.record).not.toHaveBeenCalled();
+  });
+
   test("archive refuses active assignments instead of silently revoking them", async () => {
     const archiveRole = mock<AccessControlRepository["archiveRole"]>(
       async () => true,

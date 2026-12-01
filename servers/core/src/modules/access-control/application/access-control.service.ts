@@ -162,7 +162,7 @@ export class AccessControlService implements AccessControl {
     ) {
       throw new ConflictException("A role already uses that name.");
     }
-    await conflictOnUniqueViolation(
+    const updated = await conflictOnUniqueViolation(
       () =>
         this.repository.updateRole({
           description,
@@ -173,6 +173,8 @@ export class AccessControlService implements AccessControl {
         }),
       "A role already uses that name.",
     );
+    // Archived since it was read: the guarded update matched nothing.
+    if (!updated) throw new NotFoundException("Role not found.");
     await this.audit.record({
       actorId: actor.id,
       detail: existing.key,
@@ -195,7 +197,9 @@ export class AccessControlService implements AccessControl {
         "Revoke or expire this role's active assignments before archiving it.",
       );
     }
-    await this.repository.archiveRole(id, actor.id, now);
+    // A concurrent archive won: one act, one audit entry.
+    if (!(await this.repository.archiveRole(id, actor.id, now)))
+      throw new NotFoundException("Role not found.");
     await this.audit.record({
       actorId: actor.id,
       detail: role.key,

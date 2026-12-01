@@ -106,7 +106,9 @@ Three things about the shape are worth knowing before adding to it:
 - **Access role** — a named bundle of business permissions. It is separate from Better
   Auth's identity roles, which decide who may operate the back office itself. It can be
   archived once none of its assignments is unrevoked and unexpired; the policy's
-  `assignmentCount` counts exactly those.
+  `assignmentCount` counts exactly those. An archived role cannot be edited or archived
+  again: either answers 404 and audits nothing, even when the archive lands between the
+  request's read and its write.
 - **Access assignment** — one person's access role at subsidiary or team scope. A
   subsidiary assignment reaches its child teams; a team assignment is narrow. The row is
   retained when it expires, is revoked, loses membership, or no longer meets MFA policy,
