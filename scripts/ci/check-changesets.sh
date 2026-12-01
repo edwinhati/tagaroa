@@ -19,7 +19,7 @@ changesets() { git diff --name-only "--diff-filter=$1" "$base" HEAD -- .changese
 
 if [[ -n $(changesets D) ]]; then
   # A changeset left pending keeps its apps on an alpha, so their released version
-  # is never built and prod cannot ship it. QA checks the PR merged into main, so
+  # is never built and prod cannot ship it. Build checks the PR merged into main, so
   # this also catches one that landed after the release branch was cut.
   left=$(git ls-tree --name-only HEAD .changeset/ | grep -E '\.md$' | grep -v '^\.changeset/README\.md$' || true)
   if [[ -n $left ]]; then
@@ -47,7 +47,7 @@ if ((${#direct[@]})); then
 fi
 
 named=" $(changesets AM | while IFS= read -r f; do awk '/^---$/ { n++; next } n == 1' "$f"; done \
-  | sed -nE 's/^"?([^":]+)"?: *(patch|minor|major).*/\1/p' | sort -u | tr '\n' ' ') "
+  | sed -nE "s/^[\"']?([^\"':]+)[\"']?: *(patch|minor|major).*/\1/p" | sort -u | tr '\n' ' ') "
 # Shared packages are not versioned (`ignore` in .changeset/config.json), and
 # Changesets refuses a changeset that mixes them with versioned ones.
 for name in $named; do

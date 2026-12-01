@@ -25,7 +25,7 @@ ISSUE-12: Explain the change users will see.
 
 Shared packages (`@repo/*`) are not versioned (`ignore` in `config.json`), so a
 changeset names only core and the apps: a change to `@repo/shell` names every app
-that imports it. QA enforces this on pull requests
+that imports it. The Development workflow's Build job enforces this on pull requests
 (`bun run check:changesets <base>`, `scripts/ci/check-changesets.sh`): a change to
 what core or an app is built from, directly, through a shared package or through
 `infra/web`, needs a changeset naming it, and a changeset that names a `@repo/*`

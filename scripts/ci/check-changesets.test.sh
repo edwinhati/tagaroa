@@ -27,6 +27,9 @@ expect fail "an app source change without a changeset"
 echo '// probe' >> apps/auth/src/lib/forms.ts
 changeset '"@apps/auth": patch'
 expect pass "an app source change with its changeset"
+echo '// probe' >> apps/auth/src/lib/forms.ts
+changeset "'@apps/auth': patch"
+expect pass "a changeset that single-quotes the name, as YAML allows"
 echo '// probe' >> packages/contracts/src/directory.ts
 changeset '"@apps/auth": patch'
 expect fail "a shared package change that names only one of its apps"
