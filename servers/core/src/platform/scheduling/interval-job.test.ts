@@ -75,7 +75,8 @@ test("a tick while a pass runs is skipped, not queued, and shutdown waits for th
 
   let stopped = false;
   const stopping = job.onModuleDestroy().then(() => (stopped = true));
-  await Promise.resolve();
+  // A macrotask, so every microtask a shutdown that didn't wait would need has run.
+  await new Promise((resolve) => setTimeout(resolve, 0));
   expect(stopped).toBe(false);
 
   finish();
