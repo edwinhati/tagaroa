@@ -66,9 +66,14 @@ export class DrizzleSuppressionRepository implements SuppressionRepository {
 
   async add(suppression: Suppression): Promise<void> {
     // Nothing to update on a repeat: the first refusal is the one that counts.
+    // Stored folded, so the unique index sees every spelling as one row and
+    // lifting it lifts them all.
     await this.executor
       .insert(notificationSuppression)
-      .values(suppressionMapper.toPersistence(suppression))
+      .values({
+        ...suppressionMapper.toPersistence(suppression),
+        destination: suppression.destination.toLowerCase(),
+      })
       .onConflictDoNothing();
   }
 

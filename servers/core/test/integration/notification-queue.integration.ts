@@ -19,7 +19,10 @@ import { ChannelError } from "../../src/modules/notification/domain/errors/chann
 import { DrizzleMessageRepository } from "../../src/modules/notification/infrastructure/persistence/drizzle/drizzle-message.repository";
 import { DrizzleNotificationQuery } from "../../src/modules/notification/infrastructure/persistence/drizzle/drizzle-notification.query";
 import { DrizzleSuppressionRepository } from "../../src/modules/notification/infrastructure/persistence/drizzle/drizzle-suppression.repository";
-import { notificationMessage } from "../../src/modules/notification/infrastructure/persistence/drizzle/schema";
+import {
+  notificationMessage,
+  notificationSuppression,
+} from "../../src/modules/notification/infrastructure/persistence/drizzle/schema";
 import { NotificationDispatcher } from "../../src/modules/notification/infrastructure/scheduling/notification.dispatcher";
 import type { Database } from "../../src/platform/database/database.module";
 import { prepareTestDatabase, testEnv } from "../database";
@@ -283,6 +286,16 @@ test("a suppression arriving after enqueue blocks its channel and lifting it per
     });
     await suppressions.add(refusal);
     await suppressions.add(refusal);
+    // A second spelling is the same row, so lifting the first clears both.
+    await suppressions.add(
+      Suppression.raise({ channel: "email", destination, reason: "bounced" }),
+    );
+    expect(
+      await database
+        .select()
+        .from(notificationSuppression)
+        .where(eq(notificationSuppression.destination, destination)),
+    ).toHaveLength(1);
     expect(await suppressions.reasonFor("email", destination)).toBe("bounced");
     const sent: string[] = [];
     const drain = new DrainQueueUseCase(
