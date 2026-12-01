@@ -422,6 +422,50 @@ test("a bearer token meets the same administration policy as the session cookie"
   expect(target.banned).not.toBe(true);
 });
 
+test("a bearer header Better Auth ignores cannot stand in for the cookie's session", async () => {
+  const targetId = await sessionUserId(await adminCookie("super-admin"));
+  await adminCookie("super-admin");
+  // A dotted token whose signature fails: bearer leaves the cookie in charge.
+  const forged = await request("/api/auth/admin/ban-user", {
+    method: "POST",
+    headers: {
+      authorization: "Bearer forged.signature",
+      cookie: await adminCookie("admin"),
+    },
+    body: JSON.stringify({ userId: targetId }),
+  });
+  expect(forged.status).toBe(403);
+  expect((await forged.json()).code).toBe(
+    "PRIVILEGED_TARGET_REQUIRES_SUPER_ADMIN",
+  );
+  const [target] = await app.get<Database>(DATABASE).$client`
+    select banned from auth."user" where id = ${targetId}`;
+  expect(target.banned).not.toBe(true);
+
+  // Bearer reads only "Bearer " with a space, so a tab leaves the cookie in
+  // charge too, and create-user re-reads its session from the cookie.
+  const email = `employee-${crypto.randomUUID()}@tagaroa.test`;
+  const tabbed = await request("/api/auth/admin/create-user", {
+    method: "POST",
+    headers: {
+      authorization: bearerOf(await adminCookie("admin")).replace(" ", "\t"),
+      cookie: await adminCookie("admin", false),
+    },
+    body: JSON.stringify({
+      email,
+      name: "Tabbed Bearer",
+      password: "TabbedBearerPassword123!",
+      data: { personalEmail: `personal.${email}` },
+    }),
+  });
+  expect(tabbed.status).toBe(403);
+  expect((await tabbed.json()).code).toBe("PRIVILEGED_TWO_FACTOR_REQUIRED");
+  expect(
+    await app.get<Database>(DATABASE).$client`
+      select 1 from auth."user" where email = ${email}`,
+  ).toHaveLength(0);
+});
+
 test("an impersonated session reads but writes nothing outside the auth routes", async () => {
   const operatorCookie = await adminCookie("super-admin");
   const subsidiary = await request("/api/auth-management/subsidiaries", {

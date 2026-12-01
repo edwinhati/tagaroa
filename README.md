@@ -68,7 +68,20 @@ already listening on 127.0.0.1:5432 answers instead of the compose one and fails
 the same way, so stop it or use another database. To use another database,
 set `TEST_DATABASE_URL`. The suite then migrates that database and
 skips creating it, though it still runs `docker compose up` for the compose
-Postgres first.
+Postgres first. That container binds 127.0.0.1:5432 too, so to keep a machine
+Postgres there, move the compose one with `POSTGRES_PORT` and point the suite at
+it:
+
+```sh
+cd servers/core
+POSTGRES_PORT=55450 \
+TEST_DATABASE_URL=postgresql://tagaroa:tagaroa@127.0.0.1:55450/tagaroa_test \
+bun run test:integration
+```
+
+Run it from `servers/core`: the root script goes through Turborepo, which passes
+`TEST_DATABASE_URL` on but drops `POSTGRES_PORT`. Create `tagaroa_test` (owned
+by `tagaroa`) in that container once beforehand.
 
 Core's tables store `timestamp` without a time zone, and core compares them
 with its own UTC clock. A timestamp written with the database's `now()` is

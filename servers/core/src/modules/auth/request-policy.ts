@@ -261,25 +261,40 @@ const refuseImpersonation = (): never => {
 };
 
 /**
+ * The signed token bearer's plugin would swap in for the cookie, read exactly
+ * as it reads the header: "Bearer " with one space, then the trimmed rest, and
+ * only a dotted (signed) token. Any other spelling it ignores, so the cookie's
+ * session is the one the endpoint acts as.
+ */
+export const bearerToken = (header: string | null | undefined): string => {
+  if (header?.slice(0, 7).toLowerCase() !== "bearer ") return "";
+  const token = header.slice(7).trim();
+  if (!token.includes(".")) return "";
+  return token.includes("%") ? decoded(token) : token;
+};
+
+/**
  * The session the endpoint will act as. Bearer's plugin hook turns the header
  * into a cookie only after these hooks run, so the same swap is made here.
  */
-const requestSession = (
+const requestSession = async (
   ctx: Parameters<typeof getAuthoritativeSessionFromCtx>[0],
 ) => {
-  if (ctx.context.session) return Promise.resolve(ctx.context.session);
-  const header =
-    ctx.request?.headers.get("authorization") ??
-    ctx.headers?.get("authorization");
-  const token = header?.match(/^bearer\s+(\S+)$/i)?.[1];
-  if (!token?.includes(".")) return getAuthoritativeSessionFromCtx(ctx);
-  const headers = new Headers(ctx.request?.headers ?? ctx.headers);
-  setRequestCookie(
-    headers,
-    ctx.context.authCookies.sessionToken.name,
-    token.includes("%") ? decoded(token) : token,
+  if (ctx.context.session) return ctx.context.session;
+  const token = bearerToken(
+    ctx.request?.headers.get("authorization") ||
+      ctx.headers?.get("authorization"),
   );
-  return getAuthoritativeSessionFromCtx({ ...ctx, headers });
+  if (!token) return getAuthoritativeSessionFromCtx(ctx);
+  const headers = new Headers(ctx.request?.headers ?? ctx.headers);
+  setRequestCookie(headers, ctx.context.authCookies.sessionToken.name, token);
+  // A token that signs in as nobody (a bad signature, an ended session) is
+  // one bearer leaves alone or one the endpoint refuses; either way the
+  // cookie's session is what may act, so it is the one judged.
+  return (
+    (await getAuthoritativeSessionFromCtx({ ...ctx, headers })) ??
+    getAuthoritativeSessionFromCtx(ctx)
+  );
 };
 
 const decoded = (value: string): string => {
