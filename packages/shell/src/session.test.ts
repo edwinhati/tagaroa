@@ -64,7 +64,9 @@ describe("isAdmitted", () => {
         user: { role: "user,super-admin", twoFactorEnabled: true },
       }),
     ).toBe(true);
-    // An admin past two-factor is still refused while on a temporary password.
+  });
+
+  it("refuses an admin past two-factor while they are still on a temporary password", () => {
     expect(
       isAdmitted({
         user: {
