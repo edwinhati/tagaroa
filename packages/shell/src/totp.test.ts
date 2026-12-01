@@ -16,6 +16,11 @@ test("refuses malformed or non-TOTP setup links", () => {
   expect(
     setupKeyFromTotpUri("otpauth://totp/Tagaroa?secret=not-valid"),
   ).toBeNull();
+  expect(
+    setupKeyFromTotpUri(
+      "otpauth://hotp/Tagaroa?secret=JBSWY3DPEHPK3PXP&counter=0",
+    ),
+  ).toBeNull();
 });
 
 test("strips padding and spaces and upper-cases the key, so it matches what an app shows", () => {
