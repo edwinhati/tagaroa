@@ -49,6 +49,14 @@ test("a value the console does not know is shown as it arrived", () => {
   expect(channelLabel("telegram")).toBe("telegram");
 });
 
+test("a value named after an Object.prototype member is unknown, not a function", () => {
+  for (const name of ["toString", "constructor", "hasOwnProperty"]) {
+    expect(statusLabel(name)).toBe(name);
+    expect(reasonLabel(name)).toBe(name);
+    expect(channelLabel(name)).toBe(name);
+  }
+});
+
 test("a missing time is blank, and a string and a Date read the same", () => {
   const at = new Date("2026-11-27T12:00:00Z");
   expect(exactTime(null)).toBe("");
