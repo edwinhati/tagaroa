@@ -23,6 +23,7 @@ const endSession = async ({
   answer = new Response("<html>", {
     headers: { "content-type": "text/html; charset=utf-8" },
   }),
+  body = undefined as Record<string, string> | undefined,
   client = registered as Record<string, unknown> | null,
   query = {
     client_id: "netbird",
@@ -51,7 +52,7 @@ const endSession = async ({
   };
   try {
     await hook.handler({
-      body: undefined,
+      body,
       context,
       headers: new Headers(),
       path: "/oauth2/end-session",
@@ -110,6 +111,28 @@ test.each([
   const door = await endSession({ client });
 
   expect(door?.searchParams.has("request")).toBe(false);
+});
+
+test("an end-session posted as a form is read from its body", async () => {
+  const door = await endSession({
+    body: {
+      client_id: "netbird",
+      post_logout_redirect_uri: RETURN,
+      state: "xyz",
+    },
+    query: {},
+  });
+
+  expect(await sealed(door)).toEqual({
+    name: "NetBird",
+    url: `${RETURN}?state=xyz`,
+  });
+});
+
+test("a client registered without a name is still named to the person", async () => {
+  const door = await endSession({ client: { ...registered, name: "" } });
+
+  expect((await sealed(door))?.name).toBe("The app");
 });
 
 test("an end-session that already redirected is left alone", async () => {
