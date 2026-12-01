@@ -38,6 +38,15 @@ destructive=$(commit 'destructive')
 fails bash "$gates" migrations "$v020" "$destructive"
 grep -q '0002_dedup.sql changes or removes existing schema' out
 git reset -q --hard "$v020"
+for statement in 'DROP TRIGGER revoke_access ON "a";' 'DROP FUNCTION revoke();' 'CREATE OR REPLACE FUNCTION revoke() RETURNS trigger AS $$ BEGIN RETURN NULL; END $$ LANGUAGE plpgsql;' \
+  $'DROP\nTRIGGER revoke_access ON "a";' 'CREATE  OR REPLACE VIEW v AS SELECT 1;' $'DELETE\nFROM "a";' \
+  'ALTER TABLE "a" DISABLE TRIGGER revoke_access;' 'ALTER FUNCTION revoke() SECURITY INVOKER;' 'REVOKE SELECT ON "a" FROM app;' \
+  'ALTER TABLE "a" DISABLE ROW LEVEL SECURITY;' 'ALTER TABLE "a" NO FORCE ROW LEVEL SECURITY;' 'ALTER POLICY p ON "a" USING (true);'; do
+  printf '%s\n' "$statement" > servers/core/drizzle/0002_weaken.sql
+  fails bash "$gates" migrations "$v020" "$(commit "$statement")"
+  grep -q '0002_weaken.sql changes or removes existing schema' out
+  git reset -q --hard "$v020"
+done
 # A DROP followed by more SQL than a pipe holds: `grep -q` stopping early must
 # not read as "adds only".
 { printf 'DROP TABLE "a";\n'; for i in $(seq 1 5000); do printf 'CREATE INDEX "i%s" ON "b" ("id");\n' "$i"; done; } > servers/core/drizzle/0002_big.sql
