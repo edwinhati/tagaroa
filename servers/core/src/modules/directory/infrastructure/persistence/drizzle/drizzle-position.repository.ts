@@ -1,6 +1,6 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { type PositionRecord } from "@repo/contracts/directory";
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, isNull } from "drizzle-orm";
 
 import {
   DATABASE,
@@ -100,7 +100,11 @@ export class DrizzlePositionRepository implements PositionRepository {
       .where(
         and(
           eq(personPosition.userId, userId),
-          eq(personPosition.scopeKey, scopeKey(organizationId)),
+          // The column, not the scope key: a subsidiary id of "group" would
+          // otherwise name the group-scoped position.
+          organizationId === null
+            ? isNull(personPosition.organizationId)
+            : eq(personPosition.organizationId, organizationId),
         ),
       )
       .returning({ id: personPosition.id });
