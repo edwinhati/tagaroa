@@ -83,7 +83,9 @@ const positiveInteger = (
   fallback: number,
   max = Number.MAX_SAFE_INTEGER,
 ): number => {
-  const value = Number(config[key] ?? fallback);
+  // Empty (`VAR=`) is unset, as for every optional setting.
+  const raw = config[key];
+  const value = Number(raw === undefined || raw === "" ? fallback : raw);
   if (!Number.isInteger(value) || value < 1) {
     throw new Error(`${key} must be a positive integer`);
   }
@@ -333,10 +335,8 @@ export const validateEnv = (config: Record<string, unknown>): AppEnv => {
       2_147_483_647,
     ),
     NOTIFICATION_WEBHOOK_URL: validUrl(
-      String(
-        config.NOTIFICATION_WEBHOOK_URL ??
-          `${authUrl}/api/notifications/webhooks`,
-      ),
+      optional(config, "NOTIFICATION_WEBHOOK_URL") ??
+        `${authUrl}/api/notifications/webhooks`,
       "NOTIFICATION_WEBHOOK_URL",
     ),
     NOTIFICATION_WORKER: String(config.NOTIFICATION_WORKER ?? "1") !== "0",
