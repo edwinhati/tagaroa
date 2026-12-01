@@ -1,6 +1,12 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, renameSync, writeFileSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import test from "node:test";
@@ -11,13 +17,23 @@ const script = join(
   "check-migrations.sh",
 );
 const dir = "servers/core/drizzle";
+const made = [];
+test.after(() => {
+  for (const cwd of made) rmSync(cwd, { recursive: true, force: true });
+});
 
 function repo() {
   const cwd = mkdtempSync(join(tmpdir(), "tagaroa-migrations-"));
-  const git = (...args) => spawnSync("git", args, { cwd, encoding: "utf8" });
+  made.push(cwd);
+  // A failed setup step would surface as a confusing check result, so fail here.
+  const git = (...args) => {
+    const r = spawnSync("git", args, { cwd, encoding: "utf8" });
+    assert.equal(r.status, 0, `git ${args.join(" ")}: ${r.stderr}`);
+  };
   git("init", "-q", "-b", "main");
   git("config", "user.email", "t@t");
   git("config", "user.name", "t");
+  git("config", "commit.gpgsign", "false");
   mkdirSync(join(cwd, dir), { recursive: true });
   writeFileSync(join(cwd, dir, "0000_init.sql"), "create table a ();\n");
   git("add", "-A");
@@ -29,7 +45,7 @@ function repo() {
   };
   const check = (base = "main") =>
     spawnSync("sh", [script, base], { cwd, encoding: "utf8" });
-  return { cwd, commit, check };
+  return { cwd, git, commit, check };
 }
 
 test("a new migration passes", () => {
@@ -48,7 +64,7 @@ test("editing an applied migration fails", () => {
 
 test("deleting an applied migration fails", () => {
   const r = repo();
-  spawnSync("git", ["rm", "-q", `${dir}/0000_init.sql`], { cwd: r.cwd });
+  r.git("rm", "-q", `${dir}/0000_init.sql`);
   r.commit();
   assert.equal(r.check().status, 1);
 });

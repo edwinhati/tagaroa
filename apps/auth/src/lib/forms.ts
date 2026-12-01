@@ -19,6 +19,10 @@ export const newPasswordSchema = z
       .min(
         PASSWORD_LENGTH.min,
         `Use at least ${PASSWORD_LENGTH.min} characters.`,
+      )
+      .max(
+        PASSWORD_LENGTH.max,
+        `Use at most ${PASSWORD_LENGTH.max} characters.`,
       ),
     confirm: z.string(),
   })

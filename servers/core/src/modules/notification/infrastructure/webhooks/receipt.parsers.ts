@@ -27,7 +27,11 @@ const RESEND_OUTCOMES: Record<string, Pick<Receipt, "status" | "suppress">> = {
 
 export const resendReceipts = (payload: unknown): Receipt[] => {
   const event = asObject(payload);
-  const outcome = RESEND_OUTCOMES[text(event?.type) ?? ""];
+  const type = text(event?.type) ?? "";
+  // Own keys only: `toString` must not find `Object.prototype`'s.
+  const outcome = Object.hasOwn(RESEND_OUTCOMES, type)
+    ? RESEND_OUTCOMES[type]
+    : undefined;
   const data = asObject(event?.data);
   const providerId = text(data?.email_id);
   if (!outcome || !providerId) return [];

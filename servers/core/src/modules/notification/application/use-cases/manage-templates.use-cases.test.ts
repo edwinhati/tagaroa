@@ -1,6 +1,10 @@
 import { describe, expect, test } from "bun:test";
 
-import { ConflictException, NotFoundException } from "@nestjs/common";
+import {
+  BadRequestException,
+  ConflictException,
+  NotFoundException,
+} from "@nestjs/common";
 import type { TemplateStatus } from "@repo/contracts/notifications";
 
 import type { AuditTrail } from "../../../audit/application/audit.facade";
@@ -8,6 +12,8 @@ import { Template } from "../../domain/entities/template.entity";
 import type { NotificationUnitOfWork } from "../../domain/repositories/notification.unit-of-work";
 import type { TemplateRepository } from "../../domain/repositories/template.repository";
 import {
+  CreateTemplateUseCase,
+  DeleteTemplateUseCase,
   EditTemplateUseCase,
   ListTemplatesUseCase,
   PublishTemplateUseCase,
@@ -249,5 +255,171 @@ describe("EditTemplateUseCase", () => {
       expect(outcome).toBeInstanceOf(NotFoundException);
       expect(audited).toEqual([]);
     }
+  });
+});
+
+describe("listing filters", () => {
+  const sms = Template.restore({
+    body: "Your code",
+    channel: "sms",
+    id: "s1",
+    key: "account.code",
+    locale: "en",
+    secrets: [],
+    status: "published",
+    subject: null,
+    updatedAt: new Date("2026-04-01T00:00:00Z"),
+    variables: [],
+    version: 1,
+  });
+  const welcome = Template.restore({
+    ...sms.wording,
+    channel: "email",
+    id: "e1",
+    key: "account.issued",
+    locale: "en",
+    status: "draft",
+    subject: "Welcome to Tagaroa",
+    updatedAt: new Date("2026-05-01T00:00:00Z"),
+    version: 1,
+  });
+  const filtered = async (query: Record<string, string | string[]>) =>
+    (
+      await new ListTemplatesUseCase({
+        listAll: async () => [sms, welcome],
+      } as unknown as TemplateRepository).execute(
+        query,
+        "/api/notifications/templates",
+      )
+    ).data.map((row) => row.id);
+
+  test("a channel or status keeps only its rows; several values are any of them", async () => {
+    expect(await filtered({ channel: "sms" })).toEqual(["s1"]);
+    expect(await filtered({ status: "draft" })).toEqual(["e1"]);
+    expect(await filtered({ channel: ["sms", "email"] })).toEqual(["s1", "e1"]);
+    expect(await filtered({ channel: "email", status: "published" })).toEqual(
+      [],
+    );
+  });
+
+  test("the search matches the key or the subject, ignoring case", async () => {
+    expect(await filtered({ q: "ACCOUNT.CODE" })).toEqual(["s1"]);
+    expect(await filtered({ q: "welcome" })).toEqual(["e1"]);
+    expect(await filtered({ q: "nobody" })).toEqual([]);
+  });
+
+  test("a value the filter does not know is a 400, not an empty page", async () => {
+    const outcome = await filtered({ channel: "fax" }).catch((e) => e);
+    expect(outcome).toBeInstanceOf(BadRequestException);
+    expect(outcome.message).toBe("fax is not a valid channel filter.");
+  });
+});
+
+const draft = {
+  body: "Hello {{name}}",
+  channel: "email" as const,
+  key: "account.issued",
+  locale: "en",
+  secrets: [],
+  subject: "Welcome",
+  variables: ["name"],
+};
+
+const auditLog = () => {
+  type Event = { actorId?: string; detail?: string | null; type: string };
+  const audited: Event[] = [];
+  const audit = {
+    record: async (event: Event) => {
+      audited.push({
+        actorId: event.actorId,
+        detail: event.detail,
+        type: event.type,
+      });
+    },
+  } as unknown as AuditTrail;
+  return { audit, audited };
+};
+
+describe("CreateTemplateUseCase", () => {
+  test("numbers the draft after the highest version its wording has reached", async () => {
+    const { audit, audited } = auditLog();
+    const created: number[] = [];
+    const asked: string[][] = [];
+    const templates = {
+      create: async (_draft: unknown, version: number) => {
+        created.push(version);
+        return "t4";
+      },
+      highestVersion: async (key: string, channel: string, locale: string) => {
+        asked.push([key, channel, locale]);
+        return 3;
+      },
+    } as unknown as TemplateRepository;
+
+    expect(
+      await new CreateTemplateUseCase(templates, audit).execute(draft, "op"),
+    ).toEqual({ id: "t4", version: 4 });
+    expect(asked).toEqual([["account.issued", "email", "en"]]);
+    expect(created).toEqual([4]);
+    expect(audited).toEqual([
+      {
+        actorId: "op",
+        detail: "account.issued:email:en:v4",
+        type: "notification.template.created",
+      },
+    ]);
+  });
+
+  test("the first draft of a wording is version 1", async () => {
+    const { audit } = auditLog();
+    const templates = {
+      create: async () => "t1",
+      highestVersion: async () => 0,
+    } as unknown as TemplateRepository;
+    expect(
+      (await new CreateTemplateUseCase(templates, audit).execute(draft, "op"))
+        .version,
+    ).toBe(1);
+  });
+
+  test("a draft that lost the version to a concurrent save is a 409, unaudited", async () => {
+    const { audit, audited } = auditLog();
+    const templates = {
+      create: async () => "",
+      highestVersion: async () => 1,
+    } as unknown as TemplateRepository;
+    await expect(
+      new CreateTemplateUseCase(templates, audit).execute(draft, "op"),
+    ).rejects.toBeInstanceOf(ConflictException);
+    expect(audited).toEqual([]);
+  });
+});
+
+describe("DeleteTemplateUseCase", () => {
+  test("discarding a draft records which version went", async () => {
+    const { audit, audited } = auditLog();
+    const templates = {
+      deleteDraft: async (id: string) =>
+        template(id, "account.a", 2, "2026-01-01T00:00:00Z"),
+    } as unknown as TemplateRepository;
+    await new DeleteTemplateUseCase(templates, audit).execute("t1", "op");
+    expect(audited).toEqual([
+      {
+        actorId: "op",
+        detail: "account.a:email:en:v2",
+        type: "notification.template.deleted",
+      },
+    ]);
+  });
+
+  test("nothing deleted (the repository found no draft by that id) is a 404, unaudited", async () => {
+    const { audit, audited } = auditLog();
+    const templates = {
+      deleteDraft: async () => undefined,
+    } as unknown as TemplateRepository;
+    await expect(
+      new DeleteTemplateUseCase(templates, audit).execute("t1", "op"),
+    ).rejects.toBeInstanceOf(NotFoundException);
+    expect(audited).toEqual([]);
   });
 });

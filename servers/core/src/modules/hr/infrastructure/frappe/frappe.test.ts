@@ -127,6 +127,26 @@ test("a list that comes back missing fails the read rather than see nobody", asy
   await expect(source.employees()).rejects.toThrow("no employee list");
 });
 
+test("one record is read at its own encoded path with the API token", async () => {
+  const fetch = spyOn(globalThis, "fetch").mockResolvedValueOnce(
+    Response.json({
+      data: { name: "HR-EMP/../1?x", status: "Active" },
+    }),
+  );
+
+  expect((await frappeEmployees(options).employee("HR-EMP/../1?x"))?.name).toBe(
+    "HR-EMP/../1?x",
+  );
+
+  const [url, init] = fetch.mock.calls[0]!;
+  // The name comes from a webhook body: encoded, it cannot leave the Employee
+  // resource or add a query. The trailing slash spares Frappe 16's redirect.
+  expect(String(url)).toBe(
+    "https://hr.example/api/resource/Employee/HR-EMP%2F..%2F1%3Fx/",
+  );
+  expect(init?.headers).toMatchObject({ authorization: "token k:s" });
+});
+
 test("a missing record is none, and any other refusal fails the read", async () => {
   spyOn(globalThis, "fetch")
     .mockResolvedValueOnce(new Response(null, { status: 404 }))
