@@ -83,7 +83,7 @@ export const twilioReceipts = (
  * Twilio's do.
  */
 const META_SUPPRESSING = new Map<unknown, NonNullable<Receipt["suppress"]>>([
-  [131050, "opted-out"], // the recipient stopped the business messaging them
+  [131050, "opted-out"], // the recipient stopped the business's marketing messages
   [131026, "failed"], // undeliverable: no WhatsApp on the number, or it cannot receive
   [131021, "failed"], // the recipient is the sending number itself
 ]);

@@ -215,4 +215,6 @@ test("a WhatsApp failure that says nothing lasting about the number bounces with
   expect(failed(undefined)).toBeNull();
   expect(failed([{ code: 131021 }])).toBe("failed");
   expect(failed([{ code: 131048 }, { code: 131050 }])).toBe("opted-out");
+  // Against another suppressing code too, whichever Meta lists first.
+  expect(failed([{ code: 131026 }, { code: 131050 }])).toBe("opted-out");
 });
