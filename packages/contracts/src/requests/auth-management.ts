@@ -68,6 +68,10 @@ export const addMemberBody = objectBody({
 });
 export type AddMemberBody = z.output<typeof addMemberBody>;
 
+/** `POST /auth-management/subsidiaries/:organizationId/teams/:teamId/members`. */
+export const addTeamMemberBody = objectBody({ userId: required("Person") });
+export type AddTeamMemberBody = z.output<typeof addTeamMemberBody>;
+
 /**
  * Better Auth's own `POST /auth/update-user`, guarded in `auth.ts`. A person
  * may change their display name and nothing else: email and role are

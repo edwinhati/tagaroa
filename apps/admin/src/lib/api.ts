@@ -5,7 +5,6 @@ import {
   messageFor,
 } from "@repo/contracts";
 import { REFUSAL_CODES } from "@repo/contracts/identity";
-import { authClient } from "@repo/shell/auth-client";
 import { AUTH_URL, CORE_URL } from "@repo/shell/urls";
 import { toast } from "@repo/ui/components/toast";
 
@@ -29,24 +28,6 @@ export async function write<T>(
       error.status ?? 0,
     );
   return data;
-}
-
-/**
- * Team writes are resolved against the session's active organization, not the
- * team's own — an admin who has not "entered" a subsidiary gets
- * NO_ACTIVE_ORGANIZATION. Setting it first makes the call mean what it reads
- * like.
- */
-export async function inSubsidiary<T>(
-  organizationId: string,
-  call: () => Promise<{ data?: T; error?: { message?: string } | null }>,
-  failure: string,
-): Promise<T | undefined> {
-  await write(
-    () => authClient.organization.setActive({ organizationId }),
-    "Could not switch to that subsidiary.",
-  );
-  return write(call, failure);
 }
 
 export class AdminApiError extends Error {

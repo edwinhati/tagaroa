@@ -1,7 +1,9 @@
 import {
   Body,
+  BadRequestException,
   ConflictException,
   Controller,
+  Delete,
   Get,
   Header,
   HttpException,
@@ -18,6 +20,8 @@ import {
 import {
   addMemberBody,
   type AddMemberBody,
+  addTeamMemberBody,
+  type AddTeamMemberBody,
   approveRecoveryBody,
   type ApproveRecoveryBody,
   createSubsidiaryBody,
@@ -35,7 +39,9 @@ import {
   Session,
   type UserSession,
 } from "@thallesp/nestjs-better-auth";
+import { type AuthContext } from "better-auth";
 import { APIError } from "better-auth/api";
+import { getOrgAdapter } from "better-auth/plugins/organization";
 
 import { isUniqueViolation } from "../../platform/database/unique-violation";
 import {
@@ -246,5 +252,67 @@ export class AuthManagementController {
       type: "user.subsidiary.added",
     });
     return { data: member };
+  }
+
+  /**
+   * Team rosters, written here rather than through Better Auth's
+   * `/organization/add-team-member`: that route lets only a member of the
+   * subsidiary with a member role change its teams, so an identity admin who
+   * did not create the subsidiary could not. The org adapter keeps Better
+   * Auth's membership key and team member count as its own routes do.
+   */
+  @Post("subsidiaries/:organizationId/teams/:teamId/members")
+  @Roles([...IDENTITY_OPERATIONS.administer])
+  async addTeamMember(
+    @Param("organizationId") organizationId: string,
+    @Param("teamId") teamId: string,
+    @Body({ schema: addTeamMemberBody }) { userId }: AddTeamMemberBody,
+    @Session() session: UserSession,
+  ) {
+    const teams = await this.rosterOf(organizationId, teamId);
+    if (!(await teams.findMemberByOrgId({ userId, organizationId })))
+      throw new BadRequestException(
+        "Add them to the subsidiary before adding them to one of its teams.",
+      );
+    const member = await teams.findOrCreateTeamMember({ teamId, userId });
+    await this.audit.record({
+      actorId: session.user.id,
+      detail: teamId,
+      targetUserId: userId,
+      type: "user.team.added",
+    });
+    return { data: member };
+  }
+
+  @Delete("subsidiaries/:organizationId/teams/:teamId/members/:userId")
+  @Roles([...IDENTITY_OPERATIONS.administer])
+  async removeTeamMember(
+    @Param("organizationId") organizationId: string,
+    @Param("teamId") teamId: string,
+    @Param("userId") userId: string,
+    @Session() session: UserSession,
+  ) {
+    const teams = await this.rosterOf(organizationId, teamId);
+    if (!(await teams.findTeamMember({ teamId, userId })))
+      throw new NotFoundException("That person is not on this team.");
+    await teams.removeTeamMember({ teamId, userId });
+    await this.audit.record({
+      actorId: session.user.id,
+      detail: teamId,
+      targetUserId: userId,
+      type: "user.team.removed",
+    });
+    return { data: { removed: true as const } };
+  }
+
+  /** The org adapter, once the team is known to be the subsidiary's. */
+  private async rosterOf(organizationId: string, teamId: string) {
+    // The adapter is typed for the default options; ours only narrow them.
+    const context = (await this.auth.instance
+      .$context) as unknown as AuthContext;
+    const teams = getOrgAdapter(context);
+    if (!(await teams.findTeamById({ teamId, organizationId })))
+      throw new NotFoundException("Team not found.");
+    return teams;
   }
 }

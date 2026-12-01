@@ -419,7 +419,8 @@ const PERSONAL_ORGANIZATION_ROUTES = new Set([
  * The writes a browser may send to Better Auth's organization routes, each one
  * recorded by `adminAuditEvent`. Every other write — invitations, member roles,
  * creating a team — is refused: `apps/admin` creates subsidiaries, teams and
- * members through the audited `auth-management` routes, and nobody is invited.
+ * members, and changes team rosters, through the audited `auth-management`
+ * routes, and nobody is invited.
  * Those routes call Better Auth in-process, without a request, so this check
  * does not reach them.
  */

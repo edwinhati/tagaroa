@@ -1221,8 +1221,12 @@ test("membership, scoped assignment, emergency access, impersonation and deletio
     await page
       .getByRole("combobox", { name: "Add someone to Engineering" })
       .click();
-    const readded = page.waitForResponse((response) =>
-      response.url().endsWith("/api/auth/organization/add-team-member"),
+    const readded = page.waitForResponse(
+      (response) =>
+        response.request().method() === "POST" &&
+        /\/api\/auth-management\/subsidiaries\/[^/]+\/teams\/[^/]+\/members$/.test(
+          response.url(),
+        ),
     );
     await page.getByRole("option", { name: email, exact: true }).click();
     expect((await readded).ok()).toBe(true);

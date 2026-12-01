@@ -710,3 +710,83 @@ test("domain links use immutable team ids, survive renames, and require current 
   ).toBe(200);
   expect(await mine()).toEqual([]);
 });
+
+test("an admin who did not create a subsidiary manages its team rosters through core", async () => {
+  const as =
+    (cookie: string) => (path: string, method: string, body?: unknown) =>
+      request(path, {
+        method,
+        headers: { cookie },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      });
+  const creator = as(await adminCookie("super-admin"));
+  const admin = as(await adminCookie("admin"));
+  const sql = app.get<Database>(DATABASE).$client;
+  const subsidiary = await creator(
+    "/api/auth-management/subsidiaries",
+    "POST",
+    {
+      name: "QA roster",
+      slug: `roster-${crypto.randomUUID()}`,
+    },
+  );
+  expect(subsidiary.status).toBe(201);
+  const organizationId = (await subsidiary.json()).data.id;
+  const team = await creator(
+    `/api/auth-management/subsidiaries/${organizationId}/teams`,
+    "POST",
+    { name: "QA roster team" },
+  );
+  expect(team.status).toBe(201);
+  const teamId = (await team.json()).data.id;
+  const idOf = async (email: string) =>
+    (await sql`select id from auth."user" where email = ${email}`)[0]
+      .id as string;
+  const userId = await idOf((await issueAccount("QaRosterPassword123!")).email);
+  const stranger = await idOf(
+    (await issueAccount("QaStrangerPassword123!")).email,
+  );
+  expect(
+    (
+      await admin(
+        `/api/auth-management/subsidiaries/${organizationId}/members`,
+        "POST",
+        { userId },
+      )
+    ).status,
+  ).toBe(201);
+  const roster = `/api/auth-management/subsidiaries/${organizationId}/teams/${teamId}/members`;
+  const rows = async () =>
+    (
+      await sql`select id from auth.team_member where team_id = ${teamId} and user_id = ${userId}`
+    ).length;
+
+  // Not a member of the subsidiary, yet the roster is theirs to change.
+  expect((await admin(roster, "POST", { userId })).status).toBe(201);
+  expect((await admin(roster, "POST", { userId })).status).toBe(201);
+  expect(await rows()).toBe(1);
+  expect((await admin(roster, "POST", { userId: stranger })).status).toBe(400);
+  expect(
+    (
+      await admin(
+        `/api/auth-management/subsidiaries/elsewhere/teams/${teamId}/members`,
+        "POST",
+        { userId },
+      )
+    ).status,
+  ).toBe(404);
+  expect((await admin(`${roster}/${userId}`, "DELETE")).status).toBe(200);
+  expect(await rows()).toBe(0);
+  expect((await admin(`${roster}/${userId}`, "DELETE")).status).toBe(404);
+  // Removing someone outside the subsidiary is "not on this team", not "add them".
+  expect((await admin(`${roster}/${stranger}`, "DELETE")).status).toBe(404);
+  const trail = await sql`
+    select type from directory.auth_audit_event
+    where target_user_id = ${userId} and detail = ${teamId}
+  `;
+  expect(trail.map((row: { type: string }) => row.type).sort()).toEqual([
+    "user.team.added",
+    "user.team.added",
+    "user.team.removed",
+  ]);
+});
