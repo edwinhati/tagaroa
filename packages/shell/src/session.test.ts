@@ -15,6 +15,7 @@ import {
   createSessionQueryOptions,
   isAdmitted,
   isImpersonating,
+  operatorOf,
 } from "./session-state";
 import { WORKSPACE_URL } from "./urls";
 
@@ -54,6 +55,36 @@ describe("isAdmitted", () => {
     expect(
       isAdmitted({ user: { role: "admin", twoFactorEnabled: true } }),
     ).toBe(true);
+  });
+
+  it("holds a privileged role anywhere in a multi-role column to two-factor", () => {
+    expect(isAdmitted({ user: { role: "user, super-admin" } })).toBe(false);
+    expect(
+      isAdmitted({
+        user: { role: "user,super-admin", twoFactorEnabled: true },
+      }),
+    ).toBe(true);
+    // An admin past two-factor is still refused while on a temporary password.
+    expect(
+      isAdmitted({
+        user: {
+          mustChangePassword: true,
+          role: "admin",
+          twoFactorEnabled: true,
+        },
+      }),
+    ).toBe(false);
+  });
+});
+
+describe("operatorOf", () => {
+  it("names the email, then the name, then nothing", () => {
+    expect(operatorOf({ user: { email: "e@tagaroa.com", name: "E" } })).toBe(
+      "e@tagaroa.com",
+    );
+    expect(operatorOf({ user: { name: "E" } })).toBe("E");
+    expect(operatorOf({ user: {} })).toBe("");
+    expect(operatorOf(null)).toBe("");
   });
 });
 
