@@ -1,7 +1,9 @@
 import { expect, test } from "bun:test";
 
+import { type AttentionKind } from "@repo/contracts/identity";
+
 import { type AuthEvent } from "./directory";
-import { eventAction } from "./identity-operations";
+import { eventAction, isVisibleAttention } from "./identity-operations";
 
 // The membership, creation and passkey events core writes
 // (servers/core/src/modules/auth/audit-events.ts, auth-management.controller.ts).
@@ -22,4 +24,13 @@ test("an unknown type still reads as words", () => {
   expect(eventAction({ type: "user.thing.done" } as AuthEvent)).toBe(
     "user thing done",
   );
+});
+
+test("only the kinds with copy are shown, and an inherited key is none", () => {
+  expect(isVisibleAttention("no-team")).toBe(true);
+  expect(isVisibleAttention("unverified-email")).toBe(true);
+  // The temporary password has its own panel.
+  expect(isVisibleAttention("temporary-password")).toBe(false);
+  for (const inherited of ["constructor", "toString", "__proto__"])
+    expect(isVisibleAttention(inherited as AttentionKind)).toBe(false);
 });
