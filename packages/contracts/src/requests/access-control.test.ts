@@ -178,6 +178,14 @@ describe("role bodies", () => {
       "The role contains an unknown permission.",
     );
   });
+
+  test("refuse a permission named after an Object.prototype member", () => {
+    for (const name of ["constructor", "toString", "__proto__"]) {
+      expect(message({ ...valid, permissions: [name] })).toBe(
+        "The role contains an unknown permission.",
+      );
+    }
+  });
 });
 
 test("an emergency needs a reason of at most 240 characters", () => {
