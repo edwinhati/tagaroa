@@ -153,9 +153,12 @@ const ADMIN_EDITABLE_USER_FIELDS = new Set([
 /**
  * Better Auth's `/admin/update-user` writes any column it is given, so without
  * this one admin could clear `twoFactorEnabled` or `mustChangePassword`.
+ * `/admin/create-user` spreads `data` into the new row the same way, so an
+ * account could be issued with `twoFactorEnabled` set and no factor behind it,
+ * which every password sign-in then challenges for a code nobody can give.
  */
 export const validateAdminUserUpdate = (path: string, body: unknown): void => {
-  if (path !== "/admin/update-user") return;
+  if (path !== "/admin/update-user" && path !== "/admin/create-user") return;
   const data = asObject(asObject(body)?.data) ?? {};
   if (Object.keys(data).every((key) => ADMIN_EDITABLE_USER_FIELDS.has(key)))
     return;
