@@ -1,6 +1,8 @@
 import { attemptAuth } from "@repo/shell/attempt-auth";
+import type { QueryClient } from "@tanstack/react-query";
 
 import { authClient } from "./auth-client";
+import { sessionQueryOptions } from "./session";
 
 /**
  * The sign-in request another app (NetBird) made, as core signed it when it sent
@@ -67,11 +69,23 @@ export async function signOutReturn(
   return result.data ?? undefined;
 }
 
-/** Ends the Tagaroa session in this browser. Answers the failure to show. */
-export async function signOutHere(): Promise<string | undefined> {
+/**
+ * Ends the Tagaroa session in this browser. Answers the failure to show.
+ *
+ * The page stays put, so the session it read is forgotten too: left cached,
+ * "Sign in again" would find it and send a signed-out person to the workspace
+ * (or the password step) instead of the form.
+ */
+export async function signOutHere(
+  queryClient: QueryClient,
+  signOut: () => Promise<{ data?: unknown; error?: unknown }> = () =>
+    authClient.signOut(),
+): Promise<string | undefined> {
   const result = await attemptAuth(
-    () => authClient.signOut(),
+    signOut,
     "Couldn’t sign you out. Try again.",
   );
+  if (!result.failure)
+    queryClient.setQueryData(sessionQueryOptions.queryKey, null);
   return result.failure;
 }
