@@ -178,3 +178,98 @@ test("audits the end of impersonation by the operator who started it", () => {
     endedSessionAuditEvent("/sign-out", { userId: "person-id" }),
   ).toBeUndefined();
 });
+
+test("audits access changes on one person under the company's own words", () => {
+  const person = { userId: "person-id" };
+  // "ban" is Better Auth's word; the trail says what the act means here.
+  expect(
+    adminAuditEvent(
+      "/admin/ban-user",
+      { ...person, banReason: "Left the company" },
+      { user: { id: "person-id" } },
+    ),
+  ).toEqual({
+    detail: "Left the company",
+    targetUserId: "person-id",
+    type: "user.suspended",
+  });
+  expect(adminAuditEvent("/admin/unban-user", person, {})).toEqual({
+    targetUserId: "person-id",
+    type: "user.restored",
+  });
+  expect(adminAuditEvent("/admin/revoke-user-sessions", person, {})).toEqual({
+    targetUserId: "person-id",
+    type: "user.sessions.revoked",
+  });
+  // The password itself never reaches the trail.
+  expect(
+    adminAuditEvent(
+      "/admin/set-user-password",
+      { ...person, newPassword: "temporary-secret" },
+      { status: true },
+    ),
+  ).toEqual({
+    targetUserId: "person-id",
+    type: "user.temporary-password.issued",
+  });
+  expect(adminAuditEvent("/admin/impersonate-user", person, {})).toEqual({
+    targetUserId: "person-id",
+    type: "user.impersonated",
+  });
+  expect(
+    adminAuditEvent(
+      "/organization/add-team-member",
+      { ...person, teamId: "team-id" },
+      {},
+    ),
+  ).toEqual({
+    detail: "team-id",
+    targetUserId: "person-id",
+    type: "user.team.added",
+  });
+  // A deleted person cannot stay a foreign-key target: the id moves to detail.
+  expect(adminAuditEvent("/admin/remove-user", person, {})).toEqual({
+    detail: "person-id",
+    type: "user.deleted",
+  });
+  // Without the person named, there is nobody to attribute the act to.
+  for (const path of [
+    "/admin/ban-user",
+    "/admin/unban-user",
+    "/admin/set-user-password",
+    "/admin/remove-user",
+  ]) {
+    expect(adminAuditEvent(path, {}, {})).toBeUndefined();
+  }
+});
+
+test("audits a person's own factor and session acts against themselves", () => {
+  for (const [path, type] of [
+    ["/two-factor/verify-totp", "user.two-factor.verified"],
+    ["/passkey/delete-passkey", "user.passkey.removed"],
+    ["/passkey/verify-authentication", "user.signed-in.passkey"],
+    ["/revoke-session", "user.session.revoked"],
+    ["/revoke-sessions", "user.sessions.revoked"],
+  ]) {
+    expect(authenticationAuditEvent(path!, {}, "person-id")).toEqual({
+      actorId: "person-id",
+      targetUserId: "person-id",
+      type: type!,
+    });
+  }
+  // A passkey sign-in has no session yet; the returned user names the actor.
+  expect(
+    authenticationAuditEvent(
+      "/passkey/verify-authentication",
+      { user: { id: "person-id" } },
+      undefined,
+    ),
+  ).toEqual({
+    actorId: "person-id",
+    targetUserId: "person-id",
+    type: "user.signed-in.passkey",
+  });
+  expect(
+    authenticationAuditEvent("/passkey/verify-authentication", {}, undefined),
+  ).toBeUndefined();
+});
