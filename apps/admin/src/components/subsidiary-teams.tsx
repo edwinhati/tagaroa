@@ -1,7 +1,9 @@
 import { WORKING_DOMAINS } from "@repo/contracts";
 import { type BindDomainBody } from "@repo/contracts/requests/access-control";
-import { type AddMemberBody } from "@repo/contracts/requests/auth-management";
-import { authClient } from "@repo/shell/auth-client";
+import {
+  type AddMemberBody,
+  type AddTeamMemberBody,
+} from "@repo/contracts/requests/auth-management";
 import { domains } from "@repo/shell/domains";
 import {
   AlertDialog,
@@ -27,7 +29,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { PlusIcon, XIcon } from "lucide-react";
 import { useState } from "react";
 
-import { announce, coreMutationDocument, inSubsidiary } from "../lib/api";
+import { announce, coreMutationDocument } from "../lib/api";
 import {
   bindTeamDomain,
   teamDomainBindingsQueryOptions,
@@ -120,13 +122,16 @@ function TeamRow({
   const outsiders = people.filter((person) => !memberIds.includes(person.id));
 
   const refresh = () => refreshPeople(queryClient);
+  // Core writes the roster, so an admin need not belong to the subsidiary.
+  const rosterPath = `/api/auth-management/subsidiaries/${organizationId}/teams/${teamId}/members`;
 
   const add = useMutation({
     mutationFn: (userId: string) =>
       subsidiaryMemberIds.includes(userId)
-        ? inSubsidiary(
-            organizationId,
-            () => authClient.organization.addTeamMember({ teamId, userId }),
+        ? coreMutationDocument(
+            rosterPath,
+            "POST",
+            { userId } satisfies AddTeamMemberBody,
             `Could not add them to ${name}.`,
           )
         : coreMutationDocument(
@@ -145,9 +150,10 @@ function TeamRow({
 
   const remove = useMutation({
     mutationFn: (userId: string) =>
-      inSubsidiary(
-        organizationId,
-        () => authClient.organization.removeTeamMember({ teamId, userId }),
+      coreMutationDocument(
+        `${rosterPath}/${encodeURIComponent(userId)}`,
+        "DELETE",
+        undefined,
         `Could not remove them from ${name}.`,
       ),
     onError: announce.failed,
