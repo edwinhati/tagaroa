@@ -43,7 +43,7 @@ test("channels keep their brand casing", () => {
   ]);
 });
 
-test("a value the console does not know is shown as sent", () => {
+test("a value the console does not know is shown as it arrived", () => {
   expect(statusLabel("deferred")).toBe("deferred");
   expect(reasonLabel("spam-trap")).toBe("spam-trap");
   expect(channelLabel("telegram")).toBe("telegram");
