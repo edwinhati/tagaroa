@@ -269,6 +269,8 @@ for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) {
 child.on("exit", (code, signal) => {
   cleanup();
   if (signal) {
+    // Our own handler would catch the re-raise and the process would exit 0.
+    process.removeAllListeners(signal);
     process.kill(process.pid, signal);
     return;
   }
