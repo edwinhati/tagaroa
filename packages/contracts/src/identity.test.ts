@@ -8,6 +8,7 @@ import {
   isSuperAdmin,
   mayRun,
   primaryRole,
+  primaryRoleLabel,
   reviewWeekStart,
   roleCan,
   roleLabel,
@@ -77,4 +78,11 @@ test("a review week starts on Monday at midnight UTC", () => {
   expect(week("2026-08-31T13:00:00Z")).toBe("2026-08-31T00:00:00.000Z");
   expect(week("2026-09-06T23:59:59Z")).toBe("2026-08-31T00:00:00.000Z");
   expect(week("2026-09-07T00:00:00Z")).toBe("2026-09-07T00:00:00.000Z");
+});
+
+test("one label per person: the most senior role's, an employee by default", () => {
+  expect(primaryRoleLabel("user, helpdesk")).toBe("Helpdesk");
+  expect(primaryRoleLabel("admin,super-admin")).toBe("Super administrator");
+  expect(primaryRoleLabel(null)).toBe("Employee");
+  expect(primaryRoleLabel("legacy")).toBe("Employee");
 });
