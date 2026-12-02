@@ -59,6 +59,7 @@ export default defineConfig({
       env: {
         VITE_AUTH_BASE_URL: coreOrigin,
         VITE_TRUSTED_REDIRECT_ORIGINS: `${adminOrigin},${workspace}`,
+        VITE_WORKSPACE_URL: workspace,
       },
       reuseExistingServer: false,
       timeout: 120_000,

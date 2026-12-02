@@ -2261,6 +2261,11 @@ test("acting as another administrator shows the notice in the back office, and e
     );
     await stop.click();
     expect((await stopped).ok()).toBe(true);
+    // Landed, so the next navigation does not race this one.
+    await expect(page).toHaveURL(`${E2E_ORIGINS.workspace}/`);
+    await expect(
+      page.getByRole("heading", { name: "Home", exact: true }),
+    ).toBeVisible();
 
     await sql`update auth."user" set must_change_password = false, two_factor_enabled = true where id = ${userId}`;
     await actAs();
@@ -2287,6 +2292,8 @@ test("a read that fails is never shown as an answer of nothing", async ({
   page,
   isMobile,
 }) => {
+  // Three pages whose failing reads are each retried before they are reported.
+  test.setTimeout(120_000);
   const sql = new SQL(databaseUrl);
   const organizationId = crypto.randomUUID();
   const unavailable = (path: string) =>
