@@ -22,9 +22,10 @@ import {
   FormError,
   RecoveryCodesFlow,
 } from "./account-security-totp";
-import { authCall } from "./attempt-auth";
+import { AuthCallError, authCall, isStaleSignIn } from "./attempt-auth";
 import { authClient } from "./auth-client";
 import { sessionQueryOptions } from "./session";
+import { reauthUrl } from "./urls";
 
 type SecurityTask = "setup-authenticator" | "replace-recovery-codes" | null;
 
@@ -65,6 +66,26 @@ export function SettingsLoading({
   );
 }
 
+/** Core asks for a recent sign-in here: the way to one, and back. */
+function StaleSignIn({ children }: { children: ReactNode }) {
+  return (
+    <>
+      <p className="text-[0.8125rem] text-muted-foreground" role="alert">
+        {children}
+      </p>
+      <Button
+        className="self-start"
+        onClick={() => window.location.assign(reauthUrl(window.location.href))}
+        size="sm"
+        type="button"
+        variant="outline"
+      >
+        Sign in again
+      </Button>
+    </>
+  );
+}
+
 /** A settings block whose read failed, with the way to read it again. */
 export function SettingsRetry({
   error,
@@ -76,18 +97,26 @@ export function SettingsRetry({
   return (
     <SettingsGroup>
       <div className="gap-3 p-3.5 flex flex-col">
-        <p className="text-[0.8125rem] text-destructive" role="alert">
-          {error.message}
-        </p>
-        <Button
-          className="self-start"
-          onClick={onRetry}
-          size="sm"
-          type="button"
-          variant="outline"
-        >
-          Try again
-        </Button>
+        {isStaleSignIn(error) ? (
+          <StaleSignIn>
+            You signed in a while ago. Sign in again to see this.
+          </StaleSignIn>
+        ) : (
+          <>
+            <p className="text-[0.8125rem] text-destructive" role="alert">
+              {error.message}
+            </p>
+            <Button
+              className="self-start"
+              onClick={onRetry}
+              size="sm"
+              type="button"
+              variant="outline"
+            >
+              Try again
+            </Button>
+          </>
+        )}
       </div>
     </SettingsGroup>
   );
@@ -204,12 +233,13 @@ function PasskeysSection() {
       });
       if (error) {
         const code = "code" in error ? error.code : undefined;
-        throw new Error(
+        throw new AuthCallError(
           code === "ERROR_CEREMONY_ABORTED" ||
             code === "ERROR_PASSTHROUGH_SEE_CAUSE_PROPERTY"
             ? "Passkey setup was canceled or timed out. Try again and complete your device’s prompt."
             : error.message ||
                 "Could not add the passkey. Complete the device prompt and try again.",
+          code,
         );
       }
     },
@@ -329,8 +359,14 @@ function PasskeysSection() {
             />
           </div>
           {add.isError ? (
-            <div className="mt-3">
-              <FormError>{add.error.message}</FormError>
+            <div className="mt-3 gap-3 flex flex-col">
+              {isStaleSignIn(add.error) ? (
+                <StaleSignIn>
+                  You signed in a while ago. Sign in again to add a passkey.
+                </StaleSignIn>
+              ) : (
+                <FormError>{add.error.message}</FormError>
+              )}
             </div>
           ) : null}
           <Button

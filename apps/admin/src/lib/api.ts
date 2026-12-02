@@ -5,7 +5,7 @@ import {
   messageFor,
 } from "@repo/contracts";
 import { REFUSAL_CODES } from "@repo/contracts/identity";
-import { AUTH_URL, CORE_URL } from "@repo/shell/urls";
+import { CORE_URL, reauthUrl } from "@repo/shell/urls";
 import { toast } from "@repo/ui/components/toast";
 
 /**
@@ -100,9 +100,7 @@ export async function coreMutationDocument<T>(
 }
 
 export function reauthenticateForCurrentPage(): void {
-  const target = new URL("/reauth", AUTH_URL);
-  target.searchParams.set("redirect", window.location.href);
-  window.location.assign(target);
+  window.location.assign(reauthUrl(window.location.href));
 }
 
 export async function coreReadCollection<T>(

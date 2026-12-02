@@ -253,6 +253,18 @@ const IMPERSONATION_ORGANIZATION_ROUTES = new Set([
   "/organization/check-slug",
 ]);
 
+/**
+ * The writes left open outside those two groups: signing in as oneself and
+ * signing out. Everything else there changes the person's own account, and a
+ * passkey registered that way would sign in as them after the impersonation.
+ */
+const IMPERSONATION_ACCOUNT_WRITES = new Set([
+  "/oauth2/end-session",
+  "/passkey/verify-authentication",
+  "/sign-in/email",
+  "/sign-out",
+]);
+
 const isImpersonated = (session: { session?: unknown } | null): boolean =>
   Boolean(asObject(session?.session)?.impersonatedBy);
 
@@ -309,6 +321,19 @@ const refuseExpiredPasswordChange = createAuthMiddleware(async (ctx) => {
   if (ctx.path !== "/change-password") return;
   if (temporaryPasswordExpired((await requestSession(ctx))?.user))
     throw expiredTemporaryPassword();
+});
+
+/** Admin and organization routes are judged by the two policies below. */
+const refuseImpersonatedAccountWrite = createAuthMiddleware(async (ctx) => {
+  if (
+    !ctx.request ||
+    isRead(ctx.request.method) ||
+    ctx.path.startsWith("/admin/") ||
+    ctx.path.startsWith("/organization/") ||
+    IMPERSONATION_ACCOUNT_WRITES.has(ctx.path)
+  )
+    return;
+  if (isImpersonated(await requestSession(ctx))) refuseImpersonation();
 });
 
 const enforceAdminPolicy = createAuthMiddleware(async (ctx) => {
@@ -513,6 +538,7 @@ export const validateAdminWrite = createAuthMiddleware(async (ctx) => {
   validatePersonalEmail(ctx.path, ctx.body);
   validateAdminUserUpdate(ctx.path, ctx.body);
   const profile = validateProfileUpdate(ctx.path, ctx.body);
+  await refuseImpersonatedAccountWrite(ctx);
   await refuseExpiredPasswordChange(ctx);
   await enforceAdminPolicy(ctx);
   await enforceOrganizationWrite(ctx);

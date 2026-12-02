@@ -234,31 +234,27 @@ export const createAuth = (repository: AuthRepository, config: AuthConfig) => {
       throw expiredTemporaryPassword();
     }
 
-    // A reissue means a lockout or a compromise, so no old session survives it.
-    if (
+    // A reissue means a lockout or a compromise, and a suspension shuts the
+    // account, so neither leaves an old session or an app sign-in behind. An
+    // `offline_access` refresh token outlives the sessions (ban-user deletes
+    // them itself), and the OIDC provider mints from it without checking
+    // `banned` or `admittedForSignIn`. `IdentityOperationsService` does the same
+    // for an offboarding and a factor recovery.
+    const userId = asObject(ctx.body)?.userId;
+    const reissued =
       ctx.path === "/admin/set-user-password" &&
-      asObject(ctx.context.returned)?.status === true
-    ) {
-      const userId = asObject(ctx.body)?.userId;
-      if (typeof userId === "string")
-        await ctx.context.internalAdapter.deleteUserSessions(userId);
-    }
-
-    // A suspension ends app sign-ins too. An `offline_access` refresh token
-    // outlives the sessions ban-user deletes, and the OIDC provider mints from
-    // it without checking `banned`. `IdentityOperationsService.retire` does the
-    // same for an offboarding.
-    if (
+      asObject(ctx.context.returned)?.status === true;
+    const suspended =
       ctx.path === "/admin/ban-user" &&
-      asObject(asObject(ctx.context.returned)?.user)?.banned === true
-    ) {
-      const userId = asObject(ctx.body)?.userId;
-      if (typeof userId === "string")
-        for (const model of ["oauthRefreshToken", "oauthAccessToken"])
-          await ctx.context.adapter.deleteMany({
-            model,
-            where: [{ field: "userId", value: userId }],
-          });
+      asObject(asObject(ctx.context.returned)?.user)?.banned === true;
+    if (typeof userId === "string" && (reissued || suspended)) {
+      if (reissued)
+        await ctx.context.internalAdapter.deleteUserSessions(userId);
+      for (const model of ["oauthRefreshToken", "oauthAccessToken"])
+        await ctx.context.adapter.deleteMany({
+          model,
+          where: [{ field: "userId", value: userId }],
+        });
     }
 
     // A failed call is answered with its error, and the after hook still runs.

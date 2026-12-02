@@ -1,4 +1,5 @@
-import { messageFor } from "@repo/contracts";
+import { asObject, messageFor } from "@repo/contracts";
+import { REFUSAL_CODES } from "@repo/contracts/identity";
 
 const CANNOT_REACH = "Can't reach the sign-in service. Try again in a moment.";
 
@@ -26,6 +27,22 @@ export async function attemptAuth<TData>(
   };
 }
 
+/** A refusal, with the server's code when it gave one. */
+export class AuthCallError extends Error {
+  constructor(
+    message: string,
+    readonly code: string | undefined,
+  ) {
+    super(message);
+    this.name = "AuthCallError";
+  }
+}
+
+/** Refused because the sign-in is too old: trying again cannot help. */
+export const isStaleSignIn = (error: unknown): boolean =>
+  error instanceof AuthCallError &&
+  error.code === REFUSAL_CODES.sessionNotFresh;
+
 /**
  * The same call for react-query, which needs a failure to throw: the server's
  * sentence when it has one, `failure` otherwise, including when no answer came.
@@ -40,6 +57,12 @@ export async function authCall<TData>(
   } catch {
     throw new Error(failure);
   }
-  if (result.error) throw new Error(messageFor(result.error, failure));
+  if (result.error) {
+    const code = asObject(result.error)?.code;
+    throw new AuthCallError(
+      messageFor(result.error, failure),
+      typeof code === "string" ? code : undefined,
+    );
+  }
   return result.data;
 }

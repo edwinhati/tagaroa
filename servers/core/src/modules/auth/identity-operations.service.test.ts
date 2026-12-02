@@ -329,7 +329,7 @@ describe("IdentityOperationsService.approveRecovery", () => {
     }
   });
 
-  test("rotates the credential and revokes factors, passkeys, sessions and pending verifications atomically", async () => {
+  test("rotates the credential and revokes factors, passkeys, sessions, app grants and pending verifications atomically", async () => {
     const f = fixture();
     const stored = await f.recovery();
     const before = Date.now();
@@ -363,6 +363,8 @@ describe("IdentityOperationsService.approveRecovery", () => {
           [twoFactor, twoFactor.userId],
           [passkey, passkey.userId],
           [session, session.userId],
+          [oauthRefreshToken, oauthRefreshToken.userId],
+          [oauthAccessToken, oauthAccessToken.userId],
           [verification, verification.value],
         ] as const
       ).map(([table, column]): Write => ({
@@ -371,25 +373,25 @@ describe("IdentityOperationsService.approveRecovery", () => {
         where: predicate(eq(column, person.id)),
       })),
     );
-    expect(f.writes[5]).toMatchObject({
+    expect(f.writes[7]).toMatchObject({
       kind: "update",
       values: { twoFactorEnabled: false, mustChangePassword: true },
     });
-    expect(f.writes).toHaveLength(7);
-    expect(f.writes[5]!.table).toBe(user);
-    expect(f.writes[5]!.where).toEqual(predicate(eq(user.id, person.id)));
-    const expiry = f.writes[5]!.values!.temporaryPasswordExpiresAt as Date;
+    expect(f.writes).toHaveLength(9);
+    expect(f.writes[7]!.table).toBe(user);
+    expect(f.writes[7]!.where).toEqual(predicate(eq(user.id, person.id)));
+    const expiry = f.writes[7]!.values!.temporaryPasswordExpiresAt as Date;
     expect(expiry.getTime()).toBeGreaterThanOrEqual(before + 24 * 60 * 60_000);
     expect(expiry.getTime()).toBeLessThanOrEqual(Date.now() + 24 * 60 * 60_000);
-    expect(f.writes[6]).toMatchObject({
+    expect(f.writes[8]).toMatchObject({
       values: {
         approvedBy: "approver",
         approvalEvidence: approval.evidence,
         completedAt: expect.any(Date),
       },
     });
-    expect(f.writes[6]!.table).toBe(factorRecovery);
-    expect(f.writes[6]!.where).toEqual(
+    expect(f.writes[8]!.table).toBe(factorRecovery);
+    expect(f.writes[8]!.where).toEqual(
       predicate(eq(factorRecovery.id, stored.id)),
     );
     expect(f.deliveries).toEqual([

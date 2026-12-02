@@ -66,6 +66,21 @@ export const requireVerifiedOperator = (actor: Operator): void => {
     throw new ForbiddenException(REFUSALS.impersonated.message);
   requireFresh(actor, "Sign in again before changing account security.");
 };
+
+/**
+ * An app's `offline_access` grant outlives the sessions, and the OIDC provider
+ * refreshes it without checking that the person may still sign in.
+ */
+const endAppGrants = async (
+  tx: Parameters<Parameters<Database["transaction"]>[0]>[0],
+  userId: string,
+): Promise<void> => {
+  await tx
+    .delete(oauthRefreshToken)
+    .where(eq(oauthRefreshToken.userId, userId));
+  await tx.delete(oauthAccessToken).where(eq(oauthAccessToken.userId, userId));
+};
+
 const digest = (value: unknown): string =>
   createHash("sha256").update(JSON.stringify(value)).digest("hex");
 const recoverySnapshot = (
@@ -280,6 +295,7 @@ export class IdentityOperationsService {
       await tx.delete(twoFactor).where(eq(twoFactor.userId, person.id));
       await tx.delete(passkey).where(eq(passkey.userId, person.id));
       await tx.delete(session).where(eq(session.userId, person.id));
+      await endAppGrants(tx, person.id);
       await tx.delete(verification).where(eq(verification.value, person.id));
       await tx
         .update(user)
@@ -417,14 +433,7 @@ export class IdentityOperationsService {
         })
         .where(eq(user.id, userId));
       await tx.delete(session).where(eq(session.userId, userId));
-      // An app's `offline_access` grant outlives the sessions, and the OIDC
-      // provider refreshes it without checking `banned`.
-      await tx
-        .delete(oauthRefreshToken)
-        .where(eq(oauthRefreshToken.userId, userId));
-      await tx
-        .delete(oauthAccessToken)
-        .where(eq(oauthAccessToken.userId, userId));
+      await endAppGrants(tx, userId);
       await tx.delete(verification).where(eq(verification.value, userId));
       await tx.delete(teamMember).where(eq(teamMember.userId, userId));
       await tx.delete(member).where(eq(member.userId, userId));

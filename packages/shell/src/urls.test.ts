@@ -36,6 +36,17 @@ afterAll(() => {
 });
 
 describe("urls", () => {
+  test("re-authentication is on the door and carries the way back", async () => {
+    const { reauthUrl } = await urlsAt("app.dev.tagaroa.cc");
+    const url = new URL(reauthUrl("https://app.dev.tagaroa.cc/?tab=a&b=c"));
+    expect(url.origin + url.pathname).toBe(
+      "https://auth.dev.tagaroa.cc/reauth",
+    );
+    expect(url.searchParams.get("redirect")).toBe(
+      "https://app.dev.tagaroa.cc/?tab=a&b=c",
+    );
+  });
+
   test("a deployed app works out every URL from its own host", async () => {
     const urls = await urlsAt("admin.dev.tagaroa.cc");
     expect(urls.IS_DEPLOYED).toBe(true);

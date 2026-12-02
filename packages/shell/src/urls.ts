@@ -36,3 +36,10 @@ export const ADMIN_URL =
   import.meta.env.VITE_ADMIN_URL ??
   deployed("admin.") ??
   "http://localhost:3003";
+
+/** Where someone confirms who they are, then comes back to `current`. */
+export function reauthUrl(current: string, authUrl: string = AUTH_URL): string {
+  const target = new URL("/reauth", authUrl);
+  target.searchParams.set("redirect", current);
+  return target.toString();
+}
