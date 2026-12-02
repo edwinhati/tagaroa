@@ -1,5 +1,7 @@
-import { relations } from "drizzle-orm";
+import { relations, sql } from "drizzle-orm";
 import {
+  type AnyPgColumn,
+  check,
   pgSchema,
   text,
   bigint,
@@ -156,8 +158,26 @@ export const team = authSchema.table(
       .references(() => organization.id, { onDelete: "cascade" }),
     createdAt: timestamp("created_at").notNull(),
     updatedAt: timestamp("updated_at").$onUpdate(() => new Date()),
+    // Tagaroa's org-unit tree (ADR 0005), not Better Auth's: a unit's parent is another
+    // unit of the same subsidiary, or none. Deleting a unit lifts its children a level.
+    parentTeamId: text("parent_team_id").references(
+      (): AnyPgColumn => team.id,
+      { onDelete: "set null" },
+    ),
+    // Describes the unit; access follows the tree, never the label.
+    kind: text("kind", { enum: ["division", "department", "team"] })
+      .default("team")
+      .notNull(),
   },
-  (table) => [index("team_organizationId_idx").on(table.organizationId)],
+  (table) => [
+    index("team_organizationId_idx").on(table.organizationId),
+    index("team_parentTeamId_idx").on(table.parentTeamId),
+    check(
+      "team_kind_check",
+      sql`${table.kind} in ('division', 'department', 'team')`,
+    ),
+    check("team_parent_not_self", sql`${table.parentTeamId} <> ${table.id}`),
+  ],
 );
 
 export const teamMember = authSchema.table(
