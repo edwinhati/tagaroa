@@ -203,3 +203,18 @@ test("one message failing leaves the rest of the batch to be sent", async () => 
   expect(calls.sent.map(({ id }) => id).sort()).toEqual(["a", "c"]);
   expect(calls.failed.map(({ id }) => id)).toEqual(["b"]);
 });
+
+test("a suppression holds back the same address however its case is written", async () => {
+  // The repository answers folded keys; the queued row keeps the spelling it
+  // was sent to, so only a case-blind comparison stops it.
+  const { calls, run } = drain({
+    claimed: [queued("a", 1, "Ana@Example.COM")],
+    send: async () => ({ providerId: "re_4" }),
+    suppressed: ["email:ana@example.com"],
+  });
+
+  await run();
+
+  expect(calls.suppressed).toEqual(["a"]);
+  expect(calls.outgoing).toEqual([]);
+});

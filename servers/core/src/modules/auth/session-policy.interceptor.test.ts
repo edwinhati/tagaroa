@@ -65,3 +65,13 @@ test("refuses every write from an impersonated session", () => {
       "IMPERSONATED_SESSION",
     );
 });
+
+test("a privileged role anywhere in the role column needs a second factor", () => {
+  for (const role of ["user,admin", "user, helpdesk", " access-reviewer ,user"])
+    expect(run({ user: { role, twoFactorEnabled: false } })).toBe(
+      "PRIVILEGED_TWO_FACTOR_REQUIRED",
+    );
+  expect(run({ user: { role: "user,admin", twoFactorEnabled: true } })).toBe(
+    "passed",
+  );
+});
