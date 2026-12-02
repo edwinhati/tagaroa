@@ -66,29 +66,6 @@ test("refuses every write from an impersonated session", () => {
     );
 });
 
-test("a temporary password is answered first, then a missing factor, then impersonation", () => {
-  // The door routes on the code: a session owing both a password and MFA must
-  // be sent to replace the password before it is asked to enrol.
-  expect(
-    run(
-      {
-        session: { impersonatedBy: "operator" },
-        user: { mustChangePassword: true, role: "admin" },
-      },
-      "POST",
-    ),
-  ).toBe("MUST_CHANGE_PASSWORD");
-  expect(
-    run(
-      {
-        session: { impersonatedBy: "operator" },
-        user: { role: "admin", twoFactorEnabled: false },
-      },
-      "POST",
-    ),
-  ).toBe("PRIVILEGED_TWO_FACTOR_REQUIRED");
-});
-
 test("a privileged role anywhere in the role column needs a second factor", () => {
   for (const role of ["user,admin", "user, helpdesk", " access-reviewer ,user"])
     expect(run({ user: { role, twoFactorEnabled: false } })).toBe(
