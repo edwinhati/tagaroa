@@ -295,13 +295,7 @@ export const createAuth = (repository: AuthRepository, config: AuthConfig) => {
       ctx.path === "/admin/ban-user" &&
       asObject(asObject(ctx.context.returned)?.user)?.banned === true;
     if (typeof userId === "string" && (reissued || suspended)) {
-      if (reissued)
-        await ctx.context.internalAdapter.deleteUserSessions(userId);
-      for (const model of ["oauthRefreshToken", "oauthAccessToken"])
-        await ctx.context.adapter.deleteMany({
-          model,
-          where: [{ field: "userId", value: userId }],
-        });
+      // First, so none finishes after the sessions below are deleted.
       await ctx.context.adapter.deleteMany({
         model: "verification",
         where: [
@@ -309,6 +303,13 @@ export const createAuth = (repository: AuthRepository, config: AuthConfig) => {
           { field: "identifier", operator: "starts_with", value: "2fa-" },
         ],
       });
+      if (reissued)
+        await ctx.context.internalAdapter.deleteUserSessions(userId);
+      for (const model of ["oauthRefreshToken", "oauthAccessToken"])
+        await ctx.context.adapter.deleteMany({
+          model,
+          where: [{ field: "userId", value: userId }],
+        });
     }
     if (
       typeof userId === "string" &&

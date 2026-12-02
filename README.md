@@ -86,8 +86,8 @@ skips creating it, though it still runs `docker compose up` for the compose
 Postgres first, and it skips `access-migrations` and `member-unique`, which
 create databases of their own on 5432. Whatever server it names needs the roles
 `postgres` (a superuser) and `tagaroa` with those names as passwords:
-`database-timezone` signs in as both. That container binds 127.0.0.1:5432 too, so to keep a machine
-Postgres there, move the compose one with `POSTGRES_PORT` and point the suite at
+`database-timezone` signs in as both. The compose container binds 127.0.0.1:5432 too, so to keep a
+machine Postgres there, move it with `POSTGRES_PORT` and point the suite at
 it:
 
 ```sh
