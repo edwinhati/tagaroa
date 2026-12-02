@@ -205,6 +205,72 @@ test("an admin-issued password must be replaced", async () => {
   expect(newPassword.status).toBe(200);
 });
 
+test("a temporary password is not replaced by itself", async () => {
+  // The same characters, typed as one code point and as two: one password.
+  const [composed, decomposed] = [
+    "Caf\u00e9-issued-12",
+    "Cafe\u0301-issued-12",
+  ];
+  const issued = await issueAccount(composed);
+  const cookie = sessionCookie(await signIn(issued.email, composed))!;
+  const change = (newPassword: string) =>
+    request("/api/auth/change-password", {
+      method: "POST",
+      headers: { cookie },
+      body: JSON.stringify({
+        currentPassword: composed,
+        newPassword,
+        revokeOtherSessions: true,
+      }),
+    });
+
+  for (const same of [composed, decomposed]) {
+    const refused = await change(same);
+    expect(refused.status).toBe(400);
+    expect((await refused.json()).code).toBe("PASSWORD_UNCHANGED");
+  }
+  const blocked = await request("/api/health/live", { headers: { cookie } });
+  expect((await blocked.json()).code).toBe("MUST_CHANGE_PASSWORD");
+
+  expect((await change("replacement-password-12")).status).toBe(200);
+});
+
+test("a sign-in is one line of activity, and a password change is none", async () => {
+  const issued = await issueAccount("activity-password-12");
+  const cookie = sessionCookie(
+    await signIn(issued.email, "activity-password-12"),
+  )!;
+  const operator = await adminCookie("super-admin");
+  const signIns = async () => {
+    const dashboard = await request(
+      "/api/directory/dashboard?eventsLimit=100",
+      {
+        headers: { cookie: operator },
+      },
+    );
+    return (await dashboard.json()).data.events.data.filter(
+      (event: { target: string; type: string }) =>
+        event.target === issued.email &&
+        event.type.startsWith("user.signed-in"),
+    );
+  };
+  expect(await signIns()).toMatchObject([
+    { actor: issued.email, type: "user.signed-in" },
+  ]);
+
+  const changed = await request("/api/auth/change-password", {
+    method: "POST",
+    headers: { cookie },
+    body: JSON.stringify({
+      currentPassword: "activity-password-12",
+      newPassword: "replacement-password-12",
+      revokeOtherSessions: true,
+    }),
+  });
+  expect(changed.status).toBe(200);
+  expect(await signIns()).toHaveLength(1);
+});
+
 test("a fourth sign-in ends the oldest session", async () => {
   const issued = await issueAccount("issued-password-12");
 

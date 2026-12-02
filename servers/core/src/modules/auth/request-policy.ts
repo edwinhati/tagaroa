@@ -317,10 +317,30 @@ const decoded = (value: string): string => {
   }
 };
 
-const refuseExpiredPasswordChange = createAuthMiddleware(async (ctx) => {
+/** Better Auth hashes the NFKC form, so two spellings of it are one password. */
+const samePassword = (a: unknown, b: unknown) =>
+  typeof a === "string" &&
+  typeof b === "string" &&
+  a.normalize("NFKC") === b.normalize("NFKC");
+
+/**
+ * An expired temporary password cannot be replaced by its holder, and a live one
+ * is not replaced by itself: others have seen it, and Better Auth would take the
+ * same password as the change that clears `mustChangePassword`.
+ */
+const refuseTemporaryPasswordChange = createAuthMiddleware(async (ctx) => {
   if (ctx.path !== "/change-password") return;
-  if (temporaryPasswordExpired((await requestSession(ctx))?.user))
-    throw expiredTemporaryPassword();
+  const user = (await requestSession(ctx))?.user;
+  if (temporaryPasswordExpired(user)) throw expiredTemporaryPassword();
+  const body = asObject(ctx.body);
+  if (
+    user?.mustChangePassword === true &&
+    samePassword(body?.newPassword, body?.currentPassword)
+  )
+    throw new APIError("BAD_REQUEST", {
+      code: "PASSWORD_UNCHANGED",
+      message: "Choose something different from the temporary password.",
+    });
 });
 
 /** Admin and organization routes are judged by the two policies below. */
@@ -545,7 +565,7 @@ export const validateAdminWrite = createAuthMiddleware(async (ctx) => {
   validateAdminUserUpdate(ctx.path, ctx.body);
   const profile = validateProfileUpdate(ctx.path, ctx.body);
   await refuseImpersonatedAccountWrite(ctx);
-  await refuseExpiredPasswordChange(ctx);
+  await refuseTemporaryPasswordChange(ctx);
   await enforceAdminPolicy(ctx);
   await enforceOrganizationWrite(ctx);
   if (profile) return { context: { body: profile } };

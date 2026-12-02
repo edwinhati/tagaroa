@@ -81,6 +81,9 @@ Three things about the shape are worth knowing before adding to it:
   `directory/domain/`: `attentionFor`, `privilegedAccess` and `timeline` in `services/`, the
   review week in `reviewWeekStart` (`@repo/contracts/identity`, shared with business access
   reviews).
+- **Timeline** — the dashboard's recent activity: the newest audit events. A sign-in is the
+  event the trail recorded; a session adds only its IP address and is never an entry itself,
+  because a password change or a second factor's enrolment opens one too.
 - **Attention** — a fact about a person an operator should act on: a temporary password
   still unchanged, an address unverified for a week, membership of no team (`no-team`:
   subsidiary membership alone opens no working domain, so it is judged on team membership).
@@ -133,6 +136,13 @@ Three things about the shape are worth knowing before adding to it:
   every write it sends. `stop-impersonating` always answers, even while the target still
   has a temporary password or no second factor. The admin dashboard counts it neither as the
   person signing in nor as the person being active; the trail records it as the operator's act.
+  It carries the other person's id, so ending the operator's own sessions does not reach it:
+  `endsImpersonations` (`auth.ts`) and `endSessions` (`identity-operations.service.ts`) end it
+  when the operator is suspended, deleted, offboarded, recovered or issued a new password, has
+  every session revoked, or loses the role that allows it.
+- **Temporary password** — one an administrator or the HR sync issued (`mustChangePassword`).
+  `request-policy.ts` refuses an expired one, and one "replaced" by itself with
+  `PASSWORD_UNCHANGED`: Better Auth would accept it as the change that clears the flag.
 - **Settled sign-in** — a sign-in with nothing left to prove. Better Auth runs `hooks.after`
   before every plugin's hook, so a password still waiting on its second factor looks signed in
   there. The `settled-sign-in` plugin in `auth.ts`, listed after `twoFactor`, is where a

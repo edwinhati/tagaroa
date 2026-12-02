@@ -7,6 +7,7 @@ import {
   isPrivilegedRole,
   isSuperAdmin,
   PASSWORD_LENGTH,
+  roleCan,
   USER_ADDITIONAL_FIELDS,
 } from "@repo/contracts/identity";
 import type { BetterAuthPlugin } from "better-auth";
@@ -31,7 +32,11 @@ import {
 } from "./audit-events";
 import { doorSignOut } from "./door-sign-out";
 import { type AuthRepository } from "./infrastructure/persistence/auth.persistence.module";
-import { expiredTemporaryPassword, validateAdminWrite } from "./request-policy";
+import {
+  expiredTemporaryPassword,
+  requestedRole,
+  validateAdminWrite,
+} from "./request-policy";
 import { SESSION_POLICY, temporaryPasswordExpired } from "./session-policy";
 
 export interface AuthConfig {
@@ -161,6 +166,45 @@ export const admittedForSignIn = (user: Record<string, unknown>): boolean =>
   user.mustChangePassword !== true &&
   (!isPrivilegedRole(roleOf(user)) || user.twoFactorEnabled === true);
 
+/**
+ * Whether a successful admin call means this operator may no longer act as
+ * someone else: their sessions were ended, their account is shut or gone, or
+ * their role no longer allows impersonation. An impersonation is a session of
+ * the person impersonated, so ending the operator's own sessions leaves it.
+ */
+export const endsImpersonations = (
+  path: string,
+  body: unknown,
+  returned: unknown,
+): boolean => {
+  if (returned instanceof Error) return false;
+  const answer = asObject(returned);
+  switch (path) {
+    case "/admin/ban-user":
+      return asObject(answer?.user)?.banned === true;
+    case "/admin/set-user-password":
+      return answer?.status === true;
+    case "/admin/remove-user":
+    case "/admin/revoke-user-sessions":
+      return answer?.success === true;
+    case "/admin/set-role":
+    case "/admin/update-user": {
+      const role = requestedRole(path, body);
+      return (
+        role !== undefined &&
+        ![role]
+          .flat()
+          .some(
+            (held) =>
+              typeof held === "string" && roleCan(held, "user", "impersonate"),
+          )
+      );
+    }
+    default:
+      return false;
+  }
+};
+
 const roleOf = (user: Record<string, unknown> | undefined) =>
   typeof user?.role === "string" ? user.role : null;
 
@@ -257,6 +301,14 @@ export const createAuth = (repository: AuthRepository, config: AuthConfig) => {
           where: [{ field: "userId", value: userId }],
         });
     }
+    if (
+      typeof userId === "string" &&
+      endsImpersonations(ctx.path, ctx.body, ctx.context.returned)
+    )
+      await ctx.context.adapter.deleteMany({
+        model: "session",
+        where: [{ field: "impersonatedBy", value: userId }],
+      });
 
     // A failed call is answered with its error, and the after hook still runs.
     // Nothing happened, so nothing is recorded.

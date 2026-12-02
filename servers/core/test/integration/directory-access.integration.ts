@@ -11,6 +11,7 @@ import {
   request,
   serveCore,
   signIn,
+  userIdOf,
 } from "./harness";
 
 serveCore();
@@ -791,4 +792,58 @@ test("an admin who did not create a subsidiary manages its team rosters through 
     "user.team.added",
     "user.team.removed",
   ]);
+});
+
+test("only support operators read a personal address, one person at a time", async () => {
+  const employee = await issueAccount("PersonalAddress123!");
+  const userId = await userIdOf(employee.email);
+  const personalEmail = `personal.${employee.email}`;
+  const read = (cookie?: string) =>
+    request(`/api/directory/users/${userId}/personal-email`, {
+      headers: cookie ? { cookie } : {},
+    });
+
+  for (const role of ["helpdesk", "admin", "super-admin"]) {
+    const answer = await read(await adminCookie(role));
+    expect(answer.status, role).toBe(200);
+    expect(await answer.json()).toEqual({ data: { personalEmail } });
+  }
+  for (const role of ["user", "access-reviewer"])
+    expect((await read(await adminCookie(role))).status, role).toBe(403);
+  expect((await read(await adminCookie("admin", false))).status).toBe(403);
+  expect((await read()).status).toBe(401);
+
+  // It never rides along in a listing, whoever asks.
+  const cookie = await adminCookie("super-admin");
+  for (const path of [
+    `/api/auth/admin/get-user?id=${userId}`,
+    `/api/auth/admin/list-users?searchField=email&searchValue=${encodeURIComponent(employee.email)}`,
+    `/api/directory/users/${userId}/accounts`,
+    "/api/directory/dashboard?peopleLimit=100&attentionLimit=100",
+  ]) {
+    const listing = await request(path, { headers: { cookie } });
+    expect(listing.status, path).toBe(200);
+    expect(await listing.text(), path).not.toContain(personalEmail);
+  }
+});
+
+test("a person's linked accounts are listed to operators without their secrets", async () => {
+  const employee = await issueAccount("LinkedAccounts123!");
+  const userId = await userIdOf(employee.email);
+  const path = `/api/directory/users/${userId}/accounts`;
+  const list = async (role: string) =>
+    request(path, { headers: { cookie: await adminCookie(role) } });
+
+  expect((await list("user")).status).toBe(403);
+  const listed = await list("access-reviewer");
+  expect(listed.status).toBe(200);
+  const { data, meta } = await listed.json();
+  expect(meta.total).toBe(1);
+  expect(Object.keys(data[0]).sort()).toEqual([
+    "accountId",
+    "createdAt",
+    "id",
+    "providerId",
+  ]);
+  expect(data[0].providerId).toBe("credential");
 });

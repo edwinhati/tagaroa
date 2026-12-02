@@ -18,7 +18,7 @@ import {
   type RequestRecoveryBody,
 } from "@repo/contracts/requests/auth-management";
 import { hashPassword } from "better-auth/crypto";
-import { and, count, eq, gt, isNull, ne, sql } from "drizzle-orm";
+import { and, count, eq, gt, isNull, ne, or, sql } from "drizzle-orm";
 
 import {
   DATABASE,
@@ -79,6 +79,19 @@ const endAppGrants = async (
     .delete(oauthRefreshToken)
     .where(eq(oauthRefreshToken.userId, userId));
   await tx.delete(oauthAccessToken).where(eq(oauthAccessToken.userId, userId));
+};
+
+/**
+ * Every session the person is behind: their own, and any they opened as someone
+ * else, which carry the other person's id.
+ */
+const endSessions = async (
+  tx: Parameters<Parameters<Database["transaction"]>[0]>[0],
+  userId: string,
+): Promise<void> => {
+  await tx
+    .delete(session)
+    .where(or(eq(session.userId, userId), eq(session.impersonatedBy, userId)));
 };
 
 const digest = (value: unknown): string =>
@@ -294,7 +307,7 @@ export class IdentityOperationsService {
         );
       await tx.delete(twoFactor).where(eq(twoFactor.userId, person.id));
       await tx.delete(passkey).where(eq(passkey.userId, person.id));
-      await tx.delete(session).where(eq(session.userId, person.id));
+      await endSessions(tx, person.id);
       await endAppGrants(tx, person.id);
       await tx.delete(verification).where(eq(verification.value, person.id));
       await tx
@@ -432,7 +445,7 @@ export class IdentityOperationsService {
           updatedAt: new Date(),
         })
         .where(eq(user.id, userId));
-      await tx.delete(session).where(eq(session.userId, userId));
+      await endSessions(tx, userId);
       await endAppGrants(tx, userId);
       await tx.delete(verification).where(eq(verification.value, userId));
       await tx.delete(teamMember).where(eq(teamMember.userId, userId));
