@@ -1,5 +1,12 @@
 # @apps/auth
 
+## 0.2.4
+
+### Patch Changes
+
+- abc2625: ISSUE-302: "Return to your account" now works even when that person still has a temporary password or no second factor, and its notice also shows in the back office and on the sign-in page.
+- 413a1da: ISSUE-301: Account settings offers to sign in again when the sign-in is more than 15 minutes old. Before, the Sessions tab and adding a passkey answered "Session is not fresh" with no way past it.
+
 ## 0.2.3
 
 ### Patch Changes

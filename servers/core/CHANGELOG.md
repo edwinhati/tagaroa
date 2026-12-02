@@ -1,5 +1,15 @@
 # @servers/core
 
+## 0.3.1
+
+### Patch Changes
+
+- abc2625: ISSUE-302: An administrator can change someone's sign-in address to their personal one while clearing the personal one in the same edit. It was refused as if both addresses were still the same.
+- 95b05c0: ISSUE-282: The Frappe HR sync now builds units from each mapped company's Department tree and places active employees in their subsidiary and department's unit. A transfer in HR moves them, leaving only where HR last put them. Companies are mapped in `hr.company_subsidiary`; see docs/security/frappe-hr-setup.md.
+- 413a1da: ISSUE-301: A super administrator impersonating someone can no longer change that person's own account: their name, password, passkeys, two-factor setup, sessions or app consents. Before, only administration and subsidiary writes were refused, so a passkey added while impersonating kept signing in as that person, and the trail named them as the one who added it.
+- abc2625: ISSUE-302: "Return to your account" now works even when that person still has a temporary password or no second factor, and its notice also shows in the back office and on the sign-in page.
+- 413a1da: ISSUE-301: Issuing a new password, or approving a factor recovery, now also ends the person's sign-ins to apps that use Tagaroa (NetBird). Before, an `offline_access` refresh token kept working after their sessions were ended.
+
 ## 0.3.0
 
 ### Minor Changes
