@@ -235,8 +235,9 @@ const containsPrivilegedRole = (role: unknown): boolean =>
 /**
  * What an impersonated session may still reach: reads, and the way back out.
  * It acts as its target with the target's MFA state and a fresh `createdAt`, so
- * every other write would be recorded as the impersonated person. Kept as an
- * allowlist so a new Better Auth endpoint is refused until it is judged.
+ * every other write would be recorded as the impersonated person, and a passkey
+ * registered through it would outlive it. Kept as an allowlist so a new Better
+ * Auth endpoint is refused until it is judged.
  */
 const IMPERSONATION_ADMIN_ROUTES = new Set([
   "/admin/stop-impersonating",
@@ -338,6 +339,9 @@ const refuseImpersonatedAccountWrite = createAuthMiddleware(async (ctx) => {
 
 const enforceAdminPolicy = createAuthMiddleware(async (ctx) => {
   if (!ctx.path.startsWith("/admin/")) return;
+  // The way back out: the target's temporary password or missing MFA, judged
+  // below, must not hold the operator in their account.
+  if (ctx.path === "/admin/stop-impersonating") return;
 
   const session = await requestSession(ctx);
   if (!session) return;
@@ -396,7 +400,8 @@ const enforceAdminPolicy = createAuthMiddleware(async (ctx) => {
 
   // An edit may change only one of the two addresses: the other is the stored
   // one, so a lone `personalEmail` equal to the sign-in address (or the
-  // reverse) is refused as an edit setting both would be.
+  // reverse) is refused as an edit setting both would be. A null personal
+  // address clears it, so there is then nothing to compare.
   const edited = asObject(asObject(ctx.body)?.data);
   if (
     ctx.path === "/admin/update-user" &&
@@ -404,7 +409,9 @@ const enforceAdminPolicy = createAuthMiddleware(async (ctx) => {
     ("email" in edited || "personalEmail" in edited) &&
     sameAddress(
       edited.email ?? target.email,
-      edited.personalEmail ?? asObject(target)?.personalEmail,
+      edited.personalEmail === undefined
+        ? asObject(target)?.personalEmail
+        : edited.personalEmail,
     )
   ) {
     refusePersonalIsWorkspace();

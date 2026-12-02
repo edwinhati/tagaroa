@@ -2,7 +2,7 @@
 
 How the engineering skills should consume this repo's domain documentation when exploring the codebase.
 
-This repo is **multi-context**: a root `CONTEXT-MAP.md` points at one `CONTEXT.md` per workspace context (`apps/*`, `packages/*`, `servers/*`).
+This repo is **multi-context**: a root `CONTEXT-MAP.md` points at one `CONTEXT.md` per workspace context (`apps/*`, `domains/*`, `packages/*`, `servers/*`).
 
 ## Before exploring, read these
 
@@ -31,7 +31,7 @@ If any of these files don't exist, **proceed silently**. Don't flag their absenc
     └── docs/adr/
 ```
 
-Workspaces are declared in the root `package.json` (`apps/*`, `packages/*`, `servers/*`). A context is a workspace, not a directory inside `src/`.
+Workspaces are declared in the root `package.json` (`apps/*`, `domains/*`, `packages/*`, `servers/*`). A context is a workspace, not a directory inside `src/`.
 
 ## Use the glossary's vocabulary
 

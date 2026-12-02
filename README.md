@@ -61,7 +61,11 @@ bun run test:e2e -- --project=chromium   # the auth then admin browser suites
 after the other because both change the same seeded operator. With no
 `--project` it runs chromium, webkit and mobile-chromium; the pull request runs
 those and firefox, one job per browser.
-`docs/agents/bun-playwright-testing.md` covers the browser setup.
+`docs/agents/bun-playwright-testing.md` covers the browser setup. The suites start
+their own servers on ports 18080, 13001, 13002, 13003 and 13010
+(`packages/test-support/src/e2e-stack.ts`). If another program, such as a container
+tool, holds one, the run can end with `Timed out waiting 120000ms from
+config.webServer`: free that port and run it again.
 
 `format` only checks; `bun run format:fix` rewrites the files it flags.
 

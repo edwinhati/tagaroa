@@ -477,4 +477,17 @@ test("an edit cannot make either address the other one, even changing only one",
     personal_email: `personal.${employee.email}`,
   });
   expect((await update({ name: "Renamed Employee" })).status).toBe(200);
+
+  // Clearing the personal address leaves nothing for the new one to match.
+  const swapped = await update({
+    email: `personal.${employee.email}`,
+    personalEmail: null,
+  });
+  expect(swapped.status).toBe(200);
+  const [cleared] =
+    await sql`select email, personal_email from auth."user" where id = ${userId}`;
+  expect(cleared).toEqual({
+    email: `personal.${employee.email}`,
+    personal_email: null,
+  });
 });

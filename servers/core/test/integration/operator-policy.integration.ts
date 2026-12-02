@@ -15,6 +15,7 @@ import {
   sessionCookie,
   sessionUserId,
   signIn,
+  userIdOf,
 } from "./harness";
 
 serveCore();
@@ -565,6 +566,60 @@ test("an impersonated session cannot write to the person's own account", async (
     body: "{}",
   });
   expect(signedOut.status).toBe(200);
+});
+
+const impersonate = async (userId: string): Promise<string> => {
+  const impersonated = await request("/api/auth/admin/impersonate-user", {
+    method: "POST",
+    headers: { cookie: await adminCookie("super-admin") },
+    body: JSON.stringify({ userId }),
+  });
+  expect(impersonated.status).toBe(200);
+  return impersonationCookie(impersonated);
+};
+
+test("an impersonated session can sign out, or sign in as someone else", async () => {
+  const employee = await issueAccount("issued-password-12");
+  const targetId = await sessionUserId(await adminCookie("user", false));
+  const signedIn = await request("/api/auth/sign-in/email", {
+    method: "POST",
+    headers: { cookie: await impersonate(targetId) },
+    body: JSON.stringify(employee),
+  });
+  expect(signedIn.status).toBe(200);
+  expect((await signedIn.json()).user.email).toBe(employee.email);
+
+  const cookie = await impersonate(targetId);
+  const signedOut = await request("/api/auth/sign-out", {
+    method: "POST",
+    headers: { cookie },
+    body: "{}",
+  });
+  expect(signedOut.status).toBe(200);
+  const ended = await request("/api/auth/get-session", { headers: { cookie } });
+  expect(await ended.json()).toBeNull();
+});
+
+test("impersonation ends whatever its target still has to set up", async () => {
+  const issued = await issueAccount("issued-password-12");
+  for (const targetId of [
+    // Still on a temporary password.
+    await userIdOf(issued.email),
+    // Privileged, without a second factor.
+    await sessionUserId(await adminCookie("admin", false)),
+  ]) {
+    const cookie = await impersonate(targetId);
+    const stopped = await request("/api/auth/admin/stop-impersonating", {
+      method: "POST",
+      headers: { cookie },
+      body: "{}",
+    });
+    expect(stopped.status).toBe(200);
+    const ended = await request("/api/auth/get-session", {
+      headers: { cookie },
+    });
+    expect(await ended.json()).toBeNull();
+  }
 });
 
 test("impersonating someone at the session cap ends none of their sessions", async () => {

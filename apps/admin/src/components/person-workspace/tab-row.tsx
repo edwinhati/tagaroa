@@ -1,3 +1,4 @@
+import { Skeleton } from "@repo/ui/components/skeleton";
 import { type ReactNode } from "react";
 
 import { SECTION } from "../admin-surface";
@@ -25,6 +26,17 @@ export function Row({
       </div>
       {action ? <div className="sm:shrink-0">{action}</div> : null}
     </section>
+  );
+}
+
+/** A block's read with nothing to show yet: still loading, or failed. */
+export function Unread({ error }: { error: Error | null }) {
+  return error ? (
+    <p className="mt-1.5 text-xs text-destructive" role="alert">
+      {error.message}
+    </p>
+  ) : (
+    <Skeleton className="mt-2 h-8 w-full" />
   );
 }
 
