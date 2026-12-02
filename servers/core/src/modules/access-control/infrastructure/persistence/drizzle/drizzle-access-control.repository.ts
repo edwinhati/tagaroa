@@ -20,6 +20,7 @@ import {
   teamMember,
   user,
 } from "../../../../auth/infrastructure/persistence/drizzle/schema";
+import { unitLineage } from "../../../../auth/infrastructure/persistence/drizzle/unit-lineage";
 import {
   type AccessControlRepository,
   type CreateRoleInput,
@@ -211,25 +212,6 @@ export class DrizzleAccessControlRepository implements AccessControlRepository {
     return rows.length > 0;
   }
 
-  /**
-   * The unit and every unit above it, nearest first (ADR 0005). Access granted on any of
-   * them reaches this unit.
-   */
-  // ponytail: one query per level; a recursive CTE if trees grow deeper than a few levels.
-  private async unitLineage(teamId: string): Promise<string[]> {
-    const lineage: string[] = [];
-    for (let id: string | null = teamId; id && !lineage.includes(id);) {
-      lineage.push(id);
-      const [row] = await this.database
-        .select({ parent: team.parentTeamId })
-        .from(team)
-        .where(eq(team.id, id))
-        .limit(1);
-      id = row?.parent ?? null;
-    }
-    return lineage;
-  }
-
   async teamOrganizationId(teamId: string): Promise<string | null> {
     const [row] = await this.database
       .select({ organizationId: team.organizationId })
@@ -407,7 +389,9 @@ export class DrizzleAccessControlRepository implements AccessControlRepository {
       return false;
     }
     const lineage =
-      input.teamId === null ? [] : await this.unitLineage(input.teamId);
+      input.teamId === null
+        ? []
+        : await unitLineage(this.database, input.teamId);
     const rows = await this.database
       .select({ id: accessAssignment.id, teamId: accessAssignment.teamId })
       .from(accessAssignment)
@@ -498,7 +482,9 @@ export class DrizzleAccessControlRepository implements AccessControlRepository {
     userId: string;
   }): Promise<boolean> {
     const lineage =
-      input.teamId === null ? [] : await this.unitLineage(input.teamId);
+      input.teamId === null
+        ? []
+        : await unitLineage(this.database, input.teamId);
     const rows = await this.database
       .select({ id: breakGlassElevation.id })
       .from(breakGlassElevation)

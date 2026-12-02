@@ -11,6 +11,25 @@ export interface Employee {
   personalEmail: string | null;
   /** `YYYY-MM-DD`, set once someone is leaving. */
   relievingDate: string | null;
+  /** Frappe's Company id. It picks the subsidiary (ADR 0005). */
+  company: string | null;
+  /** Frappe's Department id. It picks the unit. */
+  department: string | null;
+}
+
+/** Where HR last put a person: one subsidiary, and one of its units or none. */
+export interface Placement {
+  organizationId: string;
+  teamId: string | null;
+}
+
+/** A Frappe HR Department: one node of a company's tree, and one unit here. */
+export interface Department {
+  /** Frappe's id, e.g. `Engineering - TC`. */
+  name: string;
+  displayName: string;
+  company: string | null;
+  parent: string | null;
 }
 
 export type Action =

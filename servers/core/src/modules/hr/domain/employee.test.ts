@@ -8,6 +8,8 @@ const joiner: Employee = {
   displayName: "Ada Lovelace",
   name: "HR-EMP-00001",
   personalEmail: "ada@home.example",
+  company: null,
+  department: null,
   relievingDate: null,
   status: "Active",
 };

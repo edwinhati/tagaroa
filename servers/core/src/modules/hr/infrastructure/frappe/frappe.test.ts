@@ -2,13 +2,20 @@ import { afterEach, expect, spyOn, test } from "bun:test";
 import { createHmac } from "node:crypto";
 
 import type { Employee } from "../../domain/employee";
-import { frappeEmployees, toEmployee, verifyFrappeSignature } from "./frappe";
+import {
+  frappeEmployees,
+  toDepartment,
+  toEmployee,
+  verifyFrappeSignature,
+} from "./frappe";
 
 const joiner: Employee = {
   companyEmail: "ada@tagaroa.example",
   displayName: "Ada Lovelace",
   name: "HR-EMP-00001",
   personalEmail: "ada@home.example",
+  company: null,
+  department: null,
   relievingDate: null,
   status: "Active",
 };
@@ -26,6 +33,42 @@ test("an employee record is read field by field", () => {
   ).toEqual(joiner);
   expect(toEmployee({ name: "HR-EMP-00001" })).toBeUndefined();
   expect(toEmployee("HR-EMP-00001")).toBeUndefined();
+});
+
+test("a department is read with its company and parent, the root having neither", () => {
+  expect(
+    toDepartment({
+      company: "Tagaroa Cloud",
+      department_name: "Platform",
+      name: "Platform - TC",
+      parent_department: "Engineering - TC",
+    }),
+  ).toEqual({
+    company: "Tagaroa Cloud",
+    displayName: "Platform",
+    name: "Platform - TC",
+    parent: "Engineering - TC",
+  });
+  expect(toDepartment({ is_group: 1, name: "All Departments" })).toEqual({
+    company: null,
+    displayName: "All Departments",
+    name: "All Departments",
+    parent: null,
+  });
+  expect(toDepartment({ department_name: "Nameless" })).toBeUndefined();
+});
+
+test("departments are listed from the Department doctype with their tree fields", async () => {
+  const fetch = spyOn(globalThis, "fetch").mockResolvedValueOnce(
+    Response.json({ data: [{ name: "Platform - TC" }] }),
+  );
+
+  expect(await frappeEmployees(options).departments()).toHaveLength(1);
+  const url = new URL(String(fetch.mock.calls[0]![0]));
+  expect(url.pathname).toBe("/api/resource/Department");
+  expect(JSON.parse(url.searchParams.get("fields") ?? "[]")).toEqual(
+    expect.arrayContaining(["company", "parent_department"]),
+  );
 });
 
 test("Frappe's signature is checked against the exact body", () => {
@@ -98,7 +141,9 @@ test("the employee list is read page by page until a short page", async () => {
     // without the fields, no row has a status.
     expect(query.get("limit_page_length")).toBe("500");
     expect(query.get("order_by")).toBe("name asc");
-    expect(JSON.parse(query.get("fields") ?? "[]")).toContain("status");
+    expect(JSON.parse(query.get("fields") ?? "[]")).toEqual(
+      expect.arrayContaining(["status", "company", "department"]),
+    );
   }
 });
 

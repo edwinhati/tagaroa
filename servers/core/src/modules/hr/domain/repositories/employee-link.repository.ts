@@ -1,3 +1,5 @@
+import type { Placement } from "../employee";
+
 export const EMPLOYEE_LINKS = Symbol("EMPLOYEE_LINKS");
 
 /**
@@ -9,4 +11,11 @@ export interface EmployeeLinkRepository {
   accountFor(employee: string): Promise<string | null>;
   employeeFor(accountId: string): Promise<string | null>;
   link(employee: string, accountId: string): Promise<void>;
+  /** Where HR last placed the record's account, or null if never. */
+  placement(employee: string): Promise<Placement | null>;
+  setPlacement(employee: string, placement: Placement | null): Promise<void>;
+  /** Every synced Frappe Company and its subsidiary; a company not here is not synced. */
+  subsidiaries(): Promise<Map<string, string>>;
+  unitFor(department: string): Promise<string | null>;
+  linkUnit(department: string, teamId: string): Promise<void>;
 }
