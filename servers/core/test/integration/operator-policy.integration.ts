@@ -505,6 +505,68 @@ test("an impersonated session reads but writes nothing outside the auth routes",
   ).toHaveLength(0);
 });
 
+test("an impersonated session cannot write to the person's own account", async () => {
+  const held = await adminCookie("user", false);
+  const personId = await sessionUserId(held);
+  const impersonated = await request("/api/auth/admin/impersonate-user", {
+    method: "POST",
+    headers: { cookie: await adminCookie("super-admin") },
+    body: JSON.stringify({ userId: personId }),
+  });
+  expect(impersonated.status).toBe(200);
+  const cookie = impersonationCookie(impersonated);
+
+  // Each signs as the person, and a passkey would outlive the impersonation.
+  for (const [path, body] of [
+    ["/update-user", { name: "Renamed by an operator" }],
+    ["/passkey/verify-registration", { response: {} }],
+    ["/passkey/delete-passkey", { id: "any" }],
+    ["/two-factor/enable", { password: "guess-guess-guess" }],
+    [
+      "/change-password",
+      { currentPassword: "guess-guess-guess", newPassword: "Chosen-By-Them-1" },
+    ],
+    ["/revoke-other-sessions", {}],
+    ["/revoke-sessions", {}],
+    ["/oauth2/consent", { accept: true, oauth_query: "a=b" }],
+  ] as const) {
+    // With the cookie, and with the bearer token it carries.
+    for (const headers of [
+      { cookie },
+      { authorization: bearerOf(cookie) },
+    ] as Record<string, string>[]) {
+      const response = await request(`/api/auth${path}`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify(body),
+      });
+      expect([path, response.status]).toEqual([path, 403]);
+      expect((await response.json()).code).toBe("IMPERSONATED_SESSION");
+    }
+  }
+  const [person] = await app.get<Database>(DATABASE).$client`
+    select name from auth."user" where id = ${personId}`;
+  expect(person.name).toBe("Integration Admin");
+  const stillHeld = await request("/api/auth/get-session", {
+    headers: { cookie: held },
+  });
+  expect((await stillHeld.json())?.user.id).toBe(personId);
+
+  // The way out stays open, and the person's own session still writes.
+  const renamed = await request("/api/auth/update-user", {
+    method: "POST",
+    headers: { cookie: held },
+    body: JSON.stringify({ name: "Renamed by themselves" }),
+  });
+  expect(renamed.status).toBe(200);
+  const signedOut = await request("/api/auth/sign-out", {
+    method: "POST",
+    headers: { cookie },
+    body: "{}",
+  });
+  expect(signedOut.status).toBe(200);
+});
+
 test("impersonating someone at the session cap ends none of their sessions", async () => {
   const first = await adminCookie("user", false);
   const personId = await sessionUserId(first);

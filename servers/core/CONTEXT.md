@@ -126,9 +126,11 @@ Three things about the shape are worth knowing before adding to it:
   leaves its end time, and the review taken of it, alone. `apps/admin` calls it
   **emergency access**.
 - **Impersonation** — a super-admin's Better Auth session as another person
-  (`session.impersonatedBy`). `auth.ts` lets it reach only an allowlist of read routes and
-  `stop-impersonating`, refusing everything else with `IMPERSONATED_SESSION`; outside
-  `/api/auth`, `SessionPolicyInterceptor` refuses every write it sends.
+  (`session.impersonatedBy`). Under `/api/auth`, `request-policy.ts` lets it read,
+  stop impersonating, sign in or out and switch the active subsidiary or team, and refuses
+  every other write, the person's own profile, passkeys, two-factor and sessions included,
+  with `IMPERSONATED_SESSION`; outside `/api/auth`, `SessionPolicyInterceptor` refuses
+  every write it sends.
 - **Factor recovery** (`identity_operations.factor_recovery`) — a verified request to reset a
   person's second factor, with reason and evidence. A different super-admin from the one who
   requested it must approve it before it takes effect.

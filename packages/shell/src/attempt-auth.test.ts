@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 
-import { attemptAuth, authCall } from "./attempt-auth";
+import { attemptAuth, authCall, isStaleSignIn } from "./attempt-auth";
 
 describe("attemptAuth", () => {
   it("returns successful data, including null and absent data", async () => {
@@ -76,5 +76,23 @@ describe("authCall", () => {
     ]) {
       await expect(authCall(call, "Not saved.")).rejects.toThrow("Not saved.");
     }
+  });
+
+  it("keeps the server's code, so a stale sign-in reads as one", async () => {
+    const refused = (error: unknown) =>
+      authCall(async () => ({ error }), "Not read.").catch((thrown) => thrown);
+    const stale = await refused({
+      code: "SESSION_NOT_FRESH",
+      message: "Session is not fresh",
+    });
+    expect(stale).toMatchObject({
+      code: "SESSION_NOT_FRESH",
+      message: "Session is not fresh",
+    });
+    expect(isStaleSignIn(stale)).toBe(true);
+    for (const error of [{ code: "BANNED_USER" }, { code: 403 }, "denied", {}])
+      expect(isStaleSignIn(await refused(error))).toBe(false);
+    expect(isStaleSignIn(new Error("SESSION_NOT_FRESH"))).toBe(false);
+    expect(isStaleSignIn(null)).toBe(false);
   });
 });

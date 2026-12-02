@@ -75,7 +75,8 @@ already listening on 127.0.0.1:5432 answers instead of the compose one and fails
 the same way, so stop it or use another database. To use another database,
 set `TEST_DATABASE_URL`. The suite then migrates that database and
 skips creating it, though it still runs `docker compose up` for the compose
-Postgres first. That container binds 127.0.0.1:5432 too, so to keep a machine
+Postgres first, and it skips `access-migrations` and `member-unique`, which
+create databases of their own on 5432. That container binds 127.0.0.1:5432 too, so to keep a machine
 Postgres there, move the compose one with `POSTGRES_PORT` and point the suite at
 it:
 
@@ -102,13 +103,14 @@ with its own UTC clock. A timestamp written with the database's `now()` is
 therefore only right in a UTC session. Core's own connections
 (`createDatabase` in `servers/core/src/platform/database/database.module.ts`)
 ask for one when they connect, so the app works whatever time zone the server
-is set to. The integration suite's fixtures open their own connections and
-write with `now()` too. The compose Postgres runs in UTC, because the image
+is set to. Several integration files, `notification-queue` among them, open
+their own connections and write with `now()` too. The compose Postgres runs in UTC, because the image
 defaults to it. On a server in another time zone, run
 `alter database <database> set timezone to 'UTC'` before the suite connects; it
 applies to new sessions, and a role-level `timezone` setting or a client `PGTZ`
-overrides it. Otherwise the fixtures' timestamps are off by the offset, and the
-`auth-factors` integration tests fail.
+overrides it. Otherwise their timestamps are off by the offset, and on a server
+ahead of UTC, such as Asia/Jakarta, `notification-queue`'s messages are not due
+yet and it fails.
 
 ## More
 

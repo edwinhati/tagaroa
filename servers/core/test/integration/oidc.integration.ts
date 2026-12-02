@@ -238,6 +238,52 @@ describe("Tagaroa as an OIDC provider", () => {
     expect((await grant.refresh()).status).toBe(400);
   });
 
+  test("a reissued password ends the person's app grant", async () => {
+    const grant = await offlineGrant();
+    const reissued = await request("/api/auth/admin/set-user-password", {
+      method: "POST",
+      headers: { cookie: await adminCookie() },
+      body: JSON.stringify({
+        userId: grant.userId,
+        newPassword: "Reissued-Password-5678",
+      }),
+    });
+    expect(reissued.status).toBe(200);
+    expect((await grant.refresh()).status).toBe(400);
+  });
+
+  test("an approved factor recovery ends the person's app grant", async () => {
+    const grant = await offlineGrant();
+    await app.get<Database>(DATABASE).$client`
+      update auth."user" set two_factor_enabled = true where id = ${grant.userId}`;
+    const requested = await request(
+      `/api/auth-management/users/${grant.userId}/factor-recovery`,
+      {
+        method: "POST",
+        headers: { cookie: await adminCookie("helpdesk") },
+        body: JSON.stringify({
+          identityVerified: true,
+          reason: "Lost every factor; case REC-1",
+          evidence: "Callback to the number on file; case REC-1",
+        }),
+      },
+    );
+    expect(requested.status).toBe(201);
+    const approved = await request(
+      `/api/auth-management/recoveries/${(await requested.json()).data.id}/approve`,
+      {
+        method: "POST",
+        headers: { cookie: await adminCookie("super-admin") },
+        body: JSON.stringify({
+          identityVerified: true,
+          evidence: "Confirmed with their manager; case REC-1",
+        }),
+      },
+    );
+    expect(approved.status).toBe(201);
+    expect((await grant.refresh()).status).toBe(400);
+  });
+
   test("sends a sign-out it cannot tie to the session to the door, sealed with the app's return address", async () => {
     const client = await register();
     const employee = await signedIn(false);

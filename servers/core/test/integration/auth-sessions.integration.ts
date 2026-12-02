@@ -293,6 +293,26 @@ test("ending other sessions preserves the current session and expired sessions a
   ).toBeNull();
 });
 
+// The refusal the workspace's account settings turns into "Sign in again".
+test("listing sessions and adding a passkey need a sign-in under 15 minutes old", async () => {
+  const issued = await issueAccount("issued-password-12");
+  const cookie = sessionCookie(await signIn(issued.email, issued.password))!;
+  const paths = [
+    "/api/auth/list-sessions",
+    "/api/auth/passkey/generate-register-options",
+  ];
+  for (const path of paths)
+    expect((await request(path, { headers: { cookie } })).status).toBe(200);
+  await app.get<Database>(DATABASE).$client`
+    update auth.session set created_at = now() - interval '16 minutes'
+    where user_id = ${await userIdOf(issued.email)}`;
+  for (const path of paths) {
+    const stale = await request(path, { headers: { cookie } });
+    expect(stale.status).toBe(403);
+    expect((await stale.json()).code).toBe("SESSION_NOT_FRESH");
+  }
+});
+
 test("operators never hold another person's session token, and a raw token is no bearer", async () => {
   const database = app.get<Database>(DATABASE).$client;
   const userOf = async (cookie: string): Promise<string> =>

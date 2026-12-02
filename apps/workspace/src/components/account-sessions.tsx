@@ -3,7 +3,7 @@ import {
   SettingsLoading,
   SettingsRetry,
 } from "@repo/shell/account-security";
-import { authCall } from "@repo/shell/attempt-auth";
+import { authCall, isStaleSignIn } from "@repo/shell/attempt-auth";
 import { authClient } from "@repo/shell/auth-client";
 import { parseUserAgent } from "@repo/shell/session-device";
 import { SessionDeviceMarks } from "@repo/shell/session-device-mark";
@@ -40,6 +40,8 @@ export function SessionsSection() {
   const sessions = useQuery({
     queryKey: SESSIONS_QUERY_KEY,
     queryFn: readSessions,
+    // Core lists sessions only to a recent sign-in; waiting cannot make it one.
+    retry: (failures, error) => !isStaleSignIn(error) && failures < 3,
   });
 
   /** Ending sessions reports in one line under the list, either way. */
