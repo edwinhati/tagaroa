@@ -22,7 +22,7 @@
     },
     "apps/admin": {
       "name": "@apps/admin",
-      "version": "0.1.6",
+      "version": "0.1.7",
       "dependencies": {
         "@fontsource-variable/geist": "catalog:",
         "@fontsource-variable/geist-mono": "catalog:",
@@ -252,7 +252,7 @@
     },
     "servers/core": {
       "name": "@servers/core",
-      "version": "0.2.6",
+      "version": "0.3.0",
       "dependencies": {
         "@better-auth/drizzle-adapter": "1.7.27",
         "@better-auth/oauth-provider": "1.7.27",
