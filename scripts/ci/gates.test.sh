@@ -8,6 +8,9 @@ cd "$tmp"
 git init -q
 git config user.email test@example.invalid
 git config user.name test
+# The many commits below start git's background maintenance, which would still be
+# writing here while the trap deletes it.
+git config maintenance.auto false
 commit() { git add -A && git commit -qm "$1" && git rev-parse HEAD; }
 # Formatted as oxfmt writes it: range searches for the exact `"version": "X.Y.Z"` line.
 version() { mkdir -p servers/core/drizzle && printf '{\n  "name": "@servers/core",\n  "version": "%s"\n}\n' "$1" > servers/core/package.json; }

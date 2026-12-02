@@ -13,8 +13,8 @@ export interface SessionRepository {
   /** Sessions not yet expired at `now`, tallied per person. */
   activityAt(now: Date): Promise<PersonActivity[]>;
   /**
-   * The newest `limit` sign-ins, newest first. Every session ever opened is one
-   * of these, so this is the fastest-growing table the dashboard reads.
+   * The newest `limit` sessions, newest first: where the timeline finds the
+   * address a sign-in came from.
    */
   listSignIns(limit: number): Promise<SignIn[]>;
 }

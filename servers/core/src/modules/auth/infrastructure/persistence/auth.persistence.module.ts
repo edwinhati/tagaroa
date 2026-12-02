@@ -1,5 +1,6 @@
 import { drizzleAdapter } from "@better-auth/drizzle-adapter";
 import { Module } from "@nestjs/common";
+import type { Where } from "better-auth";
 
 import {
   DATABASE,
@@ -14,16 +15,55 @@ export interface AuthRepository {
 
 export const AUTH_REPOSITORY = Symbol("AUTH_REPOSITORY");
 
+/** The account columns the People page searches as someone types. */
+const SEARCHED = new Set(["email", "name"]);
+
+/**
+ * `/admin/list-users` searches with a bare `LIKE`: "ana" misses "Ana", and a
+ * typed `%` or `_` matches anything. Held to the search rule every core
+ * collection follows instead (docs/agents/api.md). The route has no option for
+ * either, so the clause is changed on its way to the database.
+ */
+export const typedSearch = (model: string, where?: Where[]) =>
+  model !== "user"
+    ? where
+    : where?.map((clause) =>
+        clause.operator === "contains" &&
+        SEARCHED.has(clause.field) &&
+        typeof clause.value === "string"
+          ? {
+              ...clause,
+              mode: "insensitive" as const,
+              value: clause.value.replace(/[\\%_]/g, "\\$&"),
+            }
+          : clause,
+      );
+
+const searchable =
+  (create: ReturnType<typeof drizzleAdapter>): typeof create =>
+  (options) => {
+    const adapter = create(options);
+    const { count, findMany } = adapter;
+    // Set in place: Better Auth keys its schema check on this very object.
+    adapter.count = (data) =>
+      count({ ...data, where: typedSearch(data.model, data.where) });
+    adapter.findMany = (data) =>
+      findMany({ ...data, where: typedSearch(data.model, data.where) });
+    return adapter;
+  };
+
 const repository = (
   database: Parameters<typeof drizzleAdapter>[0],
   supportsJoins: boolean,
 ): AuthRepository => ({
-  adapter: drizzleAdapter(database, {
-    provider: "pg",
-    schema,
-    schemaName: "auth",
-    transaction: supportsJoins,
-  }),
+  adapter: searchable(
+    drizzleAdapter(database, {
+      provider: "pg",
+      schema,
+      schemaName: "auth",
+      transaction: supportsJoins,
+    }),
+  ),
   supportsJoins,
 });
 

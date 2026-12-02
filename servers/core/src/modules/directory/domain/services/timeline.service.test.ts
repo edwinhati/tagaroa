@@ -6,40 +6,59 @@ import { timeline } from "./timeline.service";
 describe("timeline", () => {
   const people = [person(), person({ email: "grace@example.com", id: "u2" })];
 
-  test("merges the trail and the sign-in log, newest first", () => {
+  const signedIn = {
+    actorId: "u2",
+    createdAt: new Date("2026-03-12T08:00:00.000Z"),
+    detail: null,
+    id: "e1",
+    targetUserId: "u2",
+    type: "user.signed-in",
+  };
+  const session = (at: string, ipAddress: string, userId = "u2") => ({
+    at: new Date(at),
+    id: `s-${at}`,
+    ipAddress,
+    userId,
+  });
+
+  test("a sign-in is listed once, with the address its session came from", () => {
+    expect(
+      timeline(
+        [signedIn],
+        [session("2026-03-12T07:59:59.900Z", "10.0.0.1")],
+        people,
+      ),
+    ).toEqual([
+      {
+        actor: "grace@example.com",
+        at: signedIn.createdAt,
+        detail: "10.0.0.1",
+        id: "e1",
+        target: "grace@example.com",
+        type: "user.signed-in",
+      },
+    ]);
+  });
+
+  test("a session nobody signed in to is not a sign-in", () => {
+    // A password change and a second factor's enrolment replace the session.
     const entries = timeline(
-      [
-        {
-          actorId: "u1",
-          createdAt: new Date("2026-03-11T10:00:00.000Z"),
-          detail: null,
-          id: "e1",
-          targetUserId: "u2",
-          type: "user.banned",
-        },
-      ],
-      [
-        {
-          at: new Date("2026-03-12T08:00:00.000Z"),
-          id: "s1",
-          ipAddress: "10.0.0.1",
-          userId: "u2",
-        },
-      ],
+      [signedIn],
+      [session("2026-03-12T08:05:00.000Z", "10.0.0.1")],
       people,
     );
+    expect(entries).toMatchObject([{ detail: null, id: "e1" }]);
+  });
 
-    expect(entries.map((entry) => entry.id)).toEqual(["session:s1", "e1"]);
-    expect(entries[0]).toMatchObject({
-      actor: "Authentication service",
-      detail: "10.0.0.1",
-      target: "grace@example.com",
-      type: "user.signed-in",
-    });
-    expect(entries[1]).toMatchObject({
-      actor: "ada@example.com",
-      target: "grace@example.com",
-    });
+  test("an address is never taken from someone else's session or another act", () => {
+    const at = "2026-03-12T08:00:00.000Z";
+    expect(
+      timeline(
+        [signedIn, { ...signedIn, id: "e2", type: "user.profile.updated" }],
+        [session(at, "10.0.0.9", "u1"), session(at, "10.0.0.1")],
+        people,
+      ).map(({ detail }) => detail),
+    ).toEqual(["10.0.0.1", null]);
   });
 
   test("an event outlives the people it names", () => {
@@ -91,35 +110,6 @@ describe("timeline", () => {
     expect(removed).toMatchObject({ actor: "Deleted operator" });
   });
 
-  test("keeps the newest of the merge, not the newest of each source", () => {
-    const at = (minute: number) =>
-      new Date(Date.UTC(2026, 2, 12, 8, minute, 0));
-    const entries = timeline(
-      Array.from({ length: 3 }, (_, index) => ({
-        actorId: "u1",
-        createdAt: at(index * 2),
-        detail: null,
-        id: `e${index}`,
-        targetUserId: "u2",
-        type: "user.banned",
-      })),
-      Array.from({ length: 3 }, (_, index) => ({
-        at: at(index * 2 + 1),
-        id: `s${index}`,
-        ipAddress: null,
-        userId: "u2",
-      })),
-      people,
-      3,
-    );
-
-    expect(entries.map((entry) => entry.id)).toEqual([
-      "session:s2",
-      "e2",
-      "session:s1",
-    ]);
-  });
-
   test("an event naming nobody and saying nothing has no target", () => {
     const [entry] = timeline(
       [
@@ -136,14 +126,5 @@ describe("timeline", () => {
       people,
     );
     expect(entry).toMatchObject({ actor: "Deleted operator", target: null });
-  });
-
-  test("a sign-in by someone since deleted still reads", () => {
-    const [entry] = timeline(
-      [],
-      [{ at: NOW, id: "s1", ipAddress: null, userId: "gone" }],
-      people,
-    );
-    expect(entry!.target).toBe("Deleted person");
   });
 });

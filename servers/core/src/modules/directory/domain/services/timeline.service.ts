@@ -28,13 +28,14 @@ export interface SignIn {
 /**
  * How far back the dashboard's timeline reaches.
  *
- * The trail and the sign-in log both grow without bound, and sign-ins grow far
- * faster — so an unbounded read would eventually mean loading a year of
- * sign-ins to show the last five changes. A depth belongs here rather than in
- * the query string because it bounds the work, not the page: the caller reads
- * this many of each source, and `timeline` keeps this many of the merge.
+ * The trail grows without bound, so an unbounded read would eventually mean
+ * loading a year of it to show the last five changes. A depth belongs here
+ * rather than in the query string because it bounds the work, not the page.
  */
 export const TIMELINE_DEPTH = 200;
+
+/** How far apart a session and the trail's record of its sign-in can be. */
+const SAME_SIGN_IN_MS = 10_000;
 
 /**
  * Who did something nobody signed in to do. A null actor is either a system of
@@ -48,47 +49,44 @@ const unattributed = (detail: string | null): string =>
   "Deleted operator";
 
 /**
- * The audit trail and the sign-in log as one list, newest first.
+ * The audit trail as a list, newest first as it was read.
+ *
+ * Every sign-in is on the trail, so the sessions add only the address a live
+ * one came from. They are not listed themselves: each would say its sign-in a
+ * second time, and changing a password or enrolling a second factor opens a
+ * session that nobody signed in to.
  *
  * Addresses are resolved here rather than joined in SQL because an event
  * outlives the person it names: a deleted actor has to read as something, and
  * "Deleted operator" is more use than a dangling id.
- *
- * Taking `depth` from each source and keeping `depth` of the merge is the whole
- * answer, not an approximation of one: an entry in the newest `depth` overall
- * is in the newest `depth` of the source it came from.
  */
 export const timeline = (
   events: readonly TrailEntry[],
   signIns: readonly SignIn[],
   people: readonly Person[],
-  depth: number = TIMELINE_DEPTH,
 ): TimelineEntry[] => {
   const emailOf = new Map(people.map((person) => [person.id, person.email]));
 
-  return [
-    ...events.map((event) => ({
-      actor:
-        (event.actorId && emailOf.get(event.actorId)) ??
-        unattributed(event.detail),
-      at: event.createdAt,
-      detail: event.detail,
-      id: event.id,
-      target:
-        (event.targetUserId && emailOf.get(event.targetUserId)) ??
-        event.detail ??
-        null,
-      type: event.type,
-    })),
-    ...signIns.map((row) => ({
-      actor: "Authentication service",
-      at: row.at,
-      detail: row.ipAddress,
-      id: `session:${row.id}`,
-      target: emailOf.get(row.userId) ?? "Deleted person",
-      type: "user.signed-in",
-    })),
-  ]
-    .sort((first, second) => second.at.getTime() - first.at.getTime())
-    .slice(0, depth);
+  const signInAddress = (event: TrailEntry): string | null =>
+    (event.type.startsWith("user.signed-in") &&
+      signIns.find(
+        ({ at, userId }) =>
+          userId === event.actorId &&
+          Math.abs(at.getTime() - event.createdAt.getTime()) <= SAME_SIGN_IN_MS,
+      )?.ipAddress) ||
+    null;
+
+  return events.map((event) => ({
+    actor:
+      (event.actorId && emailOf.get(event.actorId)) ??
+      unattributed(event.detail),
+    at: event.createdAt,
+    detail: event.detail ?? signInAddress(event),
+    id: event.id,
+    target:
+      (event.targetUserId && emailOf.get(event.targetUserId)) ??
+      event.detail ??
+      null,
+    type: event.type,
+  }));
 };

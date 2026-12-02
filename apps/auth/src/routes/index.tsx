@@ -1,3 +1,4 @@
+import { attemptAuth } from "@repo/shell/attempt-auth";
 import { ImpersonationNotice } from "@repo/shell/impersonation-notice";
 import { isImpersonating, operatorOf } from "@repo/shell/session-state";
 import { Spinner } from "@repo/ui/components/spinner";
@@ -145,14 +146,21 @@ function SignIn() {
         onDone={async (chosenPassword, renewedToken) => {
           setPassword(chosenPassword);
           setSessionToken(renewedToken);
-          const { data } = await authClient.getSession(
-            renewedToken
-              ? {
-                  fetchOptions: {
-                    headers: { Authorization: `Bearer ${renewedToken}` },
-                  },
-                }
-              : undefined,
+          // The password is changed whatever this read says. One that fails
+          // leaves for the workspace, which sends them back here if it must:
+          // this form would only refuse the old password.
+          const { data } = await attemptAuth(
+            () =>
+              authClient.getSession(
+                renewedToken
+                  ? {
+                      fetchOptions: {
+                        headers: { Authorization: `Bearer ${renewedToken}` },
+                      },
+                    }
+                  : undefined,
+              ),
+            "",
           );
           if (signInDestination(data).to === "secure-account") {
             setStep("secure-account");
@@ -171,26 +179,11 @@ function SignIn() {
         setStep("choose-password");
       }}
       onTwoFactor={() => setStep("two-factor")}
-      onDone={async (token, typedPassword) => {
-        if (token) setSessionToken(token);
+      onDone={(session, typedPassword) => {
         if (typedPassword) setPassword(typedPassword);
-        // Cookie session first — bearer alone cannot admit the workspace app.
-        let { data } = await authClient.getSession();
-        if (data == null && token) {
-          ({ data } = await authClient.getSession({
-            fetchOptions: {
-              headers: { Authorization: `Bearer ${token}` },
-            },
-          }));
-        }
-        const destination = signInDestination(data);
-        const cookieSession = await authClient.getSession();
-        // Do not hand off without a cookie session — workspace admit will only
-        // bounce back to this form and look like a login loop.
-        if (cookieSession.data == null) {
-          return;
-        }
-        if (destination.to === "secure-account") {
+        // The session the step just read from the cookie: reading it again here
+        // could fail, and leave a signed-in person on this form with nothing said.
+        if (signInDestination(session).to === "secure-account") {
           setStep("secure-account");
         } else {
           leaveForWorkspace();

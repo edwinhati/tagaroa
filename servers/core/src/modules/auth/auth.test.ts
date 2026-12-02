@@ -12,9 +12,13 @@ import {
   applyTemporaryPasswordLifecycle,
   type AuthConfig,
   createAuth,
+  endsImpersonations,
   excessSessionTokens,
 } from "./auth";
-import { createAuthMetadataRepository } from "./infrastructure/persistence/auth.persistence.module";
+import {
+  createAuthMetadataRepository,
+  typedSearch,
+} from "./infrastructure/persistence/auth.persistence.module";
 
 test("tracks the temporary-password lifecycle after successful requests", async () => {
   const updates: Array<
@@ -397,4 +401,62 @@ test("grants break-glass to the super-admin role", () => {
 test("the role catalog's statements are Better Auth's, so break-glass misses none", () => {
   expect([...USER_ACTIONS]).toEqual([...defaultStatements.user]);
   expect([...SESSION_ACTIONS]).toEqual([...defaultStatements.session]);
+});
+
+test("only a call that ends an operator's authority ends their impersonations", () => {
+  const done = {
+    "/admin/ban-user": { user: { banned: true } },
+    "/admin/remove-user": { success: true },
+    "/admin/revoke-user-sessions": { success: true },
+    "/admin/set-user-password": { status: true },
+  };
+  for (const [path, returned] of Object.entries(done)) {
+    expect(endsImpersonations(path, {}, returned), path).toBe(true);
+    // A refused call is answered with its error, and the hook still runs.
+    expect(endsImpersonations(path, {}, new APIError("FORBIDDEN"))).toBe(false);
+    expect(endsImpersonations(path, {}, undefined)).toBe(false);
+  }
+
+  const role = (path: string, body: unknown) =>
+    endsImpersonations(path, body, { id: "operator" });
+  for (const [held, ends] of [
+    ["user", true],
+    ["admin", true],
+    [["admin", "helpdesk"], true],
+    ["super-admin", false],
+    ["admin,super-admin", false],
+    [["admin", "super-admin"], false],
+  ] as const) {
+    expect(role("/admin/set-role", { role: held })).toBe(ends);
+    expect(role("/admin/update-user", { data: { role: held } })).toBe(ends);
+  }
+  expect(role("/admin/update-user", { data: { name: "Ada" } })).toBe(false);
+  expect(
+    endsImpersonations(
+      "/admin/set-role",
+      { role: "user" },
+      new APIError("FORBIDDEN"),
+    ),
+  ).toBe(false);
+  expect(endsImpersonations("/admin/unban-user", {}, { user: {} })).toBe(false);
+});
+
+test("only a person search is case-blind and literal", () => {
+  const clause = (field: string, value: string, operator = "contains") =>
+    ({ field, operator, value }) as never;
+  expect(
+    typedSearch("user", [clause("name", "Ana"), clause("email", "a_b%\\")]),
+  ).toMatchObject([
+    { mode: "insensitive", value: "Ana" },
+    { mode: "insensitive", value: "a\\_b\\%\\\\" },
+  ]);
+  // The last-super-admin count reads roles this way, and means them exactly.
+  for (const untouched of [
+    clause("role", "super-admin"),
+    clause("email", "a_b@x.test", "eq"),
+  ])
+    expect(typedSearch("user", [untouched])).toEqual([untouched]);
+  const elsewhere = [clause("name", "a_b")];
+  expect(typedSearch("organization", elsewhere)).toBe(elsewhere);
+  expect(typedSearch("user", undefined)).toBeUndefined();
 });

@@ -34,12 +34,6 @@ export const Route = createFileRoute("/_shell/identity-access/work-queue")({
   component: WorkQueue,
 });
 
-/**
- * Sign-ins are written by the authentication service, not by a person.
- * That label is not an actor on the trail.
- */
-const SERVICE_ACTOR = "Authentication service";
-
 function WorkQueue() {
   const dashboard = useQuery(dashboardQueryOptions);
   const navigate = useNavigate();
@@ -292,9 +286,7 @@ function trailLines(event: AuthEvent): {
 } {
   const phrase = eventAction(event);
   const actor =
-    event.actor && event.actor !== SERVICE_ACTOR && event.actor !== event.target
-      ? event.actor
-      : null;
+    event.actor && event.actor !== event.target ? event.actor : null;
 
   if (!event.target) {
     return { primary: phrase, secondary: actor };

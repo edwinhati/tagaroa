@@ -219,6 +219,9 @@ function appendOutput(text) {
 }
 
 let terminal = null;
+// The terminal's processes from the moment they start. ttyd says where it
+// listens a little later, and a connection can end before it does.
+let starting = null;
 let terminalReady = Promise.resolve(false);
 
 function findBin(name) {
@@ -228,8 +231,9 @@ function findBin(name) {
 }
 
 function stopTerminal() {
-  const current = terminal;
+  const current = terminal ?? starting;
   terminal = null;
+  starting = null;
   state.terminal = null;
   if (current?.name) {
     spawn("tmux", ["kill-session", "-t", current.name], { stdio: "ignore" });
@@ -374,6 +378,7 @@ function startTerminal(label) {
     ],
     { stdio: ["ignore", "ignore", "pipe"] },
   );
+  starting = { child, name };
   terminalReady = new Promise((resolve) => {
     let err = "";
     let settled = false;
@@ -387,14 +392,15 @@ function startTerminal(label) {
     child.stderr.on("data", (data) => {
       err += data;
       const match = err.match(/Listening on port: (\d+)/);
-      if (!match || terminal) return;
+      if (!match || terminal || starting?.child !== child) return;
+      starting = null;
       terminal = { child, name, interactive: false };
       // The address it binds: `localhost` may try ::1 first, where nothing listens.
       state.terminal = `http://127.0.0.1:${match[1]}/`;
       finish(true);
     });
     child.on("exit", () => {
-      if (terminal?.child === child) stopTerminal();
+      if ((terminal ?? starting)?.child === child) stopTerminal();
       finish(false);
     });
   });

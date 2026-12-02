@@ -4,6 +4,7 @@ import { SQL } from "bun";
 import { drizzle } from "drizzle-orm/bun-sql";
 
 import { DrizzleAccessControlRepository } from "../../src/modules/access-control/infrastructure/persistence/drizzle/drizzle-access-control.repository";
+import { OrgStructureFacade } from "../../src/modules/auth/org-structure.facade";
 import type { Database } from "../../src/platform/database/database.module";
 import { prepareTestDatabase, testEnv } from "../database";
 
@@ -134,4 +135,56 @@ test("deleting a unit makes its children top-level, and access from above stops"
   expect(row.parent_team_id).toBeNull();
   expect(await can("head", "team")).toBe(false);
   expect(await can("lead", "team")).toBe(true);
+});
+
+test("a unit is refused a parent in another subsidiary, or one below itself", async () => {
+  const other = id("other-org");
+  await client`insert into auth.organization (id, name, slug, created_at) values (${other}, 'Other', ${other}, now())`;
+  await client`insert into auth.team (id, organization_id, name, created_at) values (${id("foreign")}, ${other}, 'Foreign', now())`;
+  const add = (name: string, parent: string | null) =>
+    client`insert into auth.team (id, organization_id, name, parent_team_id, created_at) values (${id(name)}, ${id("org")}, ${name}, ${parent && id(parent)}, now())`;
+  await add("top", null);
+  await add("middle", "top");
+  await add("bottom", "middle");
+
+  const audited: string[] = [];
+  const units = new OrgStructureFacade(
+    {} as never,
+    drizzle({ client }) as unknown as Database,
+    {
+      record: async ({ type }) => void audited.push(type),
+      recent: async () => [],
+    },
+  );
+  const save = (unit: string | null, parent: string | null, name = "Top") =>
+    units.saveUnit({
+      id: unit && id(unit),
+      name,
+      organizationId: id("org"),
+      parentId: parent && id(parent),
+      source: "a test",
+    });
+  const parentOf = async (unit: string) =>
+    (
+      await client`select parent_team_id from auth.team where id = ${id(unit)}`
+    )[0].parent_team_id;
+
+  for (const [unit, parent, refusal] of [
+    ["top", "foreign", "is not in this subsidiary"],
+    [null, "foreign", "is not in this subsidiary"],
+    [null, "missing", "is not in this subsidiary"],
+    ["foreign", null, "is not in this subsidiary"],
+    ["top", "bottom", "sits below"],
+    ["top", "top", "sits below"],
+  ] as const)
+    await expect(save(unit, parent)).rejects.toThrow(refusal);
+  expect(await parentOf("top")).toBeNull();
+  expect(audited).toEqual([]);
+
+  // A real move is recorded once; saving it again changes nothing.
+  expect(await save("bottom", "top", "bottom")).toBe(id("bottom"));
+  expect(await save("bottom", "top", "bottom")).toBe(id("bottom"));
+  expect(await parentOf("bottom")).toBe(id("top"));
+  expect(audited).toEqual(["team.updated"]);
+  await client`delete from auth.organization where id = ${other}`;
 });

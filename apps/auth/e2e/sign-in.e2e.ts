@@ -190,6 +190,55 @@ test("a session that cannot be read after sign-in is said, and not blamed on coo
   }
 });
 
+test("a connection lost once the session is read still leaves the door", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByLabel("Email").fill("person@tagaroa.test");
+  await page.getByLabel("Password", { exact: true }).fill("right-password-12");
+  await page.route("**/api/auth/sign-in/email", (route) =>
+    route.fulfill({ json: { token: "t", user: { id: "person" } } }),
+  );
+  let reads = 0;
+  await page.route("**/api/auth/get-session**", (route) =>
+    ++reads === 1
+      ? route.fulfill({
+          json: {
+            session: { id: "session", userId: "person" },
+            user: { email: "person@tagaroa.test", id: "person", role: "user" },
+          },
+        })
+      : route.abort("failed"),
+  );
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  // VITE_POST_SIGNIN_URL in this suite.
+  await expect(page).toHaveURL(/\/locked-out$/);
+});
+
+test("a connection lost after the password is replaced does not ask for the old one", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByLabel("Email").fill("person@tagaroa.test");
+  await page.getByLabel("Password", { exact: true }).fill("issued-password-12");
+  await page.route("**/api/auth/sign-in/email", (route) =>
+    route.fulfill({
+      json: { token: "t", user: { id: "person", mustChangePassword: true } },
+    }),
+  );
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await page.route("**/api/auth/change-password", (route) =>
+    route.fulfill({ json: { token: "t2", user: { id: "person" } } }),
+  );
+  await page.route("**/api/auth/get-session**", (route) =>
+    route.abort("failed"),
+  );
+  await page.getByLabel("New password").fill("chosen-password-12");
+  await page.getByLabel("Confirm password").fill("chosen-password-12");
+  await page.getByRole("button", { name: "Save and continue" }).click();
+  await expect(page).toHaveURL(/\/locked-out$/);
+});
+
 test("offline and hung sign-in requests recover without losing credentials", async ({
   page,
   context,

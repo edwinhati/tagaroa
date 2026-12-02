@@ -1,4 +1,5 @@
 import { attemptAuth } from "@repo/shell/attempt-auth";
+import type { SessionState } from "@repo/shell/session-state";
 import { Button } from "@repo/ui/components/button";
 import { Spinner } from "@repo/ui/components/spinner";
 import { useForm } from "@tanstack/react-form";
@@ -38,7 +39,8 @@ export function SignInStep({
   initialEmail?: string;
   onTemporaryPassword: (password: string, sessionToken: string) => void;
   onTwoFactor: () => void;
-  onDone: (sessionToken?: string, password?: string) => void | Promise<void>;
+  /** The session the browser now holds, and the password if one was typed. */
+  onDone: (session: SessionState, password?: string) => void;
   pendingLabel?: string;
   showPasskey?: boolean;
 }) {
@@ -60,7 +62,7 @@ export function SignInStep({
   }
 
   /** Signed in; check the session before onDone can navigate and abort reads. */
-  async function finish(token?: string, password?: string) {
+  async function finish(password?: string) {
     const session = await attemptAuth(
       () => authClient.getSession(),
       "You’re signed in, but your session could not be read. Reload the page.",
@@ -76,7 +78,7 @@ export function SignInStep({
       );
       return;
     }
-    await onDone(token, password);
+    onDone(session.data, password);
   }
 
   const form = useForm({
@@ -121,7 +123,7 @@ export function SignInStep({
           return;
       }
 
-      await finish(token, value.password);
+      await finish(value.password);
     },
   });
 

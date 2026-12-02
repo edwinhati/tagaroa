@@ -671,3 +671,123 @@ test("an impersonation is not shown as the person signing in or being active", a
   }
   expect(person).toMatchObject({ activeSessions: 0, lastActiveAt: null });
 });
+
+test("an operator who loses their authority stops acting as anyone", async () => {
+  const sql = app.get<Database>(DATABASE).$client;
+  const post = (path: string, body: unknown, cookie: string) =>
+    request(path, {
+      method: "POST",
+      headers: { cookie },
+      body: JSON.stringify(body),
+    });
+  const personOf = async (cookie: string): Promise<string | undefined> =>
+    (
+      await (
+        await request("/api/auth/get-session", { headers: { cookie } })
+      ).json()
+    )?.user.id;
+  const impersonate = async () => {
+    const operatorCookie = await adminCookie("super-admin");
+    const employee = await issueAccount("ImpersonatedPassword123!");
+    const employeeId = await userIdOf(employee.email);
+    await sql`update auth."user" set must_change_password = false where id = ${employeeId}`;
+    const started = await post(
+      "/api/auth/admin/impersonate-user",
+      { userId: employeeId },
+      operatorCookie,
+    );
+    expect(started.status).toBe(200);
+    const cookie = impersonationCookie(started);
+    expect(await personOf(cookie)).toBe(employeeId);
+    return {
+      cookie,
+      employee,
+      employeeId,
+      operatorId: await sessionUserId(operatorCookie),
+    };
+  };
+  const other = await adminCookie("super-admin");
+
+  for (const [path, body] of [
+    ["/api/auth/admin/ban-user", {}],
+    ["/api/auth/admin/remove-user", {}],
+    ["/api/auth/admin/revoke-user-sessions", {}],
+    [
+      "/api/auth/admin/set-user-password",
+      { newPassword: "ReissuedPassword123!" },
+    ],
+    ["/api/auth/admin/set-role", { role: "admin" }],
+    ["/api/auth/admin/update-user", { data: { role: "user" } }],
+  ] as const) {
+    const { cookie, operatorId } = await impersonate();
+    const ended = await post(path, { ...body, userId: operatorId }, other);
+    expect(ended.status, path).toBe(200);
+    expect(await personOf(cookie), path).toBeUndefined();
+    expect(
+      (await request("/api/directory/me", { headers: { cookie } })).status,
+      path,
+    ).toBe(401);
+  }
+
+  const offboarded = await impersonate();
+  // The person impersonated keeps the session they signed in to themselves.
+  const ownCookie = sessionCookie(
+    await signIn(offboarded.employee.email, "ImpersonatedPassword123!"),
+  )!;
+  const left = await post(
+    `/api/auth-management/users/${offboarded.operatorId}/offboard`,
+    { reason: "Left the company, case 12345" },
+    other,
+  );
+  expect(left.status).toBe(201);
+  expect(await personOf(offboarded.cookie)).toBeUndefined();
+  expect(await personOf(ownCookie)).toBe(offboarded.employeeId);
+
+  // An edit that keeps the role, and a refused one, end nothing.
+  const kept = await impersonate();
+  for (const [body, status] of [
+    [{ data: { name: "Renamed Operator" }, userId: kept.operatorId }, 200],
+    [{ data: { role: "user" }, userId: kept.operatorId }, 403],
+  ] as const) {
+    const cookie = status === 200 ? other : await adminCookie("admin");
+    const answered = await post("/api/auth/admin/update-user", body, cookie);
+    expect(answered.status).toBe(status);
+    expect(await personOf(kept.cookie)).toBe(kept.employeeId);
+  }
+});
+
+test("a person search ignores case and takes % and _ as written", async () => {
+  const cookie = await adminCookie("super-admin");
+  const sql = app.get<Database>(DATABASE).$client;
+  const tag = crypto.randomUUID().slice(0, 8);
+  const now = new Date();
+  for (const [name, email] of [
+    [`Zed_${tag} Person`, `zed_${tag}@tagaroa.test`],
+    [`ZedX${tag} Person`, `zedx${tag}@tagaroa.test`],
+  ])
+    await sql`insert into auth."user" (id, name, email, created_at, updated_at) values (${crypto.randomUUID()}, ${name}, ${email}, ${now}, ${now})`;
+  const found = async (field: "email" | "name", value: string) => {
+    const query = new URLSearchParams({
+      searchField: field,
+      searchOperator: "contains",
+      searchValue: value,
+    });
+    const answer = await request(`/api/auth/admin/list-users?${query}`, {
+      headers: { cookie },
+    });
+    const { total, users } = await answer.json();
+    expect(users).toHaveLength(total);
+    return users.map((user: { email: string }) => user.email).sort();
+  };
+
+  expect(await found("name", `zedx${tag} PERSON`)).toEqual([
+    `zedx${tag}@tagaroa.test`,
+  ]);
+  expect(await found("email", `ZEDX${tag}@`)).toEqual([
+    `zedx${tag}@tagaroa.test`,
+  ]);
+  expect(await found("email", `zed_${tag}@`)).toEqual([
+    `zed_${tag}@tagaroa.test`,
+  ]);
+  expect(await found("name", `zed%${tag}`)).toEqual([]);
+});

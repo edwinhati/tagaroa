@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 
 import { requestRecoveryBody } from "@repo/contracts/requests/auth-management";
 import { verifyPassword } from "better-auth/crypto";
-import { eq, type SQL } from "drizzle-orm";
+import { eq, or, type SQL } from "drizzle-orm";
 import { PgDialect, type PgTable } from "drizzle-orm/pg-core";
 
 import { type Database } from "../../platform/database/database.module";
@@ -362,15 +362,17 @@ describe("IdentityOperationsService.approveRecovery", () => {
         [
           [twoFactor, twoFactor.userId],
           [passkey, passkey.userId],
-          [session, session.userId],
+          [session, session.userId, session.impersonatedBy],
           [oauthRefreshToken, oauthRefreshToken.userId],
           [oauthAccessToken, oauthAccessToken.userId],
           [verification, verification.value],
         ] as const
-      ).map(([table, column]): Write => ({
+      ).map(([table, ...columns]): Write => ({
         kind: "delete",
         table,
-        where: predicate(eq(column, person.id)),
+        where: predicate(
+          or(...columns.map((column) => eq(column, person.id)))!,
+        ),
       })),
     );
     expect(f.writes[7]).toMatchObject({
@@ -452,17 +454,19 @@ describe("IdentityOperationsService offboarding", () => {
       },
       ...(
         [
-          [session, session.userId],
+          [session, session.userId, session.impersonatedBy],
           [oauthRefreshToken, oauthRefreshToken.userId],
           [oauthAccessToken, oauthAccessToken.userId],
           [verification, verification.value],
           [teamMember, teamMember.userId],
           [member, member.userId],
         ] as const
-      ).map(([table, column]): Write => ({
+      ).map(([table, ...columns]): Write => ({
         kind: "delete",
         table,
-        where: predicate(eq(column, person.id)),
+        where: predicate(
+          or(...columns.map((column) => eq(column, person.id)))!,
+        ),
       })),
     ]);
     expect(f.events).toEqual([

@@ -759,6 +759,49 @@ test(
 );
 
 test(
+  "a connection that fails leaves no terminal behind",
+  {
+    skip: (!ttyd || !tmuxBin) && "ttyd or tmux missing",
+    timeout: 20_000,
+  },
+  async () => {
+    // Cursor's CLI is missing, so the connection ends before ttyd is listening.
+    const bin = mkdtempSync(join(tmpdir(), "live-bridge-failed-"));
+    symlinkSync(ttyd, join(bin, "ttyd"));
+    symlinkSync(tmuxBin, join(bin, "tmux"));
+    const { child, listening } = startBridge(join(scripts, "live-bridge.mjs"), {
+      PATH: `${bin}:/usr/bin:/bin`,
+      IMPECCABLE_BRIDGE_TTYD: "1",
+    });
+    const session = `tagaroa-${child.pid}`;
+    const sessionLives = () =>
+      spawnSync(tmuxBin, ["has-session", "-t", session]).status === 0;
+    try {
+      const base = await listening;
+      const state = async () =>
+        (await (await fetch(`${base}/api/status`)).json()).state;
+      await fetch(`${base}/api/connect`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ app: "apps/admin", agent: "cursor" }),
+      });
+      for (let i = 0; i < 50 && (await state()).phase !== "idle"; i += 1)
+        await wait(50);
+      // Longer than ttyd takes to say where it listens.
+      await wait(1500);
+      const failed = await state();
+      assert.match(failed.error, /ENOENT/);
+      assert.equal(failed.terminal, null);
+      assert.equal(sessionLives(), false);
+    } finally {
+      await stop(child);
+      spawnSync(tmuxBin, ["kill-session", "-t", session]);
+      rmSync(bin, { recursive: true, force: true });
+    }
+  },
+);
+
+test(
   "bridge shows the agent in a ttyd terminal while the turn is running",
   {
     skip: (!ttyd || !existsSync(skill)) && "ttyd or impeccable skill missing",
