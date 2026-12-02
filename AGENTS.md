@@ -59,6 +59,13 @@ Each running frontend gets its own Live helper port, so `turbo run dev` can
 attach Live to several apps at once. A Live session still belongs to one app;
 open that app's route before selecting elements.
 
+`scripts/live-bridge.mjs` routes Live actions to a local coding agent and, when
+`ttyd` and `tmux` are installed, shows that agent in a writable terminal. Both
+answer this machine only: the bridge refuses non-loopback clients and foreign
+`Host`/`Origin` headers, and ttyd binds `127.0.0.1` with its origin check on.
+Keep it that way; the terminal is a shell as you. Its tests that need `ttyd`
+and `tmux` skip without them.
+
 UI implementation routes through skills: `animate` for new motion,
 `fixing-motion-performance` for janky motion, `better-accessibility` for keyboard, focus and
 ARIA work (dropdowns, menus, dialogs, custom widgets), `shadcn` for adding or changing `packages/ui` components. Load the matching skill

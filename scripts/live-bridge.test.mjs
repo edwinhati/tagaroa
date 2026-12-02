@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
+import { randomBytes } from "node:crypto";
 import { once } from "node:events";
 import {
   chmodSync,
@@ -13,7 +14,7 @@ import {
   symlinkSync,
   writeFileSync,
 } from "node:fs";
-import { get } from "node:http";
+import { get, request } from "node:http";
 import { networkInterfaces, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
@@ -666,6 +667,89 @@ test(
       assert.match(
         status.state.history.map((item) => item.message).join("\n"),
         /Dropped photo\.png/,
+      );
+    } finally {
+      await stop(child);
+      rmSync(bin, { recursive: true, force: true });
+    }
+  },
+);
+
+test(
+  "the agent terminal answers this machine only, and only its own page",
+  {
+    skip: (!ttyd || !tmuxBin) && "ttyd or tmux missing",
+    timeout: 20_000,
+  },
+  async (t) => {
+    const lan = Object.values(networkInterfaces())
+      .flat()
+      .find((entry) => entry && entry.family === "IPv4" && !entry.internal);
+    const bin = mkdtempSync(join(tmpdir(), "live-bridge-terminal-"));
+    writeFileSync(
+      join(bin, "claude"),
+      `#!${process.execPath}\nsetInterval(() => {}, 1 << 30);\n`,
+    );
+    chmodSync(join(bin, "claude"), 0o755);
+    const { child, listening } = startBridge(join(scripts, "live-bridge.mjs"), {
+      PATH: `${bin}:${process.env.PATH}`,
+      IMPECCABLE_BRIDGE_TTYD: "1",
+    });
+    try {
+      const base = await listening;
+      await fetch(`${base}/api/connect`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ app: "apps/admin", agent: "claude" }),
+      });
+      let terminal;
+      for (let i = 0; i < 50 && !terminal; i += 1) {
+        terminal = (await (await fetch(`${base}/api/status`)).json()).state
+          .terminal;
+        if (!terminal) await wait(100);
+      }
+      assert.ok(terminal, "the terminal did not start");
+      const { port } = new URL(terminal);
+      assert.equal((await fetch(terminal)).status, 200);
+
+      // A page elsewhere opening the terminal's socket is refused (ttyd hangs
+      // up on it); its own page is not.
+      const upgrade = (origin) =>
+        new Promise((done) => {
+          const req = request({
+            headers: {
+              Connection: "Upgrade",
+              Origin: origin,
+              "Sec-WebSocket-Key": randomBytes(16).toString("base64"),
+              "Sec-WebSocket-Protocol": "tty",
+              "Sec-WebSocket-Version": "13",
+              Upgrade: "websocket",
+            },
+            host: "127.0.0.1",
+            path: "/ws",
+            port,
+          });
+          req.on("upgrade", (_response, socket) => {
+            socket.destroy();
+            done(101);
+          });
+          req.on("response", (response) => {
+            response.resume();
+            done(response.statusCode);
+          });
+          req.on("error", () => done("refused"));
+          req.end();
+        });
+      assert.equal(await upgrade(`http://127.0.0.1:${port}`), 101);
+      assert.notEqual(await upgrade("http://evil.test"), 101);
+
+      if (!lan) {
+        t.diagnostic("no non-loopback address on this machine");
+        return;
+      }
+      await assert.rejects(
+        fetch(`http://${lan.address}:${port}/`),
+        "the terminal answered another machine",
       );
     } finally {
       await stop(child);
