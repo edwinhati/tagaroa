@@ -1,5 +1,13 @@
 # @apps/admin
 
+## 0.1.8
+
+### Patch Changes
+
+- abc2625: ISSUE-302: "Return to your account" now works even when that person still has a temporary password or no second factor, and its notice also shows in the back office and on the sign-in page.
+- 413a1da: ISSUE-301: Account settings offers to sign in again when the sign-in is more than 15 minutes old. Before, the Sessions tab and adding a passkey answered "Session is not fresh" with no way past it.
+- abc2625: ISSUE-302: The back office no longer shows a read that failed or is still loading as an answer of nothing: team rosters, a person's membership, business access, position and activity, and the People list's teams, attention, last-active times and summary say they could not be read. A filter that matches nobody no longer reads "No accounts yet".
+
 ## 0.1.7
 
 ### Patch Changes
