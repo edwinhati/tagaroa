@@ -976,3 +976,77 @@ describe("endBreakGlass", () => {
     expect(trail.record).not.toHaveBeenCalled();
   });
 });
+
+describe("refusals that write nothing", () => {
+  test("a grant to someone outside the subsidiary or team is refused, unwritten and unaudited", async () => {
+    for (const [overrides, message] of [
+      [
+        { isOrganizationMember: async () => false },
+        "not a member of this subsidiary",
+      ],
+      [{ isTeamMember: async () => false }, "not a member of this team"],
+    ] as const) {
+      const store = repository(overrides);
+      const trail = auditSpy();
+      const service = new AccessControlService(store.implementation, trail);
+
+      await expect(
+        service.grantAssignment(assignmentInput, actor(), NOW),
+      ).rejects.toThrow(message);
+      expect(store.granted).toHaveLength(0);
+      expect(trail.record).not.toHaveBeenCalled();
+    }
+  });
+
+  test("a subsidiary-wide grant does not ask whether the person is on a team", async () => {
+    const isTeamMember = mock<AccessControlRepository["isTeamMember"]>(
+      async () => false,
+    );
+    const store = repository({ isTeamMember });
+    const service = new AccessControlService(store.implementation, audit);
+
+    await service.grantAssignment(
+      { ...assignmentInput, scope: "subsidiary", teamId: null },
+      actor(),
+      NOW,
+    );
+
+    expect(isTeamMember).not.toHaveBeenCalled();
+    expect(store.granted).toHaveLength(1);
+  });
+
+  test("emergency access names a permission the catalog allows it for", async () => {
+    const store = repository();
+    const trail = auditSpy();
+    const service = new AccessControlService(store.implementation, trail);
+
+    await expect(
+      service.activateBreakGlass(
+        {
+          organizationId: "subsidiary-1",
+          permission: "domain:delete-everything",
+          reason: "Incident 42",
+          scope: "subsidiary",
+          teamId: null,
+        },
+        actor(),
+        NOW,
+      ),
+    ).rejects.toThrow("does not allow emergency access");
+    expect(store.elevations).toHaveLength(0);
+    expect(trail.record).not.toHaveBeenCalled();
+  });
+
+  test("a role with no permissions has no scope to be assigned at", async () => {
+    const createRole = mock<AccessControlRepository["createRole"]>(
+      async () => undefined,
+    );
+    const store = repository({ createRole });
+    const service = new AccessControlService(store.implementation, audit);
+
+    await expect(
+      service.createRole({ ...roleInput, permissions: [] }, actor(), NOW),
+    ).rejects.toThrow("do not share an assignable scope");
+    expect(createRole).not.toHaveBeenCalled();
+  });
+});
