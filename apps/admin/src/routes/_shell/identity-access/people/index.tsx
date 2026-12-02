@@ -87,18 +87,23 @@ function People() {
   const rows = useMemo(() => {
     const domainsByPerson = teamNamesByUser(directory.data);
     const healthByPerson = new Map(
-      (dashboard.data?.people ?? []).map((health) => [health.userId, health]),
+      dashboard.data?.people.map((health) => [health.userId, health]),
     );
 
     return (people.data?.people ?? []).map((person) => {
-      const teams = domainsByPerson[person.id] ?? [];
+      // Null until read: "no team" and "nothing needs attention" are answers.
+      const teams = directory.data ? (domainsByPerson[person.id] ?? []) : null;
       const health = healthByPerson.get(person.id);
 
       return {
         account: `${person.email} ${person.name}`,
-        access: `${person.role || "user"} ${teams.join(" ")}`,
-        attention: visibleAttention(health?.attention ?? []),
-        lastActiveAt: health?.lastActiveAt ?? null,
+        access: `${person.role || "user"} ${(teams ?? []).join(" ")}`,
+        attention: dashboard.data
+          ? visibleAttention(health?.attention ?? [])
+          : null,
+        lastActiveAt: dashboard.data
+          ? (health?.lastActiveAt ?? null)
+          : undefined,
         person,
         role: person.role || "user",
         standing: standingOf(person),
@@ -108,7 +113,7 @@ function People() {
   }, [dashboard.data, directory.data, people.data]);
 
   const matched = people.data?.total ?? 0;
-  const groupSize = dashboard.data?.counts.users ?? 0;
+  const groupSize = dashboard.data?.counts.users;
   const narrowed = Boolean(search.q || search.role) || slice !== "all";
 
   return (
@@ -138,7 +143,7 @@ function People() {
         />
       ) : people.isPending ? (
         <TableSkeleton />
-      ) : groupSize === 0 && matched === 0 ? (
+      ) : !narrowed && matched === 0 ? (
         <Nothing title="No accounts yet">
           {canIssueAccount
             ? "Issue the first account to add someone to Tagaroa."
@@ -146,10 +151,12 @@ function People() {
         </Nothing>
       ) : (
         <div className={COLLECTION}>
-          <PeopleSummary
-            health={dashboard.data?.people ?? []}
-            privileged={dashboard.data?.accessReview.total ?? 0}
-          />
+          {dashboard.data ? (
+            <PeopleSummary
+              health={dashboard.data.people}
+              privileged={dashboard.data.accessReview.total}
+            />
+          ) : null}
           <PeopleDataTable
             collection={collection}
             data={rows}

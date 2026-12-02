@@ -12,7 +12,7 @@ import { type Directory, directoryQueryOptions } from "../../lib/directory";
 import { type Person, everyPersonQueryOptions } from "../../lib/people";
 import { Mark, PANEL } from "../admin-surface";
 import { PositionDialog, PositionSummary } from "../person-admin";
-import { MutedLine, Row } from "./tab-row";
+import { MutedLine, Row, Unread } from "./tab-row";
 
 export function AccessTab({
   canEdit,
@@ -45,6 +45,7 @@ export function AccessTab({
   const teams = (directory.data?.teams ?? []).filter((team) =>
     team.memberIds.includes(person.id),
   );
+  const unplaced = directory.data !== undefined && subsidiaries.length === 0;
 
   return (
     <div className={PANEL}>
@@ -54,14 +55,16 @@ export function AccessTab({
             nativeButton={false}
             render={<Link to="/subsidiaries" />}
             size="sm"
-            variant={subsidiaries.length === 0 ? "default" : "outline"}
+            variant={unplaced ? "default" : "outline"}
           >
-            {subsidiaries.length === 0 ? "Add to a team" : "Manage membership"}
+            {unplaced ? "Add to a team" : "Manage membership"}
           </Button>
         }
         title="Membership"
       >
-        {subsidiaries.length === 0 ? (
+        {!directory.data ? (
+          <Unread error={directory.error} />
+        ) : subsidiaries.length === 0 ? (
           <MutedLine>
             No subsidiary or team. Teams decide which domains this person can
             open.
@@ -99,7 +102,9 @@ export function AccessTab({
         }
         title="Business access"
       >
-        {personAssignments.length === 0 ? (
+        {!assignments.data ? (
+          <Unread error={assignments.error} />
+        ) : personAssignments.length === 0 ? (
           <MutedLine>
             No business roles. Access needs both a membership and an assignment.
           </MutedLine>
@@ -129,13 +134,17 @@ export function AccessTab({
           Titles describe the hierarchy and never grant permissions.
         </MutedLine>
         <div className="mt-2">
-          <PositionSummary
-            canEdit={canEdit}
-            onEdit={setEditingPosition}
-            personId={person.id}
-            positions={directory.data?.positions ?? []}
-            subsidiaries={directory.data?.subsidiaries ?? []}
-          />
+          {directory.data ? (
+            <PositionSummary
+              canEdit={canEdit}
+              onEdit={setEditingPosition}
+              personId={person.id}
+              positions={directory.data.positions}
+              subsidiaries={directory.data.subsidiaries}
+            />
+          ) : (
+            <Unread error={directory.error} />
+          )}
         </div>
       </Row>
 

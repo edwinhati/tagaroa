@@ -1,14 +1,17 @@
 import { describe, expect, spyOn, test } from "bun:test";
 
 import { type Collection } from "@repo/contracts";
-import { CORE_URL } from "@repo/shell/urls";
+import { AUTH_URL, CORE_URL } from "@repo/shell/urls";
+import { toast } from "@repo/ui/components/toast";
 
 import {
   AdminApiError,
+  announce,
   coreMutationDocument,
   coreReadCollection,
   coreReadDocument,
   exhaustNested,
+  write,
 } from "./api";
 
 /** Answers every fetch with `response` and records what was asked. */
@@ -256,6 +259,102 @@ describe("coreMutationDocument", () => {
       });
     } finally {
       fetcher.mockRestore();
+    }
+  });
+});
+
+describe("write", () => {
+  test("a refusal better-auth resolves with is thrown, code and status kept", async () => {
+    const refused = await write(
+      async () => ({
+        data: null,
+        error: {
+          code: "SESSION_NOT_FRESH",
+          message: "Sign in again.",
+          status: 403,
+        },
+      }),
+      "It was not saved.",
+    ).catch((error: unknown) => error);
+
+    expect(refused).toBeInstanceOf(AdminApiError);
+    expect(refused).toMatchObject({
+      code: "SESSION_NOT_FRESH",
+      message: "Sign in again.",
+      status: 403,
+    });
+  });
+
+  test("a refusal with nothing to say gets the caller's sentence", async () => {
+    const refused = write(async () => ({ error: {} }), "It was not saved.");
+
+    expect(refused).rejects.toMatchObject({
+      code: undefined,
+      message: "It was not saved.",
+      status: 0,
+    });
+  });
+
+  test("an accepted write answers its data", async () => {
+    expect(
+      await write(async () => ({ data: "saved", error: null }), "Not saved."),
+    ).toBe("saved");
+  });
+});
+
+describe("announce.failed", () => {
+  const failed = (error: Error) => {
+    const added = spyOn(toast, "add").mockReturnValue("toast");
+    const previous = Object.getOwnPropertyDescriptor(globalThis, "window");
+    const visited: string[] = [];
+    Object.defineProperty(globalThis, "window", {
+      configurable: true,
+      value: {
+        location: {
+          assign: (url: URL) => visited.push(String(url)),
+          href: "http://admin.test/identity-access/people?q=ana",
+        },
+      },
+    });
+    try {
+      announce.failed(error);
+      return { toasts: added.mock.calls.map(([options]) => options), visited };
+    } finally {
+      added.mockRestore();
+      if (previous) Object.defineProperty(globalThis, "window", previous);
+      else Reflect.deleteProperty(globalThis, "window");
+    }
+  };
+
+  test("a stale sign-in goes to re-authenticate and back to this page", () => {
+    const { toasts, visited } = failed(
+      new AdminApiError("Sign in again.", "SESSION_NOT_FRESH", 403),
+    );
+
+    expect(toasts).toEqual([]);
+    expect(visited).toHaveLength(1);
+    const target = new URL(visited[0]!);
+    expect(target.origin).toBe(new URL(AUTH_URL).origin);
+    expect(target.pathname).toBe("/reauth");
+    expect(target.searchParams.get("redirect")).toBe(
+      "http://admin.test/identity-access/people?q=ana",
+    );
+  });
+
+  test("any other failure is said out loud and stays on the page", () => {
+    for (const error of [
+      new AdminApiError("Not allowed.", "ACCESS_DENIED", 403),
+      new Error("Not allowed."),
+    ]) {
+      const { toasts, visited } = failed(error);
+      expect(visited).toEqual([]);
+      expect(toasts).toEqual([
+        {
+          description: "Not allowed.",
+          title: "That did not happen",
+          type: "error",
+        },
+      ]);
     }
   });
 });

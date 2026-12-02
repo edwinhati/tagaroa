@@ -1,3 +1,5 @@
+import { ImpersonationNotice } from "@repo/shell/impersonation-notice";
+import { isImpersonating, operatorOf } from "@repo/shell/session-state";
 import { Spinner } from "@repo/ui/components/spinner";
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import { lazy, Suspense, useState } from "react";
@@ -41,9 +43,9 @@ export const Route = createFileRoute("/")({
     redirect: typeof search.redirect === "string" ? search.redirect : undefined,
   }),
   beforeLoad: async ({ context, search }) => {
-    const destination = signInDestination(
-      await context.queryClient.ensureQueryData(sessionQueryOptions),
-    );
+    const session =
+      await context.queryClient.ensureQueryData(sessionQueryOptions);
+    const destination = signInDestination(session);
     // Another app (NetBird) sent the person here to sign in; they go back there.
     const oauthQuery = signedOAuthQuery();
 
@@ -58,10 +60,26 @@ export const Route = createFileRoute("/")({
 
     // Someone who signed in earlier and left before choosing a password comes
     // back to the second step, with no memory of what they typed.
-    return { initialDestination: destination.to, oauthQuery };
+    return {
+      // The steps below are the person's to finish, so an operator acting as
+      // them is refused each one and needs the way back instead.
+      impersonated: isImpersonating(session) ? operatorOf(session) : undefined,
+      initialDestination: destination.to,
+      oauthQuery,
+    };
   },
-  component: SignIn,
+  component: SignInPage,
 });
+
+function SignInPage() {
+  const { impersonated } = Route.useRouteContext();
+  return (
+    <>
+      <SignIn />
+      {impersonated ? <ImpersonationNotice operator={impersonated} /> : null}
+    </>
+  );
+}
 
 /**
  * One page, two steps. An admin-issued password is replaced before the

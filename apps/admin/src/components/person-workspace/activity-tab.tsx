@@ -7,7 +7,7 @@ import { dashboardQueryOptions } from "../../lib/directory";
 import { eventAction } from "../../lib/identity-operations";
 import { type Person } from "../../lib/people";
 import { FIGURE, MONO, PANEL } from "../admin-surface";
-import { MutedLine, Row } from "./tab-row";
+import { MutedLine, Row, Unread } from "./tab-row";
 
 export function ActivityTab({ person }: { person: Person }) {
   const dashboard = useQuery(dashboardQueryOptions);
@@ -50,7 +50,9 @@ export function ActivityTab({ person }: { person: Person }) {
         }
         title="Recent activity"
       >
-        {recentEvents.length === 0 ? (
+        {!dashboard.data ? (
+          <Unread error={dashboard.error} />
+        ) : recentEvents.length === 0 ? (
           <MutedLine>No recent activity for this account.</MutedLine>
         ) : (
           <ul className="mt-1.5 flex flex-col">

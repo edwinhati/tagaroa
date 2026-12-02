@@ -84,7 +84,8 @@ context's `CONTEXT.md`, not here.
   accounts directly. Break-glass; see `docs/adr/0001-admin-managed-accounts.md`.
 - **Impersonation** — a super-admin signed in as another person, through Better Auth's admin
   plugin (`session.impersonatedBy`). The session may read and stop impersonating, nothing
-  else, and every workspace app shows a persistent notice while it lasts.
+  else. The workspace, its domains, the back office and the door's sign-in page show a
+  persistent notice while it lasts.
 
 All of the above are Better Auth concepts, persisted in the PostgreSQL `auth` schema
 (`servers/core/src/modules/auth/infrastructure/persistence/drizzle/schema.ts`). Do not rename

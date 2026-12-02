@@ -14,7 +14,7 @@ Default vocabulary: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-
 
 ### Domain docs
 
-Multi-context: a root `CONTEXT-MAP.md` points at one `CONTEXT.md` per workspace. See `docs/agents/domain.md`.
+Multi-context: a root `CONTEXT-MAP.md` names every workspace; a workspace has its own `CONTEXT.md` once it has terms to record. See `docs/agents/domain.md`.
 
 ### Changesets
 

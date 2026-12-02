@@ -145,9 +145,22 @@ export function SignInSummary({ person }: { person: Person }) {
           )}
         </SummaryFact>
         <SummaryFact label="Last active">
-          <span className={FIGURE}>
-            {health?.lastActiveAt ? relativeTime(health.lastActiveAt) : "Never"}
-          </span>
+          {dashboard.data ? (
+            <span className={FIGURE}>
+              {health?.lastActiveAt
+                ? relativeTime(health.lastActiveAt)
+                : "Never"}
+            </span>
+          ) : dashboard.isError ? (
+            <span
+              className="text-muted-foreground"
+              title={dashboard.error.message}
+            >
+              Unavailable
+            </span>
+          ) : (
+            <Skeleton className="h-3.5 w-10" />
+          )}
         </SummaryFact>
       </dl>
     </aside>

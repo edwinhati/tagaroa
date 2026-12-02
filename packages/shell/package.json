@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     "./domains": "./src/domains.ts",
+    "./impersonation-notice": "./src/impersonation-notice.tsx",
     "./auth-client": "./src/auth-client.ts",
     "./session": "./src/session.ts",
     "./shell": "./src/shell.tsx",

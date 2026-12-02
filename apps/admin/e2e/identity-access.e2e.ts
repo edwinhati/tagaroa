@@ -2207,3 +2207,167 @@ test("directory renames persist, team deletion clears membership and subsidiary 
     await sql.close();
   }
 });
+
+test("acting as another administrator shows the notice in the back office, and ends there", async ({
+  page,
+}) => {
+  const sql = new SQL(databaseUrl);
+  const [original] =
+    await sql`select role from auth."user" where email = ${operator.email}`;
+  const email = `acted-as-${crypto.randomUUID()}@tagaroa.test`;
+  const headers = { origin: adminOrigin };
+  let userId: string | undefined;
+  const actAs = async () =>
+    expect(
+      (
+        await page.request.post(
+          `${coreOrigin}/api/auth/admin/impersonate-user`,
+          { data: { userId }, headers },
+        )
+      ).ok(),
+    ).toBe(true);
+  const notice = page.getByText("Impersonating", { exact: true });
+  const stop = page.getByRole("button", {
+    name: "Stop impersonating and return to your account",
+  });
+  try {
+    await sql`update auth."user" set role = 'super-admin' where email = ${operator.email}`;
+    const created = await page.request.post(
+      `${coreOrigin}/api/auth/admin/create-user`,
+      {
+        data: {
+          email,
+          password: "ActedAsPassword123!",
+          name: "QA acted-as admin",
+          role: "admin",
+          data: { personalEmail: `personal.${email}` },
+        },
+        headers,
+      },
+    );
+    expect(created.ok()).toBe(true);
+    userId = (await created.json()).user.id;
+
+    // Still on a temporary password, so the workspace sends them to the door:
+    // its steps are refused to the operator, and the way back is offered.
+    await actAs();
+    await page.goto(`${E2E_ORIGINS.workspace}/`);
+    await expect(
+      page.getByRole("heading", { name: "Choose your password" }),
+    ).toBeVisible();
+    await expect(notice).toBeVisible();
+    const stopped = page.waitForResponse((response) =>
+      response.url().endsWith("/api/auth/admin/stop-impersonating"),
+    );
+    await stop.click();
+    expect((await stopped).ok()).toBe(true);
+    // Landed, so the next navigation does not race this one.
+    await expect(page).toHaveURL(`${E2E_ORIGINS.workspace}/`);
+    await expect(
+      page.getByRole("heading", { name: "Home", exact: true }),
+    ).toBeVisible();
+
+    await sql`update auth."user" set must_change_password = false, two_factor_enabled = true where id = ${userId}`;
+    await actAs();
+    await page.goto("/identity-access/people");
+    await expect(notice).toBeVisible();
+    const returned = page.waitForResponse((response) =>
+      response.url().endsWith("/api/auth/admin/stop-impersonating"),
+    );
+    await stop.click();
+    expect((await returned).ok()).toBe(true);
+    await expect(page).toHaveURL(`${E2E_ORIGINS.workspace}/`);
+    await expect(
+      page.getByRole("heading", { name: "Home", exact: true }),
+    ).toBeVisible();
+    await expect(notice).toHaveCount(0);
+  } finally {
+    if (userId) await sql`delete from auth."user" where id = ${userId}`;
+    await sql`update auth."user" set role = ${original.role} where email = ${operator.email}`;
+    await sql.close();
+  }
+});
+
+test("a read that fails is never shown as an answer of nothing", async ({
+  page,
+  isMobile,
+}) => {
+  // Three pages whose failing reads are each retried before they are reported.
+  test.setTimeout(120_000);
+  const sql = new SQL(databaseUrl);
+  const organizationId = crypto.randomUUID();
+  const unavailable = (path: string) =>
+    page.route(path, (route) =>
+      route.fulfill({
+        status: 503,
+        contentType: "application/json",
+        body: JSON.stringify({ message: "QA unavailable" }),
+      }),
+    );
+  // A failed read is retried before it is reported.
+  const slow = { timeout: 20_000 };
+  try {
+    await sql`insert into auth.organization (id, name, slug, created_at) values (${organizationId}, 'QA unread roster', ${organizationId}, now())`;
+    await sql`insert into auth.team (id, name, organization_id, created_at) values (${organizationId}, 'QA unread team', ${organizationId}, now())`;
+
+    await unavailable("**/api/auth/admin/list-users**");
+    await page.goto(`/subsidiaries?id=${organizationId}`);
+    await expect(
+      page.getByText("The group could not be loaded", { exact: true }),
+    ).toBeVisible(slow);
+    await expect(page.getByText("Nobody here yet.")).toHaveCount(0);
+    await page.unroute("**/api/auth/admin/list-users**");
+    await page.getByRole("button", { name: "Try again", exact: true }).click();
+    await expect(
+      page
+        .getByRole("region", { name: "QA unread team" })
+        .getByText("Nobody here yet."),
+    ).toBeVisible();
+
+    await unavailable("**/api/directory?**");
+    await unavailable("**/api/directory/dashboard**");
+    await unavailable("**/api/access-control/assignments");
+    const [person] =
+      await sql`select id from auth."user" where email = ${operator.email}`;
+    await page.goto(`/identity-access/people/${person.id}`);
+    const main = page.getByRole("main");
+    await expect(
+      main.getByText("Could not read the group.", { exact: true }),
+    ).toHaveCount(2, slow);
+    await expect(
+      main.getByText("Could not read access assignments.", { exact: true }),
+    ).toBeVisible(slow);
+    await expect(main.getByText(/^No subsidiary or team/)).toHaveCount(0);
+    await expect(main.getByText(/^No business roles/)).toHaveCount(0);
+    await expect(main.getByText("No position recorded.")).toHaveCount(0);
+    await expect(
+      main.getByTitle("Could not read authentication activity."),
+    ).toHaveText("Unavailable", slow);
+    await page.getByRole("tab", { name: "Activity", exact: true }).click();
+    await expect(
+      main.getByText("Could not read authentication activity."),
+    ).toBeVisible(slow);
+
+    await page.goto(
+      `/identity-access/people?q=${encodeURIComponent(operator.email)}`,
+    );
+    await expect(
+      page.getByRole("button", { name: `Actions for ${operator.email}` }),
+    ).toBeVisible();
+    await expect(main.getByText("active this week")).toHaveCount(0);
+    if (!isMobile) {
+      await expect(main.getByText("No team", { exact: true })).toHaveCount(0);
+      await expect(main.getByText("Never", { exact: true })).toHaveCount(0);
+      await expect(main.getByText("None", { exact: true })).toHaveCount(0);
+    }
+    // A filter nothing fits is not an empty group.
+    await page.goto(`/identity-access/people?q=nobody-${organizationId}`);
+    await expect(
+      main.getByText("No accounts match that filter.").first(),
+    ).toBeAttached();
+    await expect(main.getByText("No accounts yet")).toHaveCount(0);
+  } finally {
+    await sql`delete from auth.organization where id = ${organizationId}`;
+    await sql.close();
+  }
+});

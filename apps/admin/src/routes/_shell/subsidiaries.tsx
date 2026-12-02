@@ -71,23 +71,30 @@ function Subsidiaries() {
       }
       title={shown?.name ?? "Subsidiaries"}
     >
-      {directory.isPending ? (
+      {directory.isPending || people.isPending ? (
         <div className="gap-3 flex flex-col">
           <Skeleton className="h-6 w-40" />
           <Skeleton className="h-24" />
         </div>
-      ) : shown ? (
+      ) : shown && people.data ? (
         <TeamList
           canManage={canManage}
           directory={directory.data}
           organizationId={shown.id}
-          people={people.data ?? []}
+          people={people.data}
           subsidiaryMemberIds={shown.memberIds}
         />
-      ) : directory.isError ? (
+      ) : directory.isError || people.isError ? (
+        // A roster nobody could read must not show as an empty team.
         <Failed
-          error={directory.error}
-          onRetry={() => void directory.refetch()}
+          error={
+            directory.error ??
+            people.error ?? { message: "Could not read the group." }
+          }
+          onRetry={() => {
+            void directory.refetch();
+            void people.refetch();
+          }}
           what="group"
         />
       ) : (

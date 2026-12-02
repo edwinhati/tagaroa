@@ -42,13 +42,18 @@ const peopleRoute = getRouteApi("/_shell/identity-access/people/");
 type PersonTableRow = {
   account: string;
   access: string;
-  attention: VisibleAttentionKind[];
-  lastActiveAt: string | Date | null;
+  /** Null, like `teams`, until the read that answers it has. */
+  attention: VisibleAttentionKind[] | null;
+  /** Null when they never were; undefined until it is read. */
+  lastActiveAt: string | Date | null | undefined;
   person: Person;
   role: string;
   standing: ReturnType<typeof standingOf>;
-  teams: string[];
+  teams: string[] | null;
 };
+
+const teamsLabel = (teams: string[] | null) =>
+  teams ? teams.join(", ") || "No team" : "—";
 
 const columnHelper = createDataTableColumnHelper<PersonTableRow>();
 
@@ -81,7 +86,7 @@ const columns = columnHelper.columns([
             ) : null}
           </span>
           <span className="sm:hidden sr-only">
-            {[role, standing, ...teams].join(", ")}
+            {[role, standing, ...(teams ?? [])].join(", ")}
           </span>
         </PersonDetailsButton>
       );
@@ -97,9 +102,7 @@ const columns = columnHelper.columns([
           {primaryRoleLabel(row.original.role)}
         </p>
         <p className="mt-0.5 truncate text-[12.5px] text-muted-foreground">
-          {row.original.teams.length > 0
-            ? row.original.teams.join(", ")
-            : "No team"}
+          {teamsLabel(row.original.teams)}
         </p>
       </div>
     ),
@@ -108,7 +111,7 @@ const columns = columnHelper.columns([
     header: () => <span>Last active</span>,
     cell: ({ getValue }) => (
       <span className={`${FIGURE} text-muted-foreground`}>
-        {getValue() ? relativeTime(getValue() as string | Date) : "Never"}
+        {getValue() === null ? "Never" : relativeTime(getValue())}
       </span>
     ),
   }),
@@ -126,8 +129,12 @@ function AttentionState({ row }: { row: PersonTableRow }) {
   if (row.standing === "suspended") {
     return <Mark label="Suspended" tone="bad" />;
   }
-  if (row.attention.length === 0) {
-    return <span className="text-[12.5px] text-muted-foreground">None</span>;
+  if (!row.attention?.length) {
+    return (
+      <span className="text-[12.5px] text-muted-foreground">
+        {row.attention ? "None" : "—"}
+      </span>
+    );
   }
 
   const visible = row.attention.slice(0, 2);
@@ -167,7 +174,8 @@ export function PeopleDataTable({
 }: {
   collection: ReturnType<typeof useCollectionSearch<PeopleSearch>>;
   data: PersonTableRow[];
-  groupSize: number;
+  /** Everybody, once it is known. */
+  groupSize: number | undefined;
   matched: number;
   narrowed: boolean;
   role: string | null;
@@ -273,8 +281,7 @@ export function PeopleDataTable({
                 {row.person.email}
               </p>
               <p className="mt-2 text-xs text-muted-foreground">
-                {primaryRoleLabel(row.role)} ·{" "}
-                {row.teams.length ? row.teams.join(", ") : "No team"}
+                {primaryRoleLabel(row.role)} · {teamsLabel(row.teams)}
               </p>
             </div>
             <PersonActions person={row.person} />
@@ -285,7 +292,7 @@ export function PeopleDataTable({
       <DataTablePagination
         pageSizes={PAGE_SIZES}
         countLabel={
-          narrowed
+          narrowed && groupSize !== undefined
             ? `${matched} of ${groupSize} accounts`
             : `${matched} accounts`
         }

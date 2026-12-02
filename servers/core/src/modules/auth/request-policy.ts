@@ -338,6 +338,9 @@ const refuseImpersonatedAccountWrite = createAuthMiddleware(async (ctx) => {
 
 const enforceAdminPolicy = createAuthMiddleware(async (ctx) => {
   if (!ctx.path.startsWith("/admin/")) return;
+  // The way back out: the target's temporary password or missing MFA, judged
+  // below, must not hold the operator in their account.
+  if (ctx.path === "/admin/stop-impersonating") return;
 
   const session = await requestSession(ctx);
   if (!session) return;
@@ -396,7 +399,8 @@ const enforceAdminPolicy = createAuthMiddleware(async (ctx) => {
 
   // An edit may change only one of the two addresses: the other is the stored
   // one, so a lone `personalEmail` equal to the sign-in address (or the
-  // reverse) is refused as an edit setting both would be.
+  // reverse) is refused as an edit setting both would be. A null personal
+  // address clears it, so there is then nothing to compare.
   const edited = asObject(asObject(ctx.body)?.data);
   if (
     ctx.path === "/admin/update-user" &&
@@ -404,7 +408,9 @@ const enforceAdminPolicy = createAuthMiddleware(async (ctx) => {
     ("email" in edited || "personalEmail" in edited) &&
     sameAddress(
       edited.email ?? target.email,
-      edited.personalEmail ?? asObject(target)?.personalEmail,
+      edited.personalEmail === undefined
+        ? asObject(target)?.personalEmail
+        : edited.personalEmail,
     )
   ) {
     refusePersonalIsWorkspace();
