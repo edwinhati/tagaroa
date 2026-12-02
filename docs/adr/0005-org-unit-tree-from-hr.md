@@ -37,9 +37,18 @@ shallower than three levels still fits.
 - **The holding company is a subsidiary.** Units need a subsidiary, so the holding company
   is registered as one. Every Frappe Company then maps to one subsidiary in the same way.
 - **HR places people.** An Employee's company and department set their subsidiary and unit
-  membership when they join. A change of either moves them: the old unit membership, and
-  every business grant scoped to that unit, is removed and the new membership added,
-  audited as from Frappe HR. A transfer only moves membership, never adds a grant.
+  membership when they join. A change of either moves them, audited as from Frappe HR:
+  a new department leaves the old unit; a new company leaves the old subsidiary and every
+  unit in it. Only where HR last placed them is left, so a membership an administrator
+  added by hand stays. Grants on what was left lapse with the membership, as they do when
+  an administrator removes someone, and the admin console shows them as lapsed. A transfer
+  never adds a grant. Suspended and privileged accounts are never placed.
+- **Mappings.** `hr.company_subsidiary` names the subsidiary for each synced Frappe Company;
+  a company without a row is not synced at all. `hr.department_unit` links each Frappe
+  Department to its unit: the sync adds a row for each unit it creates, and an
+  administrator adds one to match an existing team before the first sync.
+- **Units are never deleted by the sync.** A department that disappears or is disabled in
+  Frappe keeps its unit, because deleting a unit drops its members.
 - **Unchanged from ADR 0004:** business roles and privileged accounts stay manual. Branch
   is not synced; nothing in Tagaroa depends on where a person works.
 - **Today's teams** become top-level units of kind `team` under their subsidiary. An
@@ -55,6 +64,10 @@ shallower than three levels still fits.
 - Deleting a unit makes its children top-level units, so access granted above the deleted
   unit stops reaching them until they are placed again. It never widens access.
 - Who edits Department and Employee in Frappe now also decides unit membership. A wrong
-  department removes a person's grants on their old unit at the next sync.
+  department takes a person out of their old unit at the next sync, and their grants there
+  lapse until they are placed back.
+- A department created in Frappe since the last hourly pass has no unit yet. A webhook
+  for someone moved into it takes them out of their old unit and places them in the
+  subsidiary only; the next pass creates the unit and completes the move.
 - Built in stages under ISSUE-282: the tree and its access rules first, then the Frappe
   sync and transfers, then the admin console's tree.

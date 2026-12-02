@@ -1,0 +1,109 @@
+import { expect, spyOn, test } from "bun:test";
+
+import { Logger } from "@nestjs/common";
+
+import type { OrgStructure } from "../../../auth/org-structure.facade";
+import type { Department } from "../../domain/employee";
+import type { EmployeeLinkRepository } from "../../domain/repositories/employee-link.repository";
+import type { EmployeeSource } from "../../domain/repositories/employee-source.port";
+import { SyncDepartmentsUseCase } from "./sync-departments.use-case";
+
+const department = (
+  name: string,
+  parent: string | null,
+  company: string | null = "Tagaroa Cloud",
+): Department => ({ company, displayName: name, name, parent });
+
+/** Units held in memory: id → name, subsidiary and parent. */
+const world = (departments: Department[], linked: [string, string][] = []) => {
+  const units = new Map<
+    string,
+    { name: string; organizationId: string; parentId: string | null }
+  >();
+  const links = new Map(linked);
+  for (const [, id] of linked)
+    units.set(id, { name: id, organizationId: "org-cloud", parentId: null });
+  const org: OrgStructure = {
+    place: async () => {},
+    async saveUnit({ id, name, organizationId, parentId }) {
+      if (parentId === "unit-refused") throw new Error("would close a loop");
+      const key = id ?? `unit-${units.size + 1}`;
+      units.set(key, { name, organizationId, parentId });
+      return key;
+    },
+  };
+  const repository = {
+    linkUnit: async (name: string, id: string) => void links.set(name, id),
+    subsidiaries: async () => new Map([["Tagaroa Cloud", "org-cloud"]]),
+    unitFor: async (name: string) => links.get(name) ?? null,
+  } as unknown as EmployeeLinkRepository;
+  const source = {
+    departments: async () => departments,
+  } as unknown as EmployeeSource;
+  return {
+    links,
+    sync: new SyncDepartmentsUseCase(source, repository, org),
+    units,
+  };
+};
+
+const unitOf = ({ links, units }: ReturnType<typeof world>, name: string) =>
+  units.get(links.get(name)!);
+
+test("the tree is copied whatever order Frappe lists it in", async () => {
+  const synced = world([
+    department("Platform", "Engineering"),
+    department("Engineering", "All Departments"),
+    department("All Departments", null, null),
+  ]);
+
+  await synced.sync.execute();
+
+  expect(unitOf(synced, "Engineering")).toEqual({
+    name: "Engineering",
+    organizationId: "org-cloud",
+    parentId: null,
+  });
+  expect(unitOf(synced, "Platform")?.parentId).toBe(
+    synced.links.get("Engineering"),
+  );
+  // Frappe's root has no company, so it is no unit.
+  expect(synced.links.has("All Departments")).toBe(false);
+});
+
+test("a department matched to an existing team updates that team, not a new one", async () => {
+  const synced = world([department("Sales", null)], [["Sales", "team-old"]]);
+
+  await synced.sync.execute();
+
+  expect(synced.units.size).toBe(1);
+  expect(synced.units.get("team-old")?.name).toBe("Sales");
+});
+
+test("a company that is not synced makes no units", async () => {
+  const synced = world([department("Ops", null, "Elsewhere Ltd")]);
+
+  await synced.sync.execute();
+
+  expect(synced.units.size).toBe(0);
+});
+
+test("a refused parent is logged and the rest still sync", async () => {
+  const synced = world(
+    [
+      department("Refused", null),
+      department("Loop", "Refused"),
+      department("Fine", null),
+    ],
+    [["Refused", "unit-refused"]],
+  );
+  const warn = spyOn(Logger.prototype, "warn").mockImplementation(() => {});
+
+  try {
+    await synced.sync.execute();
+    expect(warn).toHaveBeenCalledWith("Loop: would close a loop");
+    expect(unitOf(synced, "Fine")).toBeDefined();
+  } finally {
+    warn.mockRestore();
+  }
+});

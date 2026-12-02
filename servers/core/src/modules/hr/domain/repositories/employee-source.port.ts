@@ -1,4 +1,4 @@
-import type { Employee } from "../employee";
+import type { Department, Employee } from "../employee";
 
 export const EMPLOYEE_SOURCE = Symbol("EMPLOYEE_SOURCE");
 
@@ -7,4 +7,5 @@ export interface EmployeeSource {
   /** Undefined when the record does not exist (or no longer does). */
   employee(name: string): Promise<Employee | undefined>;
   employees(): Promise<Employee[]>;
+  departments(): Promise<Department[]>;
 }

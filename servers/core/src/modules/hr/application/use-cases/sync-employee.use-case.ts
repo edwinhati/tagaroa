@@ -5,6 +5,10 @@ import {
   type AccountLifecycle,
   type AccountState,
 } from "../../../auth/account-lifecycle.facade";
+import {
+  ORG_STRUCTURE,
+  type OrgStructure,
+} from "../../../auth/org-structure.facade";
 import { type Action, decide, type Employee } from "../../domain/employee";
 import {
   EMPLOYEE_LINKS,
@@ -46,6 +50,7 @@ export class SyncEmployeeUseCase {
     @Inject(EMPLOYEE_SOURCE) private readonly source: EmployeeSource,
     @Inject(EMPLOYEE_LINKS) private readonly links: EmployeeLinkRepository,
     @Inject(ACCOUNT_LIFECYCLE) private readonly accounts: AccountLifecycle,
+    @Inject(ORG_STRUCTURE) private readonly org: OrgStructure,
   ) {}
 
   /**
@@ -88,8 +93,41 @@ export class SyncEmployeeUseCase {
             ? `, relieved ${employee.relievingDate}`
             : ""),
       );
-    if (action.kind === "issue") await this.issue(employee);
+    const accountId =
+      action.kind === "issue" ? await this.issue(employee) : found?.id;
+    if (
+      employee.status === "Active" &&
+      accountId &&
+      !found?.banned &&
+      !found?.privileged
+    )
+      await this.place(employee, accountId);
     return action;
+  }
+
+  /**
+   * Company and department → subsidiary and unit (ADR 0005). A company that is not
+   * synced leaves the person where they are. A move leaves only where HR last put
+   * them; memberships an administrator added by hand stay.
+   */
+  private async place(employee: Employee, userId: string): Promise<void> {
+    const organizationId =
+      employee.company &&
+      (await this.links.subsidiaries()).get(employee.company);
+    if (!organizationId) return;
+    const teamId = employee.department
+      ? await this.links.unitFor(employee.department)
+      : null;
+    const from = await this.links.placement(employee.name);
+    if (from?.organizationId === organizationId && from.teamId === teamId)
+      return;
+    await this.org.place(
+      userId,
+      { organizationId, teamId },
+      from,
+      `${SOURCE} ${employee.name}`,
+    );
+    await this.links.setPlacement(employee.name, { organizationId, teamId });
   }
 
   private skip(employee: Employee, reason: string): Action {
@@ -114,7 +152,7 @@ export class SyncEmployeeUseCase {
     return holder;
   }
 
-  private async issue(employee: Employee): Promise<void> {
+  private async issue(employee: Employee): Promise<string> {
     const email = employee.companyEmail!;
     const issued = await this.accounts.issue({
       email,
@@ -128,5 +166,6 @@ export class SyncEmployeeUseCase {
       this.logger.warn(
         `${employee.name}: account issued but onboarding was not queued; reissue the password`,
       );
+    return issued.id;
   }
 }

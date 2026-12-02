@@ -1,7 +1,7 @@
 import { asObject } from "@repo/contracts";
 
 import { hmacMatches } from "../../../../platform/http/signed-webhook";
-import type { Employee } from "../../domain/employee";
+import type { Department, Employee } from "../../domain/employee";
 import type { EmployeeSource } from "../../domain/repositories/employee-source.port";
 
 export interface FrappeOptions {
@@ -59,6 +59,20 @@ export const toEmployee = (value: unknown): Employee | undefined => {
     personalEmail: text(record.personal_email),
     relievingDate: text(record.relieving_date),
     status,
+    company: text(record.company),
+    department: text(record.department),
+  };
+};
+
+export const toDepartment = (value: unknown): Department | undefined => {
+  const record = asObject(value);
+  const name = text(record?.name);
+  if (!record || !name) return undefined;
+  return {
+    company: text(record.company),
+    displayName: text(record.department_name) ?? name,
+    name,
+    parent: text(record.parent_department),
   };
 };
 
@@ -69,6 +83,14 @@ const FIELDS = [
   "company_email",
   "personal_email",
   "relieving_date",
+  "company",
+  "department",
+];
+const DEPARTMENT_FIELDS = [
+  "name",
+  "department_name",
+  "company",
+  "parent_department",
 ];
 const PAGE = 500;
 
@@ -89,6 +111,35 @@ export const frappeEmployees = (options: FrappeOptions): EmployeeSource => {
     return asObject(await response.json())?.data;
   };
 
+  const list = async <T>(
+    doctype: string,
+    fields: string[],
+    parse: (row: unknown) => T | undefined,
+  ): Promise<T[]> => {
+    const all: T[] = [];
+    for (let start = 0; ; start += PAGE) {
+      const query = new URLSearchParams({
+        fields: JSON.stringify(fields),
+        limit_page_length: String(PAGE),
+        limit_start: String(start),
+        order_by: "name asc",
+      });
+      const page = await get(`/api/resource/${doctype}?${query}`);
+      // A missing list (a 404, or a 200 with no `data`) must fail the pass:
+      // read as "nobody works here", the reconcile would act on nobody.
+      if (!Array.isArray(page))
+        throw new Error(
+          `Frappe returned no ${doctype.toLowerCase()} list from ${start}`,
+        );
+      for (const row of page) {
+        const item = parse(row);
+        if (item) all.push(item);
+      }
+      if (page.length < PAGE) break;
+    }
+    return all;
+  };
+
   return {
     employee: async (name: string): Promise<Employee | undefined> =>
       // Frappe 16 routes a document at a trailing slash; without it the
@@ -97,27 +148,7 @@ export const frappeEmployees = (options: FrappeOptions): EmployeeSource => {
         await get(`/api/resource/Employee/${encodeURIComponent(name)}/`),
       ),
 
-    async employees(): Promise<Employee[]> {
-      const all: Employee[] = [];
-      for (let start = 0; ; start += PAGE) {
-        const query = new URLSearchParams({
-          fields: JSON.stringify(FIELDS),
-          limit_page_length: String(PAGE),
-          limit_start: String(start),
-          order_by: "name asc",
-        });
-        const page = await get(`/api/resource/Employee?${query}`);
-        // A missing list (a 404, or a 200 with no `data`) must fail the pass:
-        // read as "nobody works here", the reconcile would act on nobody.
-        if (!Array.isArray(page))
-          throw new Error(`Frappe returned no employee list from ${start}`);
-        for (const row of page) {
-          const employee = toEmployee(row);
-          if (employee) all.push(employee);
-        }
-        if (page.length < PAGE) break;
-      }
-      return all;
-    },
+    employees: () => list("Employee", FIELDS, toEmployee),
+    departments: () => list("Department", DEPARTMENT_FIELDS, toDepartment),
   };
 };

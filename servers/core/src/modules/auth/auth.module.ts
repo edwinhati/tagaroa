@@ -22,6 +22,7 @@ import {
   AuthPersistenceModule,
 } from "./infrastructure/persistence/auth.persistence.module";
 import { OnboardingHook } from "./onboarding.hook";
+import { ORG_STRUCTURE, OrgStructureFacade } from "./org-structure.facade";
 
 @Module({
   controllers: [AuthManagementController],
@@ -85,7 +86,8 @@ import { OnboardingHook } from "./onboarding.hook";
     OnboardingHook,
     IdentityOperationsService,
     { provide: ACCOUNT_LIFECYCLE, useClass: AccountLifecycleFacade },
+    { provide: ORG_STRUCTURE, useClass: OrgStructureFacade },
   ],
-  exports: [ACCOUNT_LIFECYCLE],
+  exports: [ACCOUNT_LIFECYCLE, ORG_STRUCTURE],
 })
 export class AuthModule {}

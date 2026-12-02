@@ -4,6 +4,10 @@ import type {
   AccountLifecycle,
   AccountState,
 } from "../../../auth/account-lifecycle.facade";
+import type {
+  OrgStructure,
+  Placement,
+} from "../../../auth/org-structure.facade";
 import type { Employee } from "../../domain/employee";
 import type { EmployeeLinkRepository } from "../../domain/repositories/employee-link.repository";
 import type { EmployeeSource } from "../../domain/repositories/employee-source.port";
@@ -15,6 +19,8 @@ const ada: Employee = {
   displayName: "Ada Lovelace",
   name: "HR-EMP-00001",
   personalEmail: "ada@home.example",
+  company: null,
+  department: null,
   relievingDate: null,
   status: "Active",
 };
@@ -43,13 +49,29 @@ const world = (records: Employee[] = [ada]) => {
       retired.push(id);
     },
   };
+  const placements = new Map<string, Placement>();
+  const moves: { userId: string; to: Placement; from: Placement | null }[] = [];
   const linkRepository: EmployeeLinkRepository = {
     accountFor: async (employee) => links.get(employee) ?? null,
     employeeFor: async (accountId) =>
       [...links].find(([, id]) => id === accountId)?.[0] ?? null,
     link: async (employee, accountId) => void links.set(employee, accountId),
+    linkUnit: async () => {},
+    placement: async (employee) => placements.get(employee) ?? null,
+    setPlacement: async (employee, placement) =>
+      void placements.set(employee, placement),
+    subsidiaries: async () => new Map([["Tagaroa Cloud", "org-cloud"]]),
+    unitFor: async (department) =>
+      ({ "Platform - TC": "unit-platform", "Sales - TC": "unit-sales" })[
+        department
+      ] ?? null,
+  };
+  const org: OrgStructure = {
+    place: async (userId, to, from) => void moves.push({ from, to, userId }),
+    saveUnit: async () => "unit",
   };
   const source: EmployeeSource = {
+    departments: async () => [],
     employee: async (name) => records.find((record) => record.name === name),
     employees: async () => records,
   };
@@ -60,9 +82,11 @@ const world = (records: Employee[] = [ada]) => {
     links,
     lifecycle,
     linkRepository,
+    moves,
+    placements,
     source,
     retired,
-    sync: new SyncEmployeeUseCase(source, linkRepository, lifecycle),
+    sync: new SyncEmployeeUseCase(source, linkRepository, lifecycle, org),
   };
 };
 
@@ -286,4 +310,74 @@ test("issuance forwards onboarding details and links even when onboarding was no
     source: `Frappe HR ${ada.name}`,
   });
   expect(links.get(ada.name)).toBe("new-user");
+});
+
+const placed: Employee = {
+  ...ada,
+  company: "Tagaroa Cloud",
+  department: "Platform - TC",
+};
+
+test("a joiner is placed in their company's subsidiary and department's unit", async () => {
+  const { moves, placements, sync } = world();
+
+  await sync.execute(placed, today);
+
+  expect(moves).toEqual([
+    {
+      from: null,
+      to: { organizationId: "org-cloud", teamId: "unit-platform" },
+      userId: "user-1",
+    },
+  ]);
+  expect(placements.get(ada.name)?.teamId).toBe("unit-platform");
+});
+
+test("a transfer moves the person from where HR last placed them", async () => {
+  const { moves, sync } = world();
+  await sync.execute(placed, today);
+
+  await sync.execute({ ...placed, department: "Sales - TC" }, today);
+
+  expect(moves.at(-1)).toEqual({
+    from: { organizationId: "org-cloud", teamId: "unit-platform" },
+    to: { organizationId: "org-cloud", teamId: "unit-sales" },
+    userId: "user-1",
+  });
+});
+
+test("an unchanged placement is not applied again", async () => {
+  const { moves, sync } = world();
+  await sync.execute(placed, today);
+  await sync.execute(placed, today);
+
+  expect(moves).toHaveLength(1);
+});
+
+test("a company that is not synced places the person nowhere", async () => {
+  const { moves, sync } = world();
+
+  await sync.execute({ ...placed, company: "Elsewhere Ltd" }, today);
+
+  expect(moves).toEqual([]);
+});
+
+test("a suspended or privileged account is never placed", async () => {
+  const { accounts, links, moves, sync } = world();
+  accounts.set("held", {
+    banned: true,
+    email: "ada@tagaroa.example",
+    id: "held",
+    privileged: false,
+  });
+  links.set(ada.name, "held");
+  await sync.execute(placed, today);
+  accounts.set("held", {
+    ...accounts.get("held")!,
+    banned: false,
+    privileged: true,
+  });
+  await sync.execute(placed, today);
+
+  expect(moves).toEqual([]);
 });
