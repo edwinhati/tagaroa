@@ -566,6 +566,8 @@ test("an impersonated session cannot write to the person's own account", async (
     body: "{}",
   });
   expect(signedOut.status).toBe(200);
+  const ended = await request("/api/auth/get-session", { headers: { cookie } });
+  expect(await ended.json()).toBeNull();
 });
 
 const impersonate = async (userId: string): Promise<string> => {
@@ -578,7 +580,7 @@ const impersonate = async (userId: string): Promise<string> => {
   return impersonationCookie(impersonated);
 };
 
-test("an impersonated session can sign out, or sign in as someone else", async () => {
+test("an impersonated session can sign in as someone else", async () => {
   const employee = await issueAccount("issued-password-12");
   const targetId = await sessionUserId(await adminCookie("user", false));
   const signedIn = await request("/api/auth/sign-in/email", {
@@ -588,16 +590,6 @@ test("an impersonated session can sign out, or sign in as someone else", async (
   });
   expect(signedIn.status).toBe(200);
   expect((await signedIn.json()).user.email).toBe(employee.email);
-
-  const cookie = await impersonate(targetId);
-  const signedOut = await request("/api/auth/sign-out", {
-    method: "POST",
-    headers: { cookie },
-    body: "{}",
-  });
-  expect(signedOut.status).toBe(200);
-  const ended = await request("/api/auth/get-session", { headers: { cookie } });
-  expect(await ended.json()).toBeNull();
 });
 
 test("impersonation ends whatever its target still has to set up", async () => {

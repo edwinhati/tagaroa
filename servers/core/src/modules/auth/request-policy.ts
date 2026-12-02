@@ -235,9 +235,8 @@ const containsPrivilegedRole = (role: unknown): boolean =>
 /**
  * What an impersonated session may still reach: reads, and the way back out.
  * It acts as its target with the target's MFA state and a fresh `createdAt`, so
- * every other write would be recorded as the impersonated person, and a passkey
- * registered through it would outlive it. Kept as an allowlist so a new Better
- * Auth endpoint is refused until it is judged.
+ * every other write would be recorded as the impersonated person. Kept as an
+ * allowlist so a new Better Auth endpoint is refused until it is judged.
  */
 const IMPERSONATION_ADMIN_ROUTES = new Set([
   "/admin/stop-impersonating",
