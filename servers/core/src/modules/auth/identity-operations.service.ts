@@ -305,11 +305,13 @@ export class IdentityOperationsService {
             eq(account.providerId, "credential"),
           ),
         );
+      // First, as in `retire`: a waiting sign-in must not finish after the
+      // sessions below are gone.
+      await tx.delete(verification).where(eq(verification.value, person.id));
       await tx.delete(twoFactor).where(eq(twoFactor.userId, person.id));
       await tx.delete(passkey).where(eq(passkey.userId, person.id));
       await endSessions(tx, person.id);
       await endAppGrants(tx, person.id);
-      await tx.delete(verification).where(eq(verification.value, person.id));
       await tx
         .update(user)
         .set({
