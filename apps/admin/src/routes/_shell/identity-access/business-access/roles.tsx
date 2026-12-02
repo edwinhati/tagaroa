@@ -37,6 +37,7 @@ import {
   businessAccessPolicyQueryOptions,
   createBusinessRole,
   type BusinessRole,
+  refreshBusinessAccess,
   updateBusinessRole,
 } from "../../../../lib/business-access";
 
@@ -201,9 +202,7 @@ function ArchiveRoleButton({ role }: { role: BusinessRole }) {
     onError: announce.failed,
     onSuccess: () => {
       announce.done("Role archived");
-      void queryClient.invalidateQueries({
-        queryKey: businessAccessPolicyQueryOptions.queryKey,
-      });
+      void refreshBusinessAccess(queryClient);
     },
   });
   return (
@@ -253,9 +252,7 @@ function RoleEditor({
     onError: announce.failed,
     onSuccess: () => {
       announce.done(role ? "Role updated" : "Role created");
-      void queryClient.invalidateQueries({
-        queryKey: businessAccessPolicyQueryOptions.queryKey,
-      });
+      void refreshBusinessAccess(queryClient);
       onOpenChange(false);
     },
   });

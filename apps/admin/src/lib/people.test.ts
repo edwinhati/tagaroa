@@ -1,9 +1,17 @@
 import { describe, expect, test } from "bun:test";
 
+import { QueryClient } from "@tanstack/react-query";
+
+import {
+  accessReviewQueueQueryOptions,
+  businessAccessPolicyQueryOptions,
+  businessAssignmentsQueryOptions,
+} from "./business-access";
 import {
   listUsersQuery,
   onboardingOutcome,
   type PeopleQuery,
+  refreshPeople,
   standingOf,
   validatePeopleSearch,
 } from "./people";
@@ -174,4 +182,26 @@ describe("onboardingOutcome", () => {
       }),
     ).toEqual({ destination: null, queued: true });
   });
+});
+
+// Core revokes a suspended or departed person's grants in the same transaction,
+// so a page that kept the old list would still call them active.
+test("a change to accounts reads business access again too", async () => {
+  const client = new QueryClient();
+  const keys = [
+    businessAssignmentsQueryOptions.queryKey,
+    businessAccessPolicyQueryOptions.queryKey,
+    accessReviewQueueQueryOptions.queryKey,
+    ["admin", "people", "all"],
+  ];
+  for (const key of keys) client.setQueryData(key, []);
+  client.setQueryData(["admin", "notifications"], []);
+
+  await refreshPeople(client);
+
+  for (const key of keys)
+    expect(client.getQueryState(key)?.isInvalidated).toBe(true);
+  expect(client.getQueryState(["admin", "notifications"])?.isInvalidated).toBe(
+    false,
+  );
 });

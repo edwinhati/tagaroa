@@ -119,6 +119,37 @@ export const overviewQueryOptions = queryOptions({
   refetchInterval: 15_000,
 });
 
+/**
+ * The overview's one sentence: whether anything went out, and whether every
+ * channel can send. A row of zeros says neither. A message that failed did not
+ * go out, so it is never counted as sent.
+ */
+export function overviewSummary({
+  channels,
+  series,
+  totals,
+}: Pick<Overview, "channels" | "series" | "totals">): string {
+  const fortnight = series.reduce((sum, day) => sum + day.sent, 0);
+  const unready = channels.filter((channel) => !channel.configured).length;
+  const failed =
+    totals.failed > 0 ? `, ${totals.failed.toLocaleString()} failed` : "";
+  const traffic =
+    totals.sent > 0
+      ? `${totals.sent.toLocaleString()} sent in the last 24 hours, ${Math.round((totals.delivered / totals.sent) * 100)}% delivered${failed}.`
+      : fortnight > 0
+        ? `Nothing sent in the last 24 hours${failed}; ${fortnight.toLocaleString()} sent in the last 14 days.`
+        : failed
+          ? `Nothing sent in the last 24 hours${failed}.`
+          : "Nothing has been sent in the last 14 days.";
+  const readiness =
+    unready === 0
+      ? ""
+      : unready === channels.length
+        ? " No channel has provider credentials yet."
+        : ` ${unready} of ${channels.length} channels can't send until they have provider credentials.`;
+  return `${traffic}${readiness}`;
+}
+
 export const messagesQueryOptions = (search: DeliverySearch) => {
   const url = collectionRequest(
     "/api/notifications/messages",

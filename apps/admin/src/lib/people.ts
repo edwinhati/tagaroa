@@ -22,6 +22,7 @@ import {
   coreReadCollection,
   coreReadDocument,
 } from "./api";
+import { refreshBusinessAccess } from "./business-access";
 import {
   type CollectionSearch,
   facetValues,
@@ -375,12 +376,16 @@ export const factorRecoveryQueryOptions = queryOptions({
     ),
 });
 
-/** After a change to accounts: every read that lists or counts people. */
+/**
+ * After a change to accounts: every read that lists or counts people, and the
+ * business access a suspension or a lost membership revokes with it.
+ */
 export const refreshPeople = (queryClient: QueryClient) =>
-  Promise.all(
-    [
+  Promise.all([
+    ...[
       ["admin", "people"],
       ["admin", "dashboard"],
       ["admin", "directory"],
     ].map((queryKey) => queryClient.invalidateQueries({ queryKey })),
-  );
+    refreshBusinessAccess(queryClient),
+  ]);

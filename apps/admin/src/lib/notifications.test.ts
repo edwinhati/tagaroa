@@ -1,6 +1,11 @@
 import { expect, test } from "bun:test";
 
-import { placeholdersIn, smsParts } from "./notifications";
+import {
+  type Overview,
+  overviewSummary,
+  placeholdersIn,
+  smsParts,
+} from "./notifications";
 
 // The editor's declared/undeclared warnings are only true while this reads
 // `{{name}}` exactly as core's renderer (rendered-payload.vo.ts) does.
@@ -71,4 +76,47 @@ test("a part never splits a character, so it can end one short", () => {
     single: 70,
     segments: 3,
   });
+});
+
+const summary = (
+  totals: Partial<Overview["totals"]>,
+  series: { sent: number; failed: number }[] = [],
+) =>
+  overviewSummary({
+    channels: [{ configured: true } as Overview["channels"][number]],
+    series: series.map((day) => ({ ...day, day: "2026-12-01" })),
+    totals: {
+      delivered: 0,
+      failed: 0,
+      queued: 0,
+      sent: 0,
+      suppressed: 0,
+      ...totals,
+    },
+  });
+
+test("a day when every message failed says so, and counts none as sent", () => {
+  expect(summary({ failed: 5 }, [{ failed: 5, sent: 0 }])).toBe(
+    "Nothing sent in the last 24 hours, 5 failed.",
+  );
+  expect(
+    summary({ failed: 5 }, [
+      { failed: 0, sent: 3 },
+      { failed: 5, sent: 0 },
+    ]),
+  ).toBe(
+    "Nothing sent in the last 24 hours, 5 failed; 3 sent in the last 14 days.",
+  );
+});
+
+test("the overview's sentence covers a working day, a quiet one and an empty fortnight", () => {
+  expect(summary({ delivered: 3, failed: 1, sent: 4 })).toBe(
+    "4 sent in the last 24 hours, 75% delivered, 1 failed.",
+  );
+  expect(summary({}, [{ failed: 2, sent: 7 }])).toBe(
+    "Nothing sent in the last 24 hours; 7 sent in the last 14 days.",
+  );
+  expect(summary({}, [{ failed: 2, sent: 0 }])).toBe(
+    "Nothing has been sent in the last 14 days.",
+  );
 });

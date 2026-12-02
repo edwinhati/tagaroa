@@ -32,6 +32,7 @@ import {
 import {
   type Overview,
   overviewQueryOptions,
+  overviewSummary,
 } from "../../../lib/notifications";
 
 export const Route = createFileRoute("/_shell/notifications/overview")({
@@ -71,28 +72,6 @@ function NotificationOverviewPage() {
       </div>
     </Page>
   );
-}
-
-/**
- * The page's one sentence: whether anything went out, and whether every
- * channel can send. A row of zeros says neither.
- */
-function overviewSummary({ channels, series, totals }: Overview) {
-  const fortnight = series.reduce((sum, day) => sum + day.sent + day.failed, 0);
-  const unready = channels.filter((channel) => !channel.configured).length;
-  const traffic =
-    totals.sent > 0
-      ? `${totals.sent.toLocaleString()} sent in the last 24 hours, ${Math.round((totals.delivered / totals.sent) * 100)}% delivered${totals.failed > 0 ? `, ${totals.failed.toLocaleString()} failed` : ""}.`
-      : fortnight > 0
-        ? `Nothing sent in the last 24 hours; ${fortnight.toLocaleString()} in the last 14 days.`
-        : "Nothing has been sent in the last 14 days.";
-  const readiness =
-    unready === 0
-      ? ""
-      : unready === channels.length
-        ? " No channel has provider credentials yet."
-        : ` ${unready} of ${channels.length} channels can't send until they have provider credentials.`;
-  return `${traffic}${readiness}`;
 }
 
 /**

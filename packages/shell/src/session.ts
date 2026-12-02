@@ -3,6 +3,7 @@ import { type DomainMembership } from "@repo/contracts/access-control";
 import { type QueryClient, queryOptions } from "@tanstack/react-query";
 import { redirect } from "@tanstack/react-router";
 
+import { attemptAuth } from "./attempt-auth";
 import { authClient } from "./auth-client";
 import { type Domain, domainsForSlugs } from "./domains";
 import {
@@ -60,6 +61,21 @@ export function signInUrl(current: string, authUrl: string = AUTH_URL): string {
   const door = new URL(authUrl);
   door.searchParams.set("redirect", current);
   return door.toString();
+}
+
+/**
+ * Signs out, and answers where to go next. A sign-out that failed left the
+ * session live, so it goes to the door's own sign-out page, which tries again
+ * and says what went wrong, rather than to a form that sends them straight back.
+ */
+export async function signOutTarget(
+  signOut: () => Promise<{ data?: unknown; error?: unknown }> = () =>
+    authClient.signOut(),
+): Promise<string> {
+  const { failure } = await attemptAuth(signOut, "Couldn’t sign you out.");
+  return failure
+    ? new URL("/sign-out", AUTH_URL).toString()
+    : signInUrl(window.location.origin);
 }
 
 /**

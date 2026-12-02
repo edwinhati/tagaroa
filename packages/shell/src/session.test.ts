@@ -10,6 +10,7 @@ import {
   fetchDomainMemberships,
   isDomainAdmin,
   signInUrl,
+  signOutTarget,
 } from "./session";
 import {
   createSessionQueryOptions,
@@ -17,7 +18,7 @@ import {
   isImpersonating,
   operatorOf,
 } from "./session-state";
-import { WORKSPACE_URL } from "./urls";
+import { AUTH_URL, WORKSPACE_URL } from "./urls";
 
 describe("signInUrl", () => {
   it("carries the way back, encoded", () => {
@@ -42,6 +43,39 @@ describe("signInUrl", () => {
     expect(new URL(url).searchParams.get("redirect")).toBe(
       "http://localhost:3000/",
     );
+  });
+});
+
+describe("signOutTarget", () => {
+  const before = globalThis.window;
+  const at = async (signOut: () => Promise<{ error?: unknown }>) => {
+    globalThis.window = {
+      location: { origin: "http://localhost:3000" },
+    } as typeof window;
+    try {
+      return new URL(await signOutTarget(signOut));
+    } finally {
+      globalThis.window = before;
+    }
+  };
+
+  it("goes to the sign-in form, carrying the way back", async () => {
+    const target = await at(async () => ({}));
+    expect(target.pathname).toBe("/");
+    expect(target.searchParams.get("redirect")).toBe("http://localhost:3000");
+  });
+
+  // The session is still live, so the form would send them straight back.
+  it("goes to the door's sign-out page when the sign-out failed", async () => {
+    for (const signOut of [
+      async () => ({ error: { status: 500 } }),
+      async () => {
+        throw new TypeError("Failed to fetch");
+      },
+    ]) {
+      const target = await at(signOut);
+      expect(target.toString()).toBe(`${AUTH_URL}/sign-out`);
+    }
   });
 });
 

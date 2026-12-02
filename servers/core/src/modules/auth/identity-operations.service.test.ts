@@ -360,12 +360,12 @@ describe("IdentityOperationsService.approveRecovery", () => {
     expect(f.writes.filter((write) => write.kind === "delete")).toEqual(
       (
         [
+          [verification, verification.value],
           [twoFactor, twoFactor.userId],
           [passkey, passkey.userId],
           [session, session.userId, session.impersonatedBy],
           [oauthRefreshToken, oauthRefreshToken.userId],
           [oauthAccessToken, oauthAccessToken.userId],
-          [verification, verification.value],
         ] as const
       ).map(([table, ...columns]): Write => ({
         kind: "delete",
@@ -454,10 +454,12 @@ describe("IdentityOperationsService offboarding", () => {
       },
       ...(
         [
+          // First, so a sign-in waiting on its second factor is refused rather
+          // than finished after the sessions are gone.
+          [verification, verification.value],
           [session, session.userId, session.impersonatedBy],
           [oauthRefreshToken, oauthRefreshToken.userId],
           [oauthAccessToken, oauthAccessToken.userId],
-          [verification, verification.value],
           [teamMember, teamMember.userId],
           [member, member.userId],
         ] as const

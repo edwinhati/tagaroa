@@ -51,13 +51,17 @@ export class DrainQueueUseCase {
       claimed.map((message) => message.destination),
     );
 
-    await Promise.all(
+    // Every one settles before the pass ends: shutdown waits for the pass, and a
+    // send it cut off before `markSent` would go out again.
+    const results = await Promise.allSettled(
       claimed.map((message) =>
         suppressed.has(message.suppressionKey)
           ? this.messages.markSuppressedBeforeSending(message)
           : this.deliver(message),
       ),
     );
+    const failed = results.find((result) => result.status === "rejected");
+    if (failed) throw failed.reason;
   }
 
   private async deliver(message: QueuedMessage): Promise<void> {

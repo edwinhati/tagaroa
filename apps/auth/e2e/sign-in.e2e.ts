@@ -332,6 +332,115 @@ test(
 );
 
 test(
+  "setting up an authenticator counts before its codes are saved, and a failed sign-out says so",
+  { lock: "e2e-admin" },
+  async ({ page, request, isMobile }) => {
+    test.setTimeout(60_000);
+    const employee = {
+      email: `e2e-${crypto.randomUUID()}@tagaroa.test`,
+      password: "account-settings-password-12",
+    };
+    const headers = { origin: E2E_ORIGINS.auth };
+    const sql = new SQL(TEST_DATABASE_URL);
+    await sql`
+    UPDATE "auth"."user" SET "two_factor_enabled" = false
+    WHERE "email" = ${admin.email}
+  `;
+    const signedIn = await request.post(
+      `${coreServiceOrigin}/api/auth/sign-in/email`,
+      { data: admin, headers },
+    );
+    expect(signedIn.ok()).toBe(true);
+    await sql`
+    UPDATE "auth"."user" SET "two_factor_enabled" = true
+    WHERE "email" = ${admin.email}
+  `;
+    const created = await request.post(
+      `${coreServiceOrigin}/api/auth/admin/create-user`,
+      {
+        data: {
+          ...employee,
+          data: { personalEmail: `personal.${employee.email}` },
+          name: "Settings Employee",
+        },
+        headers,
+      },
+    );
+    expect(created.ok()).toBe(true);
+    await sql`
+    UPDATE "auth"."user" SET "must_change_password" = false
+    WHERE "email" = ${employee.email}
+  `;
+    await sql.close();
+
+    await page.goto(
+      `/?redirect=${encodeURIComponent(`${E2E_ORIGINS.workspace}/`)}`,
+    );
+    await page.getByLabel("Email", { exact: true }).fill(employee.email);
+    await page.getByLabel("Password", { exact: true }).fill(employee.password);
+    await page.getByRole("button", { name: "Sign in", exact: true }).click();
+    await expect(
+      page.getByRole("heading", { name: "Home", exact: true }),
+    ).toBeVisible();
+    const openAccountMenu = async () => {
+      if (isMobile) await page.locator('[data-slot="sidebar-trigger"]').click();
+      await page.getByRole("button", { name: /^Account menu for/ }).click();
+    };
+    const openSecurity = async () => {
+      await openAccountMenu();
+      await page.getByRole("menuitem", { name: "Account settings" }).click();
+      await page.getByRole("tab", { name: "Security", exact: true }).click();
+    };
+
+    await openSecurity();
+    await page.getByRole("button", { name: "Set up authenticator" }).click();
+    await page
+      .getByLabel("Current password", { exact: true })
+      .fill(employee.password);
+    await page.getByRole("button", { name: "Continue", exact: true }).click();
+    const uri = await page
+      .getByRole("button", { name: "Open authenticator app" })
+      .getAttribute("href");
+    await page
+      .getByLabel("6-digit code", { exact: true })
+      .fill(authenticatorCode(uri!));
+    await page
+      .getByRole("button", { name: "Verify code", exact: true })
+      .click();
+    await expect(
+      page.getByRole("heading", { name: "Save your recovery codes" }),
+    ).toBeVisible();
+
+    // Closed without saving them: setting up again would be refused, so the
+    // codes must be there to replace.
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toBeHidden();
+    await openSecurity();
+    await expect(
+      page.getByRole("button", { name: "Recovery codes", exact: true }),
+    ).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toBeHidden();
+
+    // A refused sign-out leaves the session live: the door says so and offers
+    // it again, instead of sending them back here as if nothing was asked.
+    await page.route("**/api/auth/sign-out", (route) =>
+      route.fulfill({ status: 500, json: { message: "Core is unwell" } }),
+    );
+    await openAccountMenu();
+    await page.getByRole("menuitem", { name: "Sign out" }).click();
+    await expect(
+      page.getByRole("heading", { name: "Sign out of Tagaroa" }),
+    ).toBeVisible();
+    await page.unroute("**/api/auth/sign-out");
+    await page.getByRole("button", { name: "Sign out", exact: true }).click();
+    await expect(
+      page.getByRole("heading", { name: "You’re signed out" }),
+    ).toBeVisible();
+  },
+);
+
+test(
   "authenticator enrollment, recovery codes, trusted devices, and passkeys work",
   { lock: "e2e-admin" },
   async ({ page, context, browserName, isMobile, browser }) => {

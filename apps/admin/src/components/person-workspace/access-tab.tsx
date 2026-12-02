@@ -4,6 +4,7 @@ import { Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 
 import {
+  activeFirst,
   type BusinessAssignment,
   businessAccessPolicyQueryOptions,
   businessAssignmentsQueryOptions,
@@ -182,29 +183,36 @@ function AssignmentSummary({
 
   return (
     <ul className="mt-2 gap-0.5 flex flex-col">
-      {assignments.slice(0, 5).map((assignment) => (
-        <li
-          className="row-hover-bg gap-2 py-2 px-2 flex items-start justify-between rounded-md text-[13px]"
-          key={assignment.id}
-        >
-          <div className="min-w-0">
-            <p className="font-medium truncate">
-              {roleById.get(assignment.roleId) ?? assignment.role.name}
-            </p>
-            <p className="mt-0.5 truncate text-[12.5px] text-muted-foreground">
-              {subsidiaryById.get(assignment.organizationId) ??
-                assignment.organizationId}
-              {assignment.teamId
-                ? ` · ${teamById.get(assignment.teamId) ?? assignment.teamId}`
-                : " · all teams"}
-            </p>
-          </div>
-          <Mark
-            label={assignment.active ? "Active" : "Inactive"}
-            tone={assignment.active ? "done" : "quiet"}
-          />
+      {activeFirst(assignments)
+        .slice(0, 5)
+        .map((assignment) => (
+          <li
+            className="row-hover-bg gap-2 py-2 px-2 flex items-start justify-between rounded-md text-[13px]"
+            key={assignment.id}
+          >
+            <div className="min-w-0">
+              <p className="font-medium truncate">
+                {roleById.get(assignment.roleId) ?? assignment.role.name}
+              </p>
+              <p className="mt-0.5 truncate text-[12.5px] text-muted-foreground">
+                {subsidiaryById.get(assignment.organizationId) ??
+                  assignment.organizationId}
+                {assignment.teamId
+                  ? ` · ${teamById.get(assignment.teamId) ?? assignment.teamId}`
+                  : " · all teams"}
+              </p>
+            </div>
+            <Mark
+              label={assignment.active ? "Active" : "Inactive"}
+              tone={assignment.active ? "done" : "quiet"}
+            />
+          </li>
+        ))}
+      {assignments.length > 5 ? (
+        <li className="px-2 pt-1 text-[12.5px] text-muted-foreground">
+          {assignments.length - 5} more under Review business access
         </li>
-      ))}
+      ) : null}
     </ul>
   );
 }

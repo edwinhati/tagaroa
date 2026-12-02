@@ -305,11 +305,13 @@ export class IdentityOperationsService {
             eq(account.providerId, "credential"),
           ),
         );
+      // First, as in `retire`: a waiting sign-in must not finish after the
+      // sessions below are gone.
+      await tx.delete(verification).where(eq(verification.value, person.id));
       await tx.delete(twoFactor).where(eq(twoFactor.userId, person.id));
       await tx.delete(passkey).where(eq(passkey.userId, person.id));
       await endSessions(tx, person.id);
       await endAppGrants(tx, person.id);
-      await tx.delete(verification).where(eq(verification.value, person.id));
       await tx
         .update(user)
         .set({
@@ -445,9 +447,12 @@ export class IdentityOperationsService {
           updatedAt: new Date(),
         })
         .where(eq(user.id, userId));
+      // Before the sessions: a sign-in spending its challenge now waits here and
+      // is refused. Spent any later, its session would be written after the
+      // ones below are gone.
+      await tx.delete(verification).where(eq(verification.value, userId));
       await endSessions(tx, userId);
       await endAppGrants(tx, userId);
-      await tx.delete(verification).where(eq(verification.value, userId));
       await tx.delete(teamMember).where(eq(teamMember.userId, userId));
       await tx.delete(member).where(eq(member.userId, userId));
     });

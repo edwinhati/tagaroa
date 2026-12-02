@@ -858,3 +858,48 @@ test("an id that is not text reaches no admin or organization route", async () =
   expect(unchanged.banned ?? false).toBe(false);
   expect(unchanged.email).not.toBe("taken@tagaroa.test");
 });
+
+test("leaving a subsidiary is recorded as the person's own act", async () => {
+  const client = app.get<Database>(DATABASE).$client;
+  const superAdmin = await adminCookie("super-admin");
+  const post = (path: string, cookie: string, body: unknown) =>
+    request(path, {
+      method: "POST",
+      headers: { cookie },
+      body: JSON.stringify(body),
+    });
+  const created = await post("/api/auth-management/subsidiaries", superAdmin, {
+    name: "Leaving",
+    slug: `leaving-${crypto.randomUUID()}`,
+  });
+  expect(created.status).toBe(201);
+  const organizationId = (await created.json()).data.id;
+  const employee = await issueAccount("LeavingPassword123!");
+  const userId = await userIdOf(employee.email);
+  await client`update auth."user" set must_change_password = false where id = ${userId}`;
+  expect(
+    (
+      await post(
+        `/api/auth-management/subsidiaries/${organizationId}/members`,
+        superAdmin,
+        { userId },
+      )
+    ).status,
+  ).toBe(201);
+
+  const cookie = sessionCookie(
+    await signIn(employee.email, employee.password),
+  )!;
+  const leave = () =>
+    post("/api/auth/organization/leave", cookie, { organizationId });
+  expect((await leave()).status).toBe(200);
+  // Not a member any more: refused, and nothing is recorded a second time.
+  expect((await leave()).status).toBe(400);
+
+  const events = await client`
+    select actor_id, target_user_id, detail from directory.auth_audit_event
+    where type = 'user.subsidiary.removed' and target_user_id = ${userId}`;
+  expect([...events]).toEqual([
+    { actor_id: userId, detail: organizationId, target_user_id: userId },
+  ]);
+});

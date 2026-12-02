@@ -64,7 +64,9 @@ open that app's route before selecting elements.
 answer this machine only: the bridge refuses non-loopback clients and foreign
 `Host`/`Origin` headers, and ttyd binds `127.0.0.1` with its origin check on.
 Keep it that way; the terminal is a shell as you, and it must end with its
-connection, even one that fails before `ttyd` is listening. Its tests that need `ttyd`
+connection, even one that fails before `ttyd` is listening. Name its tmux session
+exactly (`exact()`, `=<name>:`): a bare `-t` falls back to any session whose name
+starts the same, which is another bridge's. Its tests that need `ttyd`
 and `tmux` skip without them.
 
 UI implementation routes through skills: `animate` for new motion,

@@ -803,6 +803,57 @@ test(
 );
 
 test(
+  "disconnecting leaves a longer-named session alone once its own has ended",
+  {
+    skip: (!ttyd || !tmuxBin) && "ttyd or tmux missing",
+    timeout: 20_000,
+  },
+  async () => {
+    const bin = mkdtempSync(join(tmpdir(), "live-bridge-neighbour-"));
+    writeFileSync(
+      join(bin, "claude"),
+      `#!${process.execPath}\nsetInterval(() => {}, 1 << 30);\n`,
+    );
+    chmodSync(join(bin, "claude"), 0o755);
+    const { child, listening } = startBridge(join(scripts, "live-bridge.mjs"), {
+      PATH: `${bin}:${process.env.PATH}`,
+      IMPECCABLE_BRIDGE_TTYD: "1",
+    });
+    const session = `tagaroa-${child.pid}`;
+    const neighbour = `${session}9`;
+    const tmux = (...args) => spawnSync(tmuxBin, args).status;
+    try {
+      const base = await listening;
+      const state = async () =>
+        (await (await fetch(`${base}/api/status`)).json()).state;
+      await fetch(`${base}/api/connect`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ app: "apps/admin", agent: "claude" }),
+      });
+      for (let i = 0; i < 50 && !(await state()).terminal; i += 1)
+        await wait(100);
+      assert.ok((await state()).terminal, "The terminal did not open");
+      assert.equal(tmux("new-session", "-d", "-s", neighbour, "sleep 60"), 0);
+      assert.equal(tmux("kill-session", "-t", `=${session}`), 0);
+
+      await fetch(`${base}/api/disconnect`, { method: "POST" });
+      for (let i = 0; i < 100 && (await state()).phase !== "idle"; i += 1)
+        await wait(50);
+      assert.equal((await state()).phase, "idle");
+      // The bridge does not wait for tmux to answer its kill.
+      await wait(500);
+      assert.equal(tmux("has-session", "-t", `=${neighbour}`), 0);
+    } finally {
+      await stop(child);
+      tmux("kill-session", "-t", `=${session}`);
+      tmux("kill-session", "-t", `=${neighbour}`);
+      rmSync(bin, { recursive: true, force: true });
+    }
+  },
+);
+
+test(
   "bridge shows the agent in a ttyd terminal while the turn is running",
   {
     skip: (!ttyd || !existsSync(skill)) && "ttyd or impeccable skill missing",
