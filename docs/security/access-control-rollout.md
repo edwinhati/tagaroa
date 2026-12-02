@@ -17,7 +17,7 @@ Use isolated fixture accounts and a verified delivery destination. Never use a r
 3. Change account security after requesting. Approval must refuse the stale evidence and expire the request so another verified request can be opened.
 4. Approve a fresh request with another super-admin. Concurrent approval must produce one completion and one conflict. Verify old passwords, passkeys, TOTP/recovery codes, trusted-device records and sessions no longer work.
 5. Verify the employee receives a 24-hour temporary password, must replace it, and must enroll MFA again before privileged operations. If delivery is suppressed or fails, the approver receives the one-time password for a separately verified handover. It is never included in recovery rows, audit details or permanent message payloads.
-6. Verify offboarding twice produces the same state: suspended account, ordinary identity role, no sessions or memberships, revoked business grants and ended emergency access. Account and audit evidence remain.
+6. Verify offboarding twice produces the same state: suspended account, ordinary identity role, no sessions, app sign-in grants (OIDC refresh and access tokens) or memberships, revoked business grants and ended emergency access. Account and audit evidence remain.
 7. Verify removing then restoring a team membership does not revive a previous grant. Test subsidiary-wide grants separately: they intentionally reach child teams until revoked or subsidiary membership ends.
 
 ## Rollback

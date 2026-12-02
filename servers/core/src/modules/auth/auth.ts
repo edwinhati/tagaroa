@@ -244,6 +244,23 @@ export const createAuth = (repository: AuthRepository, config: AuthConfig) => {
         await ctx.context.internalAdapter.deleteUserSessions(userId);
     }
 
+    // A suspension ends app sign-ins too. An `offline_access` refresh token
+    // outlives the sessions ban-user deletes, and the OIDC provider mints from
+    // it without checking `banned`. `IdentityOperationsService.retire` does the
+    // same for an offboarding.
+    if (
+      ctx.path === "/admin/ban-user" &&
+      asObject(asObject(ctx.context.returned)?.user)?.banned === true
+    ) {
+      const userId = asObject(ctx.body)?.userId;
+      if (typeof userId === "string")
+        for (const model of ["oauthRefreshToken", "oauthAccessToken"])
+          await ctx.context.adapter.deleteMany({
+            model,
+            where: [{ field: "userId", value: userId }],
+          });
+    }
+
     // A failed call is answered with its error, and the after hook still runs.
     // Nothing happened, so nothing is recorded.
     if (ctx.context.returned instanceof Error) return;
