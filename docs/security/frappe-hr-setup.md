@@ -10,15 +10,16 @@ running, backing up and upgrading it is in [`infra/frappe`](../../infra/frappe/R
 
 1. **Role.** Create a role, e.g. `Tagaroa Sync`, with **Desk Access** off.
 2. **Permission.** In **Role Permissions Manager**, give that role **Read** on **Employee**
-   and nothing else — no Write, Create, Delete, Export or Report.
+   and **Department**, and nothing else — no Write, Create, Delete, Export or Report.
 3. **User.** Create a user, e.g. `tagaroa-sync@company.example`, with only that role.
 4. **Keys.** On the user, **Settings → API Access → Generate Keys**. Copy the API key and
    secret now; Frappe shows the secret once.
 
 The core service reads `name`, `employee_name`, `status`, `company_email`,
-`personal_email` and `relieving_date`, and nothing else. If Employee records are limited by
-**User Permissions** (per company, for instance), the sync sees only what the API user may
-see — give it every company the group runs.
+`personal_email`, `relieving_date`, `company` and `department` from Employee, and `name`,
+`department_name`, `company` and `parent_department` from Department, and nothing else.
+If records are limited by **User Permissions** (per company, for instance), the sync sees
+only what the API user may see — give it every company the group runs.
 
 ## 2. The webhook
 
@@ -64,7 +65,27 @@ is not sent leaves an administrator to reissue it.
 
 On start the service reconciles every employee once, then hourly.
 
-## 4. Before relying on it
+## 4. Companies and departments
+
+Which subsidiary each Frappe Company is, and which unit each Department is, are decided in
+[ADR 0005](../adr/0005-org-unit-tree-from-hr.md). Until the admin console edits these
+mappings, set them in the core database:
+
+```sql
+-- One row per synced company; a company without a row is ignored.
+insert into hr.company_subsidiary (company, organization_id) values ('<Frappe Company>', '<subsidiary id>');
+-- Optional, before the first sync: reuse an existing team for a department
+-- instead of letting the sync create a new unit for it.
+insert into hr.department_unit (department, team_id) values ('<Frappe Department id>', '<team id>');
+```
+
+Employee moves are in the audit log as from Frappe HR, and they revoke grants on the unit
+or subsidiary left. Map every company and existing team before the first sync.
+
+The next pass creates a unit for every other department of a mapped company, copies the
+tree, and places each active employee in their subsidiary and department's unit.
+
+## 5. Before relying on it
 
 1. **Fill in the records.** Every active employee needs a **Company Email** (the workspace
    address they sign in with) and a **Personal Email** (where the temporary password

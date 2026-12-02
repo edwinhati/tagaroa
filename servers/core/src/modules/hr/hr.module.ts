@@ -4,6 +4,7 @@ import { ConfigService } from "@nestjs/config";
 import type { AppEnv } from "../../platform/config/env";
 import { AuthModule } from "../auth/auth.module";
 import { ReconcileEmployeesUseCase } from "./application/use-cases/reconcile-employees.use-case";
+import { SyncDepartmentsUseCase } from "./application/use-cases/sync-departments.use-case";
 import { SyncEmployeeUseCase } from "./application/use-cases/sync-employee.use-case";
 import { EMPLOYEE_LINKS } from "./domain/repositories/employee-link.repository";
 import {
@@ -19,17 +20,19 @@ import { HrWebhookController } from "./presentation/hr-webhook.controller";
 const unconfigured: EmployeeSource = {
   employee: () => Promise.reject(new Error("Frappe HR is not configured")),
   employees: () => Promise.reject(new Error("Frappe HR is not configured")),
+  departments: () => Promise.reject(new Error("Frappe HR is not configured")),
 };
 
 /**
- * HR records → accounts. Inert until the four `FRAPPE_*` settings are set.
- * It exports nothing; it drives `auth` through `ACCOUNT_LIFECYCLE` alone.
+ * HR records → accounts, and their company and department → subsidiary and unit. Inert until the four `FRAPPE_*` settings are set.
+ * It exports nothing; it drives `auth` through `ACCOUNT_LIFECYCLE` and `ORG_STRUCTURE` alone.
  */
 @Module({
   controllers: [HrWebhookController],
   imports: [AuthModule],
   providers: [
     SyncEmployeeUseCase,
+    SyncDepartmentsUseCase,
     ReconcileEmployeesUseCase,
     HrReconciler,
     { provide: EMPLOYEE_LINKS, useClass: DrizzleEmployeeLinkRepository },
