@@ -1,8 +1,9 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
 
 import type { INestApplication } from "@nestjs/common";
-import { and, eq } from "drizzle-orm";
+import { and, eq, like } from "drizzle-orm";
 
+import { authAuditEvent } from "../../src/modules/audit/infrastructure/persistence/drizzle/schema";
 import {
   member,
   organization,
@@ -167,4 +168,22 @@ test("a transfer leaves the old unit and keeps a unit added by hand", async () =
     .from(employeeAccount)
     .where(eq(employeeAccount.employee, employee.name));
   expect(link).toMatchObject({ organizationId: org, teamId: sales });
+});
+
+test("a unit that moves in Frappe is moved and audited once", async () => {
+  const sales = (await unit(dept("Sales")))!.id;
+  departments.find((each) => each.name === dept("Sales"))!.parent_department =
+    dept("Engineering");
+
+  await reconcile();
+  await reconcile();
+
+  expect((await unit(dept("Sales")))?.parent).toBe(
+    (await unit(dept("Engineering")))!.id,
+  );
+  const events = await db
+    .select({ type: authAuditEvent.type })
+    .from(authAuditEvent)
+    .where(like(authAuditEvent.detail, `${sales} from %`));
+  expect(events.filter(({ type }) => type === "team.updated")).toHaveLength(1);
 });

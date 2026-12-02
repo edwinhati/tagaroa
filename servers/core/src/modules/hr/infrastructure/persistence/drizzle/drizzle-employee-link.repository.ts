@@ -5,7 +5,7 @@ import {
   DATABASE,
   type Database,
 } from "../../../../../platform/database/database.module";
-import type { Placement } from "../../../../auth/org-structure.facade";
+import type { Placement } from "../../../domain/employee";
 import type { EmployeeLinkRepository } from "../../../domain/repositories/employee-link.repository";
 import { companySubsidiary, departmentUnit, employeeAccount } from "./schema";
 
@@ -48,10 +48,13 @@ export class DrizzleEmployeeLinkRepository implements EmployeeLinkRepository {
       : null;
   }
 
-  async setPlacement(employee: string, placement: Placement): Promise<void> {
+  async setPlacement(
+    employee: string,
+    placement: Placement | null,
+  ): Promise<void> {
     await this.database
       .update(employeeAccount)
-      .set(placement)
+      .set(placement ?? { organizationId: null, teamId: null })
       .where(eq(employeeAccount.employee, employee));
   }
 

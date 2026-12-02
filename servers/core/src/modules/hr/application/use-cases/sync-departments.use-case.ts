@@ -62,19 +62,29 @@ export class SyncDepartmentsUseCase {
         this.skip(department.name, error);
       }
     }
-    for (const department of departments) {
+    // Parents before children: a unit is refused a parent that still sits below it, as
+    // when Frappe turns a branch upside down.
+    const byName = new Map(departments.map((each) => [each.name, each]));
+    const saved = new Set<string>();
+    const save = async (department: (typeof departments)[number]) => {
+      if (saved.has(department.name)) return;
+      saved.add(department.name);
+      const parent = department.parent ? byName.get(department.parent) : null;
+      if (parent) await save(parent);
       const id = units.get(department.name);
-      if (!id) continue;
+      // A synced parent whose unit failed above must not push this one to the top.
+      if (!id || (parent && !units.has(parent.name))) return;
       await this.org
         .saveUnit({
           id,
           name: department.displayName,
           organizationId: department.organizationId,
-          parentId: (department.parent && units.get(department.parent)) || null,
+          parentId: (parent && units.get(parent.name)) || null,
           source: `${SOURCE} ${department.name}`,
         })
         .catch((error: unknown) => this.skip(department.name, error));
-    }
+    };
+    for (const department of departments) await save(department);
   }
 
   private skip(department: string, error: unknown): void {

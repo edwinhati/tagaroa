@@ -79,6 +79,9 @@ insert into hr.company_subsidiary (company, organization_id) values ('<Frappe Co
 insert into hr.department_unit (department, team_id) values ('<Frappe Department id>', '<team id>');
 ```
 
+Employee moves are in the audit log as from Frappe HR, and they revoke grants on the unit
+or subsidiary left. Map every company and existing team before the first sync.
+
 The next pass creates a unit for every other department of a mapped company, copies the
 tree, and places each active employee in their subsidiary and department's unit.
 

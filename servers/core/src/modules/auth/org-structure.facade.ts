@@ -32,7 +32,7 @@ export interface Placement {
  */
 export interface OrgStructure {
   /**
-   * Create the unit, or rename and re-parent it; returns its id. A new unit is a
+   * Create the unit, or rename and re-parent it if either differs; returns its id. A new unit is a
    * `department` until an administrator relabels it. Throws on a parent from another
    * subsidiary, or one that would close a loop.
    */
@@ -46,7 +46,9 @@ export interface OrgStructure {
   /**
    * Move a person from `from` to `to`. Only `from` is left: on a change of subsidiary,
    * the old subsidiary and every unit in it; otherwise just the old unit. Memberships
-   * added by hand elsewhere stay. Grants on what was left lapse with the membership.
+   * added by hand elsewhere stay. Leaving revokes the grants on what was left, and
+   * coming back does not restore them. Throws before leaving anything if `to`'s unit
+   * is not in its subsidiary.
    */
   place(
     userId: string,
@@ -85,18 +87,28 @@ export class OrgStructureFacade implements OrgStructure {
         throw new Error(`Parent ${unit.parentId} sits below ${unit.id}`);
     }
     if (unit.id) {
-      const updated = await this.database
-        .update(team)
-        .set({ name: unit.name, parentTeamId: unit.parentId })
+      const [current] = await this.database
+        .select({ name: team.name, parentId: team.parentTeamId })
+        .from(team)
         .where(
           and(
             eq(team.id, unit.id),
             eq(team.organizationId, unit.organizationId),
           ),
-        )
-        .returning({ id: team.id });
-      if (updated.length === 0)
+        );
+      if (!current)
         throw new Error(`Unit ${unit.id} is not in this subsidiary`);
+      if (current.name === unit.name && current.parentId === unit.parentId)
+        return unit.id;
+      await this.database
+        .update(team)
+        .set({ name: unit.name, parentTeamId: unit.parentId })
+        .where(eq(team.id, unit.id));
+      await this.audit.record({
+        actorId: null,
+        detail: `${unit.id} from ${unit.source}`,
+        type: "team.updated",
+      });
       return unit.id;
     }
     const id = randomUUID();
@@ -123,9 +135,19 @@ export class OrgStructureFacade implements OrgStructure {
     source: string,
   ): Promise<void> {
     // The adapter is typed for the default options; ours only narrow them.
+    // `deleteMember` drops unit memberships only when told teams are on.
     const org = getOrgAdapter(
       (await this.auth.instance.$context) as unknown as AuthContext,
+      { teams: { enabled: true } },
     );
+    if (
+      to.teamId &&
+      !(await org.findTeamById({
+        organizationId: to.organizationId,
+        teamId: to.teamId,
+      }))
+    )
+      throw new Error(`Unit ${to.teamId} is not in this subsidiary`);
     const record = (type: string, detail: string) =>
       this.audit.record({
         actorId: null,
@@ -174,13 +196,6 @@ export class OrgStructureFacade implements OrgStructure {
       to.teamId &&
       !(await org.findTeamMember({ teamId: to.teamId, userId }))
     ) {
-      if (
-        !(await org.findTeamById({
-          organizationId: to.organizationId,
-          teamId: to.teamId,
-        }))
-      )
-        throw new Error(`Unit ${to.teamId} is not in this subsidiary`);
       await org.findOrCreateTeamMember({ teamId: to.teamId, userId });
       await record("user.team.added", to.teamId);
     }

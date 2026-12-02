@@ -58,8 +58,10 @@ const world = (records: Employee[] = [ada]) => {
     link: async (employee, accountId) => void links.set(employee, accountId),
     linkUnit: async () => {},
     placement: async (employee) => placements.get(employee) ?? null,
-    setPlacement: async (employee, placement) =>
-      void placements.set(employee, placement),
+    setPlacement: async (employee, placement) => {
+      if (placement) placements.set(employee, placement);
+      else placements.delete(employee);
+    },
     subsidiaries: async () => new Map([["Tagaroa Cloud", "org-cloud"]]),
     unitFor: async (department) =>
       ({ "Platform - TC": "unit-platform", "Sales - TC": "unit-sales" })[
@@ -380,4 +382,17 @@ test("a suspended or privileged account is never placed", async () => {
   await sync.execute(placed, today);
 
   expect(moves).toEqual([]);
+});
+
+test("a rehire is placed again, because leaving dropped their memberships", async () => {
+  const { accounts, moves, sync } = world();
+  await sync.execute(placed, today);
+  const account = accounts.get("user-1")!;
+  await sync.execute({ ...placed, status: "Left" }, today);
+  accounts.set("user-1", { ...account, banned: false });
+
+  await sync.execute(placed, today);
+
+  expect(moves).toHaveLength(2);
+  expect(moves.at(-1)?.from).toBeNull();
 });

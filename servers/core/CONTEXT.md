@@ -15,7 +15,7 @@ module, described below.
 | `access-control` | Business permissions, roles, scoped assignments, decisions, break-glass, business access reviews and team → domain bindings.                   |
 | `audit`          | `AuditTrail`. The only writer of `auth_audit_event`.                                                                                           |
 | `directory`      | The group as an admin sees it: positions, privileged access reviews, the dashboard and the personal-address read.                              |
-| `hr`             | Frappe HR records → accounts: joiners issued, leavers offboarded.                                                                              |
+| `hr`             | Frappe HR records → accounts and units: joiners issued and placed, transfers moved, leavers offboarded.                                        |
 | `notification`   | Wording, the queue, delivery, receipts and suppression, on three channels.                                                                     |
 
 ## Layers inside a module
@@ -41,8 +41,8 @@ would be a second model a generator can silently invalidate. See ADR-0003.
 
 Three things about the shape are worth knowing before adding to it:
 
-- **A module exports one token, not its classes.** `notification` exports
-  `NOTIFICATION_SENDER`; `audit` exports `AUDIT_TRAIL`; `auth` exports `ACCOUNT_LIFECYCLE`;
+- **A module exports tokens, not its classes.** `notification` exports
+  `NOTIFICATION_SENDER`; `audit` exports `AUDIT_TRAIL`; `auth` exports `ACCOUNT_LIFECYCLE` and `ORG_STRUCTURE`;
   `access-control` exports `ACCESS_CONTROL`. `directory` and `hr` export nothing. A caller depends on the interface,
   so the day a module becomes its own service an HTTP or queue client is bound to the same
   token and no caller changes. Reaching past a façade into another module's use cases,
@@ -85,14 +85,15 @@ Three things about the shape are worth knowing before adding to it:
   still unchanged, an address unverified for a week, membership of no team (`no-team`:
   subsidiary membership alone opens no working domain, so it is judged on team membership).
   A banned account raises none; it is already the answer.
-- **HR record** — a Frappe HR Employee, the record of who works here. It drives two things
-  only: an ordinary account for an active employee who has none, and offboarding on the
-  relieving date of one who has left. A privileged account is never adopted or offboarded by
+- **HR record** — a Frappe HR Employee, the record of who works here. It drives three
+  things only: an ordinary account for an active employee who has none, offboarding on the
+  relieving date of one who has left, and which subsidiary and unit an active one is in. A privileged account is never adopted or offboarded by
   the sync; a super-admin handles it by hand. Frappe reaches the service through a signed
   webhook (`POST /api/hr/webhooks/frappe`) and a periodic reconciler catches what a webhook
-  missed. Inert until the four `FRAPPE_*` settings are set. See ADR 0004.
+  missed. Inert until the four `FRAPPE_*` settings are set. See ADR 0004 and ADR 0005.
 - **Employee link** (`hr.employee_account`) — which account belongs to which HR record, by
-  Frappe's employee id rather than by address. One record, one account, both ways.
+  Frappe's employee id rather than by address. One record, one account, both ways. It also
+  holds where HR last placed them, which is all a transfer leaves.
 - **Access review** — an operator's weekly confirmation that a grant is still intentional.
   The week starts Monday, UTC. Two kinds, in two modules:
   - **Privileged access review** (`directory.privileged_access_review`) — one privileged
@@ -133,6 +134,8 @@ Three things about the shape are worth knowing before adding to it:
   requested it must approve it before it takes effect.
 - **Account lifecycle** (`ACCOUNT_LIFECYCLE`) — `auth`'s façade for issuing and offboarding
   accounts, which is how `hr` acts on identity without reaching into Better Auth.
+- **Org structure** (`ORG_STRUCTURE`) — `auth`'s façade for saving units and placing people in
+  them, which is how `hr` copies Frappe's departments and moves people (ADR 0005).
 - **Trusted origin** — the browser origin allowed to make cookie-authenticated writes.
   Better Auth enforces its own routes; Nest's `enableCsrfProtection()` (in `application.ts`)
   applies the same configured allowlist to every other route. Signed notification webhooks

@@ -42,6 +42,7 @@ const world = (departments: Department[], linked: [string, string][] = []) => {
   } as unknown as EmployeeSource;
   return {
     links,
+    org,
     sync: new SyncDepartmentsUseCase(source, repository, org),
     units,
   };
@@ -103,6 +104,45 @@ test("a refused parent is logged and the rest still sync", async () => {
     await synced.sync.execute();
     expect(warn).toHaveBeenCalledWith("Loop: would close a loop");
     expect(unitOf(synced, "Fine")).toBeDefined();
+  } finally {
+    warn.mockRestore();
+  }
+});
+
+test("parents are saved before children, so a branch turned upside down is copied in one pass", async () => {
+  const synced = world([
+    department("Bottom", "Middle"),
+    department("Middle", "Top"),
+    department("Top", null),
+  ]);
+  const order: string[] = [];
+  const saveUnit = synced.org.saveUnit;
+  synced.org.saveUnit = async (unit) => {
+    if (unit.id) order.push(unit.name);
+    return saveUnit(unit);
+  };
+
+  await synced.sync.execute();
+
+  expect(order).toEqual(["Top", "Middle", "Bottom"]);
+});
+
+test("a unit stays where it is while its parent's unit cannot be read", async () => {
+  const synced = world(
+    [department("Child", "Parent"), department("Parent", null)],
+    [["Child", "unit-child"]],
+  );
+  synced.units.get("unit-child")!.parentId = "unit-parent";
+  const saveUnit = synced.org.saveUnit;
+  synced.org.saveUnit = async (unit) => {
+    if (unit.name === "Parent") throw new Error("database away");
+    return saveUnit(unit);
+  };
+  const warn = spyOn(Logger.prototype, "warn").mockImplementation(() => {});
+
+  try {
+    await synced.sync.execute();
+    expect(synced.units.get("unit-child")?.parentId).toBe("unit-parent");
   } finally {
     warn.mockRestore();
   }

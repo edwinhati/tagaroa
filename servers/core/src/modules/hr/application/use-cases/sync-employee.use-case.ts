@@ -85,7 +85,10 @@ export class SyncEmployeeUseCase {
 
     if (action.kind === "none" && action.reason)
       this.logger.log(`${employee.name}: ${action.reason}`);
-    if (action.kind === "offboard" && found)
+    if (action.kind === "offboard" && found) {
+      // Offboarding drops every membership, so a rehire is placed afresh. Forgotten
+      // first: a retire that fails is tried again next pass, this would not be.
+      await this.links.setPlacement(employee.name, null);
       await this.accounts.retire(
         found.id,
         `Left per ${SOURCE} ${employee.name}` +
@@ -93,6 +96,7 @@ export class SyncEmployeeUseCase {
             ? `, relieved ${employee.relievingDate}`
             : ""),
       );
+    }
     const accountId =
       action.kind === "issue" ? await this.issue(employee) : found?.id;
     if (
