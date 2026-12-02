@@ -9,6 +9,7 @@ import {
   PASSWORD_LENGTH,
   USER_ADDITIONAL_FIELDS,
 } from "@repo/contracts/identity";
+import type { BetterAuthPlugin } from "better-auth";
 import { APIError, createAuthMiddleware } from "better-auth/api";
 import { deleteSessionCookie } from "better-auth/cookies";
 import { betterAuth } from "better-auth/minimal";
@@ -268,16 +269,60 @@ export const createAuth = (repository: AuthRepository, config: AuthConfig) => {
     if (event && auditActorId && config.recordAudit) {
       await config.recordAudit({ ...event, actorId: auditActorId });
     }
-
-    const authenticationEvent = authenticationAuditEvent(
-      ctx.path,
-      ctx.context.returned,
-      actorId,
-    );
-    if (authenticationEvent && config.recordAudit) {
-      await config.recordAudit(authenticationEvent);
-    }
   });
+
+  /**
+   * What follows a sign-in that really happened. `hooks.after` is too early to
+   * tell: it runs before every plugin's hook, so a password still waiting on its
+   * second factor looks signed in there. This plugin is listed after
+   * `twoFactor`, which by then has taken that session back, and before
+   * `oauthProvider`, which may replace the answer with a redirect.
+   */
+  const settledSignIn = {
+    id: "settled-sign-in",
+    hooks: {
+      after: [
+        {
+          matcher: () => true,
+          handler: createAuthMiddleware(async (ctx) => {
+            if (ctx.context.returned instanceof Error) return;
+            const { internalAdapter, newSession, session } = ctx.context;
+
+            // A person may hold three live sessions at once, so signing in on a
+            // fourth device ends the one they touched longest ago.
+            if (newSession && !newSession.session.impersonatedBy) {
+              const excess = excessSessionTokens(
+                await internalAdapter.listSessions(newSession.user.id),
+              );
+              if (excess.length > 0)
+                await internalAdapter.deleteSessions(excess);
+            }
+
+            const event = authenticationAuditEvent(
+              ctx.path,
+              ctx.context.returned,
+              newSession?.user.id ?? session?.user.id,
+            );
+            if (event && config.recordAudit) await config.recordAudit(event);
+
+            // A second factor that opens a session where there was none finishes
+            // a sign-in. Enrolling one uses the same route, but from a session.
+            if (
+              newSession &&
+              !session &&
+              ctx.path.startsWith("/two-factor/verify-")
+            ) {
+              await config.recordAudit?.({
+                actorId: newSession.user.id,
+                targetUserId: newSession.user.id,
+                type: "user.signed-in",
+              });
+            }
+          }),
+        },
+      ],
+    },
+  } satisfies BetterAuthPlugin;
 
   // Deployed (HTTPS), every cookie is host-only on the API host: with no
   // Domain, dev.tagaroa.cc's never leaves it and tagaroa.cc's never reaches dev,
@@ -317,17 +362,6 @@ export const createAuth = (repository: AuthRepository, config: AuthConfig) => {
     ],
     databaseHooks: {
       session: {
-        create: {
-          // A person may hold three live sessions at once, so signing in on a
-          // fourth device ends the one they touched longest ago.
-          after: async (session, ctx) => {
-            if (!ctx || session.impersonatedBy) return;
-            const { internalAdapter } = ctx.context;
-            const sessions = await internalAdapter.listSessions(session.userId);
-            const excess = excessSessionTokens(sessions);
-            if (excess.length > 0) await internalAdapter.deleteSessions(excess);
-          },
-        },
         delete: {
           after: async (session, ctx) => {
             const event = endedSessionAuditEvent(ctx?.path, session);
@@ -365,6 +399,7 @@ export const createAuth = (repository: AuthRepository, config: AuthConfig) => {
         trustDeviceMaxAge: SESSION_POLICY.trustedDeviceDays * 24 * 60 * 60,
         twoFactorCookieMaxAge: SESSION_POLICY.twoFactorChallengeMinutes * 60,
       }),
+      settledSignIn,
       passkey({
         authenticatorSelection: { userVerification: "required" },
         origin: config.passkeyOrigins,

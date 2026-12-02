@@ -21,6 +21,7 @@ import { Spinner } from "@repo/ui/components/spinner";
 import { Textarea } from "@repo/ui/components/textarea";
 import { useForm } from "@tanstack/react-form";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useRef } from "react";
 import * as z from "zod";
 
 import { announce, write } from "../lib/api";
@@ -250,6 +251,8 @@ function EditPersonForm({
   );
 }
 
+const reissueKey = (userId: string) => ["admin", "reissue-password", userId];
+
 export function ResetPasswordDialog({
   onOpenChange,
   open,
@@ -259,12 +262,32 @@ export function ResetPasswordDialog({
   open: boolean;
   person: Person;
 }) {
+  const queryClient = useQueryClient();
+  const issued = useRef(false);
+
+  const change = (next: boolean) => {
+    // Closed mid-request, the password is replaced and nobody saw the new one.
+    // Asked at the moment of closing: a rendered value can be one Escape too late.
+    if (!next && queryClient.isMutating({ mutationKey: reissueKey(person.id) }))
+      return;
+    onOpenChange(next);
+    // Read again only once the password is dismissed: this dialog sits inside
+    // those reads, and one that failed would take the only copy off the screen.
+    if (!next && issued.current) {
+      issued.current = false;
+      void refreshPeople(queryClient);
+    }
+  };
+
   return (
-    <Dialog onOpenChange={onOpenChange} open={open}>
+    <Dialog onOpenChange={change} open={open}>
       <DialogContent className="sm:max-w-md">
         <ResetPasswordContent
           key={`${person.id}:${open}`}
-          onDone={() => onOpenChange(false)}
+          onDone={() => change(false)}
+          onIssued={() => {
+            issued.current = true;
+          }}
           open={open}
           person={person}
         />
@@ -275,14 +298,15 @@ export function ResetPasswordDialog({
 
 function ResetPasswordContent({
   onDone,
+  onIssued,
   open,
   person,
 }: {
   onDone: () => void;
+  onIssued: () => void;
   open: boolean;
   person: Person;
 }) {
-  const queryClient = useQueryClient();
   // Shown before the act, not after: an admin about to strand somebody should
   // see where the message is going while they can still stop.
   const destination = useQuery({
@@ -290,6 +314,7 @@ function ResetPasswordContent({
     enabled: open,
   });
   const reset = useMutation({
+    mutationKey: reissueKey(person.id),
     mutationFn: async () => {
       const password = createTemporaryPassword();
       const reissue = await write(
@@ -328,7 +353,7 @@ function ResetPasswordContent({
     onError: announce.failed,
     onSuccess: () => {
       announce.done(`Issued a new password to ${person.email}`);
-      void refreshPeople(queryClient);
+      onIssued();
     },
   });
 
@@ -365,9 +390,13 @@ function ResetPasswordContent({
           The credential for {person.email} is replaced and every session they
           hold is ended. They must choose a private password before returning to
           the workspace.
-          {destination.data
-            ? ` The new password is sent to ${destination.data}.`
-            : " No personal email is on file. Share the temporary password through your usual trusted channel."}
+          {destination.isPending
+            ? " Reading where the new password is sent…"
+            : destination.isError
+              ? " Where the new password is sent could not be read."
+              : destination.data
+                ? ` The new password is sent to ${destination.data}.`
+                : " No personal email is on file. Share the temporary password through your usual trusted channel."}
         </DialogDescription>
       </DialogHeader>
       {reset.error ? <FieldError>{reset.error.message}</FieldError> : null}

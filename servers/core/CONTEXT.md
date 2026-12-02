@@ -131,7 +131,13 @@ Three things about the shape are worth knowing before adding to it:
   every other write, the person's own profile, passkeys, two-factor and sessions included,
   with `IMPERSONATED_SESSION`; outside `/api/auth`, `SessionPolicyInterceptor` refuses
   every write it sends. `stop-impersonating` always answers, even while the target still
-  has a temporary password or no second factor.
+  has a temporary password or no second factor. The admin dashboard counts it neither as the
+  person signing in nor as the person being active; the trail records it as the operator's act.
+- **Settled sign-in** — a sign-in with nothing left to prove. Better Auth runs `hooks.after`
+  before every plugin's hook, so a password still waiting on its second factor looks signed in
+  there. The `settled-sign-in` plugin in `auth.ts`, listed after `twoFactor`, is where a
+  sign-in is audited and the three-session cap applied. Put anything that must follow a real
+  sign-in there.
 - **Factor recovery** (`identity_operations.factor_recovery`) — a verified request to reset a
   person's second factor, with reason and evidence. A different super-admin from the one who
   requested it must approve it before it takes effect.

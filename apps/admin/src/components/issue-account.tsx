@@ -34,6 +34,8 @@ import {
   TemporaryPassword,
 } from "./temporary-password";
 
+const ISSUE_KEY = ["admin", "issue-account"];
+
 /**
  * The onboarding step, in one dialog. An account is issued with a temporary
  * password that the holder must replace on first sign-in, so the password is
@@ -51,9 +53,18 @@ export function IssueAccount({
   canAssignPrivileged: boolean;
 }) {
   const [open, setOpen] = useState(false);
+  const queryClient = useQueryClient();
 
   return (
-    <Dialog onOpenChange={setOpen} open={open}>
+    // Closed mid-request, the account exists and nobody saw its password. Asked
+    // at the moment of closing: a rendered value can be one Escape too late.
+    <Dialog
+      onOpenChange={(next) => {
+        if (next || !queryClient.isMutating({ mutationKey: ISSUE_KEY }))
+          setOpen(next);
+      }}
+      open={open}
+    >
       <DialogTrigger render={<Button size="sm">Issue an account</Button>} />
       <DialogContent className="sm:max-w-md">
         <IssueForm
@@ -115,6 +126,7 @@ function IssueForm({
   );
 
   const issue = useMutation({
+    mutationKey: ISSUE_KEY,
     mutationFn: async (values: IssueAccountValues): Promise<IssuedAccount> => {
       const email = values.email.trim();
       const name = values.name.trim();

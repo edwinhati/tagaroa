@@ -149,6 +149,11 @@ describe("collection paging limits and ordering", () => {
     );
   });
 
+  test("a search drops the NUL Postgres would refuse", () => {
+    expect(parseCollectionQuery({ q: "\0a\0da\0" }).search).toBe("ada");
+    expect(parseCollectionQuery({ q: "\0" }).search).toBe("");
+  });
+
   test("filters and search ignore empty values and other prefixes", () => {
     expect(
       parseCollectionQuery(

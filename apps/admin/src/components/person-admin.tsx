@@ -138,8 +138,8 @@ export function usePersonAdmin(person: Person) {
     },
   });
 
-  // The only action here that leaves no trace in the table, so the toast is the
-  // whole of its feedback.
+  // Nothing in the People table changes, so there the toast is the whole of its
+  // feedback; the person page lists the sessions, so it reads them again.
   const revoke = useMutation({
     mutationFn: () =>
       write(
@@ -147,7 +147,10 @@ export function usePersonAdmin(person: Person) {
         "The sessions were not revoked.",
       ),
     onError: announce.failed,
-    onSuccess: () => announce.done(`Signed ${person.email} out everywhere`),
+    onSuccess: () => {
+      announce.done(`Signed ${person.email} out everywhere`);
+      void refresh();
+    },
   });
 
   const impersonate = useMutation({

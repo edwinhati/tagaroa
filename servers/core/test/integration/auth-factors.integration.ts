@@ -491,3 +491,95 @@ test("an edit cannot make either address the other one, even changing only one",
     personal_email: null,
   });
 });
+
+test("a password that never passes its second factor ends no session and records no sign-in", async () => {
+  const employee = await enrolledEmployee("unfinished-sign-in-password");
+  const client = app.get<Database>(DATABASE).$client;
+  const userId = await userIdOf(employee.email);
+  // Three live sessions, the cap: the enrolment's own and two older devices.
+  await client`
+    insert into auth.session (id, token, user_id, expires_at, created_at, updated_at)
+    select gen_random_uuid()::text, gen_random_uuid()::text, ${userId},
+      expires_at, created_at - interval '1 hour', updated_at - interval '1 hour'
+    from auth.session, generate_series(1, 2) where user_id = ${userId}
+  `;
+  const held = async (): Promise<string[]> =>
+    (
+      await client`select id from auth.session where user_id = ${userId} order by id`
+    ).map((row: { id: string }) => row.id);
+  const signIns = async (): Promise<number> =>
+    (
+      await client`
+        select count(*)::int as count from directory.auth_audit_event
+        where target_user_id = ${userId} and type = 'user.signed-in'`
+    )[0].count;
+  const sessions = await held();
+  expect(sessions).toHaveLength(3);
+  const recorded = await signIns();
+
+  const jar = await challenge(employee);
+  expect(await held()).toEqual(sessions);
+  expect(await signIns()).toBe(recorded);
+
+  // The second factor finishes the sign-in, and only then is one session ended.
+  const verified = await jar.post("/api/auth/two-factor/verify-backup-code", {
+    code: employee.backupCodes[0],
+    disableSession: false,
+    trustDevice: false,
+  });
+  expect(verified.status).toBe(200);
+  expect(await signIns()).toBe(recorded + 1);
+  const after = await held();
+  expect(after).toHaveLength(3);
+  expect(after.filter((id) => sessions.includes(id))).toHaveLength(2);
+});
+
+test("a trusted device signs in with the password alone, is recorded, and is held to the cap", async () => {
+  const employee = await enrolledEmployee("trusted-device-cap-password");
+  const client = app.get<Database>(DATABASE).$client;
+  const userId = await userIdOf(employee.email);
+  const jar = await challenge(employee);
+  expect(
+    (
+      await jar.post("/api/auth/two-factor/verify-backup-code", {
+        code: employee.backupCodes[0],
+        disableSession: false,
+        trustDevice: true,
+      })
+    ).status,
+  ).toBe(200);
+  const recorded = async (): Promise<number> =>
+    (
+      await client`
+        select count(*)::int as count from directory.auth_audit_event
+        where target_user_id = ${userId} and type = 'user.signed-in'`
+    )[0].count;
+  const before = await recorded();
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const signed = await jar.post("/api/auth/sign-in/email", {
+      email: employee.email,
+      password: employee.password,
+    });
+    expect(signed.status).toBe(200);
+    expect((await signed.json()).twoFactorRedirect).toBeUndefined();
+  }
+  expect(await recorded()).toBe(before + 3);
+  const [{ count }] = await client`
+    select count(*)::int as count from auth.session where user_id = ${userId}`;
+  expect(count).toBe(3);
+});
+
+test("an expired temporary password ends none of the person's sessions", async () => {
+  const employee = await issueAccount("expired-cap-password-12");
+  const client = app.get<Database>(DATABASE).$client;
+  const userId = await userIdOf(employee.email);
+  for (let attempt = 0; attempt < 3; attempt += 1)
+    expect((await signIn(employee.email, employee.password)).status).toBe(200);
+  await client`
+    update auth."user" set temporary_password_expires_at = now() - interval '1 hour'
+    where id = ${userId}`;
+  expect((await signIn(employee.email, employee.password)).status).toBe(403);
+  const [{ count }] = await client`
+    select count(*)::int as count from auth.session where user_id = ${userId}`;
+  expect(count).toBe(3);
+});

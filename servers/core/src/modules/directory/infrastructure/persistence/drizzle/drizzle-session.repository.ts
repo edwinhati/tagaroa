@@ -1,5 +1,5 @@
 import { Inject, Injectable } from "@nestjs/common";
-import { count, desc, gt, max } from "drizzle-orm";
+import { and, count, desc, gt, isNull, max } from "drizzle-orm";
 
 import {
   DATABASE,
@@ -11,6 +11,9 @@ import type {
   SessionRepository,
 } from "../../../domain/repositories/session.repository";
 import type { SignIn } from "../../../domain/services/timeline.service";
+
+/** An operator's impersonation is a session of the person, but not their act. */
+const theirOwn = isNull(session.impersonatedBy);
 
 @Injectable()
 export class DrizzleSessionRepository implements SessionRepository {
@@ -24,7 +27,7 @@ export class DrizzleSessionRepository implements SessionRepository {
         userId: session.userId,
       })
       .from(session)
-      .where(gt(session.expiresAt, now))
+      .where(and(gt(session.expiresAt, now), theirOwn))
       .groupBy(session.userId);
   }
 
@@ -39,6 +42,7 @@ export class DrizzleSessionRepository implements SessionRepository {
         userId: session.userId,
       })
       .from(session)
+      .where(theirOwn)
       .orderBy(desc(session.createdAt), desc(session.id))
       .limit(limit);
   }

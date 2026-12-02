@@ -22,6 +22,13 @@ describe("paragraphs", () => {
     expect(paragraphs("one\n\ntwo")).toEqual([["one"], ["two"]]);
   });
 
+  test("Windows line endings read as plain newlines", () => {
+    expect(paragraphs("one\r\n\r\ntwo\r\nthree")).toEqual([
+      ["one"],
+      ["two", "three"],
+    ]);
+  });
+
   test("a single newline stays inside its paragraph", () => {
     expect(paragraphs("Address: a\nPassword: b")).toEqual([
       ["Address: a", "Password: b"],
