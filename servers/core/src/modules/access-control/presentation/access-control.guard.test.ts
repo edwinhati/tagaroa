@@ -24,6 +24,11 @@ class Routes {
     teamParam: "teamId",
   })
   configure() {}
+  @RequiresPermission({
+    permission: "domain:administer",
+    organizationParam: "organizationId",
+  })
+  configureSubsidiary() {}
 }
 
 const context = (method: keyof Routes, request: unknown): ExecutionContext =>
@@ -95,4 +100,74 @@ test("resource routes require all scope parameters and a successful server decis
       permission: "domain:administer",
     },
   ]);
+});
+
+test("an allowed decision admits the request; a subsidiary-wide route asks with no team", async () => {
+  const decisions: unknown[] = [];
+  const guard = new AccessControlGuard(new Reflector(), {
+    can: async (input) => {
+      decisions.push(input);
+      return true;
+    },
+  });
+  expect(
+    await guard.canActivate(
+      context("configure", {
+        session,
+        params: { organizationId: "subsidiary", teamId: "team" },
+      }),
+    ),
+  ).toBe(true);
+  // A team id in the URL is not the scope of a route that names none.
+  expect(
+    await guard.canActivate(
+      context("configureSubsidiary", {
+        session,
+        params: { organizationId: "subsidiary", teamId: "team" },
+      }),
+    ),
+  ).toBe(true);
+  expect(decisions).toMatchObject([
+    { organizationId: "subsidiary", teamId: "team" },
+    { organizationId: "subsidiary", teamId: null },
+  ]);
+});
+
+test("a resource route refuses a session without an id before asking the server", async () => {
+  const decisions: unknown[] = [];
+  const guard = new AccessControlGuard(new Reflector(), {
+    can: async (input) => {
+      decisions.push(input);
+      return true;
+    },
+  });
+  for (const request of [
+    { session: { user: session.user }, params: { organizationId: "s" } },
+    { session: { session: session.session }, params: { organizationId: "s" } },
+    { params: { organizationId: "s" } },
+  ]) {
+    await expect(
+      guard.canActivate(context("configureSubsidiary", request)),
+    ).rejects.toThrow("You do not have access");
+  }
+  expect(decisions).toEqual([]);
+});
+
+test("a role route admits any role the comma-separated column holds", async () => {
+  const guard = new AccessControlGuard(new Reflector(), {
+    can: async () => true,
+  });
+  expect(
+    await guard.canActivate(
+      context("admin", {
+        session: { ...session, user: { id: "a", role: "user, admin" } },
+      }),
+    ),
+  ).toBe(true);
+  // A role route is not a session route: a role without an id is refused.
+  await expect(
+    guard.canActivate(
+      context("admin", { session: { user: { role: "admin" } } }),
+    ),
+  ).rejects.toThrow("You do not have access");
 });
