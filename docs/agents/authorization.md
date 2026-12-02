@@ -3,7 +3,7 @@
 When adding or changing a Nest route, declare its policy explicitly. The global access guard rejects routes with no declaration.
 
 - Use `@Roles([...])` for group identity operations, with the narrowest role set.
-- Use `@RequiresPermission({ permission, organizationParam, teamParam })` for domain business operations. Load the requested record and derive its subsidiary/team from stored data; verify it matches the route scope before returning or changing it. A caller-supplied scope is not proof of record ownership.
+- Use `@RequiresPermission({ permission, organizationParam, teamParam })` for domain business operations. Load the requested record and derive its subsidiary/team from stored data; verify it matches the route scope before returning or changing it. A caller-supplied scope is not proof of record ownership. `teamParam` is optional: without it the decision is subsidiary-wide (`teamId: null`), so only a subsidiary-scoped grant satisfies it, never a team-scoped one, even when the URL also carries a team id. A route whose parameters are missing, or whose session has no user or session id, is refused before any decision is made.
 - Use `@SessionOnly()` for the signed-in person's own data or effective-access query. Derive the person from the session. Never accept another person's id as authority.
 - Use `@AllowAnonymous()` only for a deliberately public endpoint or a provider webhook with signature verification. An authentication exemption requires a documented boundary and a negative test.
 
