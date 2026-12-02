@@ -791,3 +791,70 @@ test("a person search ignores case and takes % and _ as written", async () => {
   ]);
   expect(await found("name", `zed%${tag}`)).toEqual([]);
 });
+
+// Better Auth turns a body's `userId` into text, so `["<id>"]` names the same
+// person as "<id>" to the endpoint and nobody to a check that expects text.
+test("an id that is not text reaches no admin or organization route", async () => {
+  const client = app.get<Database>(DATABASE).$client;
+  const target = await sessionUserId(await adminCookie("super-admin"));
+  const employee = await issueAccount("NotTextPassword123!");
+  const employeeId = await userIdOf(employee.email);
+  const helpdesk = await adminCookie("helpdesk");
+  const administrator = await adminCookie("admin");
+  const superAdmin = await adminCookie("super-admin");
+  for (const [path, cookie, body] of [
+    [
+      "admin/set-user-password",
+      helpdesk,
+      { newPassword: "TakenOverPassword123!", userId: [target] },
+    ],
+    ["admin/revoke-user-sessions", helpdesk, { userId: [target] }],
+    ["admin/list-user-sessions", helpdesk, { userId: [[target]] }],
+    ["admin/ban-user", administrator, { userId: [target] }],
+    [
+      "admin/update-user",
+      administrator,
+      { data: { email: "taken@tagaroa.test" }, userId: [target] },
+    ],
+    // A super-admin may do it, but not past the trail and the ended sessions.
+    ["admin/ban-user", superAdmin, { userId: [employeeId] }],
+    ["admin/set-role", superAdmin, { role: "user", userId: [target] }],
+    [
+      "organization/add-team-member",
+      administrator,
+      { teamId: "team", userId: [employeeId] },
+    ],
+    // The same gap in the one address the policy compares.
+    [
+      "admin/update-user",
+      administrator,
+      {
+        data: {
+          email: [`personal.${employee.email}`],
+          personalEmail: `personal.${employee.email}`,
+        },
+        userId: employeeId,
+      },
+    ],
+  ] as const) {
+    const response = await request(`/api/auth/${path}`, {
+      method: "POST",
+      headers: { cookie },
+      body: JSON.stringify(body),
+    });
+    expect({ path, status: response.status }).toEqual({ path, status: 400 });
+    expect((await response.json()).code).toBe("INVALID_REQUEST_VALUE");
+  }
+  const [unchanged] = await client`
+    select u.role, u.banned, u.email,
+      (select count(*)::int from auth.session s where s.user_id = u.id) as sessions,
+      (select count(*)::int from auth.account a where a.user_id = u.id) as accounts
+    from auth."user" u where u.id = ${target}`;
+  expect(unchanged).toMatchObject({
+    accounts: 0,
+    role: "super-admin",
+    sessions: 1,
+  });
+  expect(unchanged.banned ?? false).toBe(false);
+  expect(unchanged.email).not.toBe("taken@tagaroa.test");
+});

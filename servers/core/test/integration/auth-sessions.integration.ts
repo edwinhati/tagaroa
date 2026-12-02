@@ -349,6 +349,10 @@ test("ending other sessions preserves the current session and expired sessions a
     await request("/api/auth/get-session", { headers: { cookie: second } })
   ).json();
   expect(current.user.email).toBe(issued.email);
+  const [{ recorded }] = await app.get<Database>(DATABASE).$client`
+    select count(*)::int as recorded from directory.auth_audit_event
+    where actor_id = ${current.user.id} and type = 'user.other-sessions.revoked'`;
+  expect(recorded).toBe(1);
   await app.get<Database>(DATABASE).$client`
     update auth.session set expires_at = now() - interval '1 second' where id = ${current.session.id}
   `;

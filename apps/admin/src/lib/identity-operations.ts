@@ -82,6 +82,7 @@ const eventActions: Record<string, string> = {
   "user.domain-admin.revoked": "Revoked domain administration from",
   "user.impersonated": "Started impersonation for",
   "user.impersonation.ended": "Ended impersonation of",
+  "user.other-sessions.revoked": "Revoked every other session for",
   "user.passkey.added": "Added a passkey for",
   "user.passkey.removed": "Removed a passkey for",
   "user.privileged-access.reviewed": "Confirmed privileged access for",

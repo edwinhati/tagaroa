@@ -583,3 +583,57 @@ test("an expired temporary password ends none of the person's sessions", async (
     select count(*)::int as count from auth.session where user_id = ${userId}`;
   expect(count).toBe(3);
 });
+
+test("a replaced password cannot finish a sign-in it had already started", async () => {
+  const employee = await enrolledEmployee("StartedSignInPassword123!");
+  const userId = await userIdOf(employee.email);
+  const client = app.get<Database>(DATABASE).$client;
+  const device = await challenge(employee);
+  expect(
+    (
+      await device.post("/api/auth/two-factor/verify-totp", {
+        code: authenticatorCode(employee.totpURI),
+        trustDevice: true,
+      })
+    ).status,
+  ).toBe(200);
+  // Another browser, stopped at the second factor with the old password.
+  const pending = await challenge(employee);
+  const reissued = await request("/api/auth/admin/set-user-password", {
+    method: "POST",
+    headers: { cookie: await adminCookie() },
+    body: JSON.stringify({ userId, newPassword: "ReplacedPassword123!" }),
+  });
+  expect(reissued.status).toBe(200);
+  const finished = await pending.post("/api/auth/two-factor/verify-totp", {
+    code: authenticatorCode(employee.totpURI),
+  });
+  expect(finished.status).toBe(401);
+  expect((await finished.json()).code).toBe("INVALID_TWO_FACTOR_COOKIE");
+  // A routine reset keeps the person's factors, and a trusted device is one.
+  const [{ trusted }] = await client`
+    select count(*)::int as trusted from auth.verification
+    where value = ${userId} and identifier like 'trust-device-%'`;
+  expect(trusted).toBe(1);
+});
+
+test("a temporary password cannot leave a passkey behind", async () => {
+  const employee = await issueAccount("PasskeyGuardPassword123!");
+  const cookie = sessionCookie(
+    await signIn(employee.email, employee.password),
+  )!;
+  const register = () =>
+    request("/api/auth/passkey/verify-registration", {
+      method: "POST",
+      headers: { cookie },
+      body: JSON.stringify({ response: {} }),
+    });
+  const refused = await register();
+  expect(refused.status).toBe(403);
+  expect((await refused.json()).code).toBe("MUST_CHANGE_PASSWORD");
+  // Once it is replaced, the request is the passkey plugin's to judge.
+  await app.get<Database>(DATABASE).$client`
+    update auth."user" set must_change_password = false where email = ${employee.email}`;
+  const judged = await register();
+  expect((await judged.json()).code).not.toBe("MUST_CHANGE_PASSWORD");
+});

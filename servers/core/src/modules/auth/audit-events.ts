@@ -51,6 +51,9 @@ export const authenticationAuditEvent = (
     case "/revoke-sessions":
       type = "user.sessions.revoked";
       break;
+    case "/revoke-other-sessions":
+      type = "user.other-sessions.revoked";
+      break;
     case "/update-user":
       type = "user.profile.updated";
       break;
