@@ -67,6 +67,13 @@ their own servers on ports 18080, 13001, 13002, 13003 and 13010
 tool, holds one, the run can end with `Timed out waiting 120000ms from
 config.webServer`: free that port and run it again.
 
+Both suites start their own servers on fixed ports: core on 18080, the door on
+13001, the workspace on 13002, admin on 13003 and engineering on 13010
+(`packages/test-support/src/e2e-stack.ts`). They never reuse a server, so
+anything else already on one of those ports ends the run with `Timed out waiting
+120000ms from config.webServer`. The suites use the same database as
+`test:integration`, and read the same `TEST_DATABASE_URL` and `POSTGRES_PORT`.
+
 `format` only checks; `bun run format:fix` rewrites the files it flags.
 
 Run `bun install` again after pulling a dependency bump: a stale `node_modules` fails

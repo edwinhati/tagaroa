@@ -324,11 +324,33 @@ function OffboardDialog({
   );
 }
 
+/**
+ * The dialog sits beside the list, not in it: approval reads the list again,
+ * and a read that then failed would take the only copy of the password with it.
+ */
 export function FactorRecoveryQueue() {
+  const [selected, setSelected] = useState<RecoveryRequest | null>(null);
+  return (
+    <>
+      <FactorRecoveryList onApprove={setSelected} />
+      {selected ? (
+        <RecoveryApproval
+          request={selected}
+          onClose={() => setSelected(null)}
+        />
+      ) : null}
+    </>
+  );
+}
+
+function FactorRecoveryList({
+  onApprove,
+}: {
+  onApprove: (request: RecoveryRequest) => void;
+}) {
   const { session } = shellRoute.useRouteContext();
   const requests = useQuery(factorRecoveryQueryOptions);
   const people = useQuery(everyPersonQueryOptions);
-  const [selected, setSelected] = useState<RecoveryRequest | null>(null);
   const superAdmin = isSuperAdmin(session?.user?.role);
   if (requests.isPending || people.isPending) return <PanelSkeleton rows={2} />;
   const error = requests.error || people.error;
@@ -382,7 +404,7 @@ export function FactorRecoveryQueue() {
                   <Button
                     size="sm"
                     variant="outline"
-                    onClick={() => setSelected(row)}
+                    onClick={() => onApprove(row)}
                   >
                     Verify and approve
                   </Button>
@@ -394,12 +416,6 @@ export function FactorRecoveryQueue() {
           })}
         </ul>
       )}
-      {selected ? (
-        <RecoveryApproval
-          request={selected}
-          onClose={() => setSelected(null)}
-        />
-      ) : null}
     </SurfaceSection>
   );
 }

@@ -141,6 +141,9 @@ export function CodeEditor({
         wordWrap: "on",
       });
 
+      // Windows would otherwise get CRLF, which an SMS counts and pays for.
+      instance.getModel()?.setEOL(monaco.editor.EndOfLineSequence.LF);
+
       instance.onDidChangeModelContent(() => {
         latest.current(instance.getValue());
       });

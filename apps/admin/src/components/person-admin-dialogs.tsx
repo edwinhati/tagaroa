@@ -20,7 +20,12 @@ import {
 import { Spinner } from "@repo/ui/components/spinner";
 import { Textarea } from "@repo/ui/components/textarea";
 import { useForm } from "@tanstack/react-form";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  useIsMutating,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import * as z from "zod";
 
 import { announce, write } from "../lib/api";
@@ -250,6 +255,8 @@ function EditPersonForm({
   );
 }
 
+const reissueKey = (userId: string) => ["admin", "reissue-password", userId];
+
 export function ResetPasswordDialog({
   onOpenChange,
   open,
@@ -259,8 +266,16 @@ export function ResetPasswordDialog({
   open: boolean;
   person: Person;
 }) {
+  const reissuing = useIsMutating({ mutationKey: reissueKey(person.id) }) > 0;
+
   return (
-    <Dialog onOpenChange={onOpenChange} open={open}>
+    // Closed mid-request, the password is replaced and nobody saw the new one.
+    <Dialog
+      onOpenChange={(next) => {
+        if (next || !reissuing) onOpenChange(next);
+      }}
+      open={open}
+    >
       <DialogContent className="sm:max-w-md">
         <ResetPasswordContent
           key={`${person.id}:${open}`}
@@ -290,6 +305,7 @@ function ResetPasswordContent({
     enabled: open,
   });
   const reset = useMutation({
+    mutationKey: reissueKey(person.id),
     mutationFn: async () => {
       const password = createTemporaryPassword();
       const reissue = await write(
@@ -365,9 +381,13 @@ function ResetPasswordContent({
           The credential for {person.email} is replaced and every session they
           hold is ended. They must choose a private password before returning to
           the workspace.
-          {destination.data
-            ? ` The new password is sent to ${destination.data}.`
-            : " No personal email is on file. Share the temporary password through your usual trusted channel."}
+          {destination.isPending
+            ? " Reading where the new password is sent…"
+            : destination.isError
+              ? " Where the new password is sent could not be read."
+              : destination.data
+                ? ` The new password is sent to ${destination.data}.`
+                : " No personal email is on file. Share the temporary password through your usual trusted channel."}
         </DialogDescription>
       </DialogHeader>
       {reset.error ? <FieldError>{reset.error.message}</FieldError> : null}

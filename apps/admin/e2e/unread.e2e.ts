@@ -1,0 +1,204 @@
+import { expect, test, type Page } from "@playwright/test";
+import { hideDevOverlays } from "@repo/test-support/axe-audit";
+import {
+  E2E_ORIGINS,
+  e2eOperator,
+  TEST_DATABASE_URL,
+} from "@repo/test-support/e2e-stack";
+import { signInOperator } from "@repo/test-support/sign-in";
+import { SQL } from "bun";
+
+// A read that is running or failed is not an empty one, and a password shown
+// once is not lost to either.
+const operator = e2eOperator();
+const adminOrigin = E2E_ORIGINS.admin;
+const coreOrigin = E2E_ORIGINS.core;
+
+// React Query tries a failing read three more times, about seven seconds.
+const AFTER_RETRIES = { timeout: 20_000 };
+
+const fail = (page: Page, url: string | RegExp) =>
+  page.route(url, (route) =>
+    route.fulfill({ status: 500, json: { message: "unavailable" } }),
+  );
+
+const issuePerson = async (page: Page) => {
+  const email = `unread-${crypto.randomUUID()}@tagaroa.test`;
+  const created = await page.request.post(
+    `${coreOrigin}/api/auth/admin/create-user`,
+    {
+      data: {
+        data: { personalEmail: `personal.${email}` },
+        email,
+        name: "Unread Person",
+        password: "unread-password-12",
+      },
+      headers: { origin: adminOrigin },
+    },
+  );
+  expect(created.ok(), await created.text()).toBe(true);
+  const { user } = await created.json();
+  return { email, id: user.id as string };
+};
+
+test.beforeEach(async ({ page, context }) => {
+  test.setTimeout(90_000);
+  await hideDevOverlays(context);
+  await signInOperator(page, operator, adminOrigin);
+});
+
+test("revoking every session empties the list the person page shows", async ({
+  page,
+  playwright,
+}) => {
+  const person = await issuePerson(page);
+  const device = await playwright.request.newContext();
+  const signedIn = await device.post(`${coreOrigin}/api/auth/sign-in/email`, {
+    data: { email: person.email, password: "unread-password-12" },
+    headers: { origin: adminOrigin },
+  });
+  expect(signedIn.ok()).toBe(true);
+  await device.dispose();
+
+  await page.goto(`${adminOrigin}/identity-access/people/${person.id}`);
+  await page.getByRole("tab", { name: "Sign-in" }).click();
+  await expect(
+    page.getByRole("button", { name: "Revoke", exact: true }),
+  ).toHaveCount(1);
+  await page
+    .getByRole("button", { name: "Revoke all sessions", exact: true })
+    .click();
+  await page
+    .getByRole("alertdialog")
+    .getByRole("button", { name: "Revoke all sessions" })
+    .click();
+  await expect(page.getByText("No active sessions.")).toBeVisible();
+});
+
+test("a reissue says what it does not know, and cannot be closed half-way", async ({
+  page,
+}) => {
+  const person = await issuePerson(page);
+  await fail(page, "**/personal-email");
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/api/auth/admin/set-user-password", async (route) => {
+    await held;
+    await route.continue();
+  });
+
+  await page.goto(`${adminOrigin}/identity-access/people/${person.id}`);
+  await page
+    .getByRole("button", { name: "Issue new password", exact: true })
+    .click();
+  const dialog = page.getByRole("dialog");
+  await expect(
+    dialog.getByText("Where the new password is sent could not be read."),
+  ).toBeVisible(AFTER_RETRIES);
+  await expect(dialog.getByText("No personal email is on file")).toHaveCount(0);
+
+  await dialog.getByRole("button", { name: "Issue new password" }).click();
+  await expect(dialog.getByRole("button", { name: "Issuing…" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeVisible();
+  release();
+  await expect(dialog.getByText("New password issued")).toBeVisible();
+  await expect(dialog.getByText(/^[A-Za-z0-9_-]{22}$/)).toBeVisible();
+  await page.keyboard.press("Escape");
+  // A toast is a dialog too, so the one that must go is named.
+  await expect(dialog.getByText("New password issued")).toHaveCount(0);
+});
+
+test("issuing an account cannot be closed half-way", async ({ page }) => {
+  const email = `unread-${crypto.randomUUID()}@tagaroa.test`;
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/api/auth/admin/create-user", async (route) => {
+    await held;
+    await route.continue();
+  });
+
+  await page.goto(`${adminOrigin}/identity-access/people`);
+  await page.getByRole("button", { name: "Issue an account" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Work email").fill(email);
+  await dialog.getByLabel("Personal email").fill(`personal.${email}`);
+  await dialog.getByRole("button", { name: "Issue account" }).click();
+  await expect(dialog.getByRole("button", { name: "Issuing…" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeVisible();
+  release();
+  await expect(dialog.getByText("Account issued")).toBeVisible();
+  await expect(dialog.getByText(/^[A-Za-z0-9_-]{22}$/)).toBeVisible();
+});
+
+test("an approved recovery keeps its password on screen when the list then fails", async ({
+  page,
+}) => {
+  const password = "recovery-password-shown-once-0001";
+  let approved = false;
+  await page.route("**/api/auth-management/recoveries", (route) =>
+    approved
+      ? route.fulfill({ status: 500, json: { message: "unavailable" } })
+      : route.fulfill({
+          json: {
+            data: [
+              {
+                approvalEvidence: null,
+                approvedBy: null,
+                completedAt: null,
+                evidence: "Called back on file",
+                expired: false,
+                expiresAt: new Date(Date.now() + 3_600_000).toISOString(),
+                id: "recovery-1",
+                reason: "Lost device",
+                requestedAt: new Date().toISOString(),
+                requestedBy: "another-operator",
+                userId: "someone",
+              },
+            ],
+          },
+        }),
+  );
+  await page.route(
+    "**/api/auth-management/recoveries/recovery-1/approve",
+    (route) => {
+      approved = true;
+      return route.fulfill({
+        json: {
+          data: {
+            onboarding: { destination: null, queued: false },
+            temporaryPassword: password,
+          },
+        },
+      });
+    },
+  );
+
+  const sql = new SQL(TEST_DATABASE_URL);
+  await sql`update auth."user" set role = 'super-admin' where email = ${operator.email}`;
+  try {
+    await page.goto(`${adminOrigin}/identity-access/reviews`);
+    await page.getByRole("button", { name: "Verify and approve" }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog
+      .getByLabel("Independent verification evidence")
+      .fill("Called back on the number on file");
+    await dialog.getByRole("checkbox").click();
+    await dialog
+      .getByRole("button", { name: "Approve and replace factors" })
+      .click();
+    await expect(dialog.getByText(password)).toBeVisible();
+    await expect(
+      page.getByText("The factor recovery requests could not be loaded"),
+    ).toBeAttached(AFTER_RETRIES);
+    await expect(dialog.getByText(password)).toBeVisible();
+  } finally {
+    await sql`update auth."user" set role = 'admin' where email = ${operator.email}`;
+    await sql.close();
+  }
+});

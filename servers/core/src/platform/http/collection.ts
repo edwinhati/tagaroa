@@ -93,7 +93,9 @@ export function parseCollectionQuery(
     limit,
     offset: (page - 1) * limit,
     page,
-    search: values(query[keyFor(prefix, "q")])[0]?.trim() ?? "",
+    // Postgres text holds no NUL and refuses a parameter that carries one.
+    search:
+      values(query[keyFor(prefix, "q")])[0]?.replaceAll("\0", "").trim() ?? "",
     sort,
   };
 }

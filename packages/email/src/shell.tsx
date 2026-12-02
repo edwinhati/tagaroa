@@ -35,6 +35,8 @@ export interface ShellProps {
  */
 export const paragraphs = (body: string): string[][] =>
   body
+    // Text typed on Windows ends its lines with CRLF.
+    .replaceAll("\r\n", "\n")
     .split(/\n{2,}/)
     .map((block) => block.split("\n").map((line) => line.trimEnd()))
     .filter((lines) => lines.some((line) => line.length > 0));

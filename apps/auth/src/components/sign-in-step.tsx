@@ -54,9 +54,29 @@ export function SignInStep({
       () => authClient.signIn.passkey(),
       "Passkey sign-in did not finish. Try again or use your password.",
     );
-    setAlternativePending(false);
     if (result.failure) setFailure(result.failure);
-    else void onDone();
+    else await finish();
+    setAlternativePending(false);
+  }
+
+  /** Signed in; check the session before onDone can navigate and abort reads. */
+  async function finish(token?: string, password?: string) {
+    const session = await attemptAuth(
+      () => authClient.getSession(),
+      "You’re signed in, but your session could not be read. Reload the page.",
+    );
+    // A read that failed says nothing about cookies.
+    if (session.failure) {
+      setFailure(session.failure);
+      return;
+    }
+    if (session.data == null) {
+      setFailure(
+        "Signed in, but this browser did not keep the session cookie. Allow cookies for localhost, clear old localhost cookies, then try again.",
+      );
+      return;
+    }
+    await onDone(token, password);
   }
 
   const form = useForm({
@@ -101,15 +121,7 @@ export function SignInStep({
           return;
       }
 
-      // Check before onDone can navigate and abort requests from this document.
-      const cookieCheck = await authClient.getSession();
-      if (cookieCheck.data == null) {
-        setFailure(
-          "Signed in, but this browser did not keep the session cookie. Allow cookies for localhost, clear old localhost cookies, then try again.",
-        );
-        return;
-      }
-      await onDone(token, value.password);
+      await finish(token, value.password);
     },
   });
 

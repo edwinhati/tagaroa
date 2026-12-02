@@ -196,6 +196,9 @@ test("exposes the Better Auth health endpoint", async () => {
   expect(auth.options.plugins?.map((plugin) => plugin.id)).toEqual([
     "admin",
     "two-factor",
+    // After two-factor, which takes back an unfinished sign-in, and before
+    // oauth-provider, which may replace the answer with a redirect.
+    "settled-sign-in",
     "passkey",
     "bearer",
     "have-i-been-pwned",

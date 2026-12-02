@@ -166,6 +166,30 @@ test("failed and unreachable sign-in requests allow retry without losing input",
   await expect(page.getByRole("alert")).toContainText(/Invalid|incorrect/i);
 });
 
+test("a session that cannot be read after sign-in is said, and not blamed on cookies", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByLabel("Email").fill("person@tagaroa.test");
+  await page.getByLabel("Password", { exact: true }).fill("right-password-12");
+  await page.route("**/api/auth/sign-in/email", (route) =>
+    route.fulfill({ json: { token: "t", user: { id: "person" } } }),
+  );
+  const submit = page.getByRole("button", { name: "Sign in", exact: true });
+  for (const answer of ["refused", "unreachable"]) {
+    await page.route("**/api/auth/get-session**", (route) =>
+      answer === "refused"
+        ? route.fulfill({ status: 500, json: {} })
+        : route.abort("failed"),
+    );
+    await submit.click();
+    await expect(page.getByRole("alert")).toBeVisible();
+    await expect(page.getByRole("alert")).not.toContainText("cookie");
+    await expect(submit).toBeEnabled();
+    await page.unroute("**/api/auth/get-session**");
+  }
+});
+
 test("offline and hung sign-in requests recover without losing credentials", async ({
   page,
   context,

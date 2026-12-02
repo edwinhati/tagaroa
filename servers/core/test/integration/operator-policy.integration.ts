@@ -635,3 +635,39 @@ test("impersonating someone at the session cap ends none of their sessions", asy
     expect(session?.user.id).toBe(personId);
   }
 });
+
+test("an impersonation is not shown as the person signing in or being active", async () => {
+  const employee = await issueAccount("impersonated-activity-12");
+  const userId = await userIdOf(employee.email);
+  const operator = await adminCookie("super-admin");
+  const impersonated = await request("/api/auth/admin/impersonate-user", {
+    method: "POST",
+    headers: { cookie: operator },
+    body: JSON.stringify({ userId }),
+  });
+  expect(impersonated.status).toBe(200);
+
+  const dashboard = await request(
+    "/api/directory/dashboard?eventsLimit=100&peopleLimit=100",
+    { headers: { cookie: operator } },
+  );
+  const { data } = await dashboard.json();
+  expect(
+    data.events.data
+      .filter((event: { target: string }) => event.target === employee.email)
+      .map((event: { type: string }) => event.type),
+  ).toEqual(["user.impersonated", "user.created"]);
+  let seen = data.people;
+  let person;
+  while (
+    !(person = seen.data.find(
+      (row: { userId: string }) => row.userId === userId,
+    ))
+  ) {
+    const next = await request(seen.links.next, {
+      headers: { cookie: operator },
+    });
+    seen = (await next.json()).data.people;
+  }
+  expect(person).toMatchObject({ activeSessions: 0, lastActiveAt: null });
+});
