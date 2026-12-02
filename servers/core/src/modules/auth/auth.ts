@@ -283,8 +283,10 @@ export const createAuth = (repository: AuthRepository, config: AuthConfig) => {
     // account, so neither leaves an old session or an app sign-in behind. An
     // `offline_access` refresh token outlives the sessions (ban-user deletes
     // them itself), and the OIDC provider mints from it without checking
-    // `banned` or `admittedForSignIn`. `IdentityOperationsService` does the same
-    // for an offboarding and a factor recovery.
+    // `banned` or `admittedForSignIn`. A sign-in still waiting on its second
+    // factor would open a session with the old password, so it ends too; trusted
+    // devices stay. `IdentityOperationsService` does the same for an offboarding
+    // and a factor recovery.
     const userId = asObject(ctx.body)?.userId;
     const reissued =
       ctx.path === "/admin/set-user-password" &&
@@ -293,6 +295,14 @@ export const createAuth = (repository: AuthRepository, config: AuthConfig) => {
       ctx.path === "/admin/ban-user" &&
       asObject(asObject(ctx.context.returned)?.user)?.banned === true;
     if (typeof userId === "string" && (reissued || suspended)) {
+      // First, so none finishes after the sessions below are deleted.
+      await ctx.context.adapter.deleteMany({
+        model: "verification",
+        where: [
+          { field: "value", value: userId },
+          { field: "identifier", operator: "starts_with", value: "2fa-" },
+        ],
+      });
       if (reissued)
         await ctx.context.internalAdapter.deleteUserSessions(userId);
       for (const model of ["oauthRefreshToken", "oauthAccessToken"])

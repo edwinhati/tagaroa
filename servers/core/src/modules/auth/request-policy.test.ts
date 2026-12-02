@@ -11,6 +11,7 @@ import {
   validatePersonalEmail,
   validateProfileUpdate,
   validateTemporaryPassword,
+  validateTextFields,
 } from "./request-policy";
 
 test("reads a bearer header exactly as Better Auth's bearer plugin does", () => {
@@ -240,4 +241,31 @@ test("only a write that takes an active super-admin out of service is counted", 
   expect(
     disablesActiveSuperAdmin("/admin/set-role", { role: "user" }, banned),
   ).toBe(false);
+});
+
+test("refuses an id or address Better Auth would turn into text later", () => {
+  for (const path of ["/admin/ban-user", "/organization/add-member"]) {
+    for (const userId of [["id"], [["id"]], {}, 1, true, null])
+      expect(() => validateTextFields(path, { userId })).toThrow(
+        "userId must be text.",
+      );
+    for (const body of [{ userId: "id" }, {}, undefined, "text"])
+      expect(() => validateTextFields(path, body)).not.toThrow();
+  }
+  expect(() =>
+    validateTextFields("/admin/update-user", {
+      data: { email: ["ana@tagaroa.test"] },
+      userId: "id",
+    }),
+  ).toThrow("data.email must be text.");
+  expect(() =>
+    validateTextFields("/admin/update-user", {
+      data: { email: "ana@tagaroa.test", role: ["admin"] },
+      userId: "id",
+    }),
+  ).not.toThrow();
+  // Other routes validate their own bodies.
+  expect(() =>
+    validateTextFields("/sign-in/email", { userId: ["id"] }),
+  ).not.toThrow();
 });

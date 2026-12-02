@@ -142,7 +142,8 @@ Three things about the shape are worth knowing before adding to it:
   every session revoked, or loses the role that allows it.
 - **Temporary password** — one an administrator or the HR sync issued (`mustChangePassword`).
   `request-policy.ts` refuses an expired one, and one "replaced" by itself with
-  `PASSWORD_UNCHANGED`: Better Auth would accept it as the change that clears the flag.
+  `PASSWORD_UNCHANGED`: Better Auth would accept it as the change that clears the flag. It
+  also refuses a new passkey while the password stands, which would outlive it.
 - **Settled sign-in** — a sign-in with nothing left to prove. Better Auth runs `hooks.after`
   before every plugin's hook, so a password still waiting on its second factor looks signed in
   there. The `settled-sign-in` plugin in `auth.ts`, listed after `twoFactor`, is where a

@@ -250,6 +250,7 @@ test("audits a person's own factor and session acts against themselves", () => {
     ["/passkey/verify-authentication", "user.signed-in.passkey"],
     ["/revoke-session", "user.session.revoked"],
     ["/revoke-sessions", "user.sessions.revoked"],
+    ["/revoke-other-sessions", "user.other-sessions.revoked"],
   ]) {
     expect(authenticationAuditEvent(path!, {}, "person-id")).toEqual({
       actorId: "person-id",

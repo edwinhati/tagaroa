@@ -168,6 +168,27 @@ export const validateAdminUserUpdate = (path: string, body: unknown): void => {
   });
 };
 
+/**
+ * Better Auth turns these fields into text once its hooks have run: `["<id>"]`
+ * becomes "<id>" there, but names nobody to a check here that expects text, so
+ * the target, its ended sessions and the audit entry would all be skipped.
+ */
+export const validateTextFields = (path: string, body: unknown): void => {
+  if (!path.startsWith("/admin/") && !path.startsWith("/organization/")) return;
+  const request = asObject(body);
+  const fields = {
+    userId: request?.userId,
+    "data.email": asObject(request?.data)?.email,
+  };
+  for (const [field, value] of Object.entries(fields)) {
+    if (value === undefined || typeof value === "string") continue;
+    throw new APIError("BAD_REQUEST", {
+      code: "INVALID_REQUEST_VALUE",
+      message: `${field} must be text.`,
+    });
+  }
+};
+
 export const expiredTemporaryPassword = () =>
   new APIError("FORBIDDEN", REFUSALS.temporaryPasswordExpired);
 
@@ -341,6 +362,16 @@ const refuseTemporaryPasswordChange = createAuthMiddleware(async (ctx) => {
       code: "PASSWORD_UNCHANGED",
       message: "Choose something different from the temporary password.",
     });
+});
+
+/**
+ * Others have seen a temporary password. A passkey added while it stands would
+ * keep signing them in after the person replaces it.
+ */
+const refuseTemporaryPasskey = createAuthMiddleware(async (ctx) => {
+  if (ctx.path !== "/passkey/verify-registration") return;
+  const temporary = temporaryPasswordRefusal((await requestSession(ctx))?.user);
+  if (temporary) throw new APIError("FORBIDDEN", temporary);
 });
 
 /** Admin and organization routes are judged by the two policies below. */
@@ -560,12 +591,14 @@ export const validateProfileUpdate = (
 };
 
 export const validateAdminWrite = createAuthMiddleware(async (ctx) => {
+  validateTextFields(ctx.path, ctx.body);
   validateTemporaryPassword(ctx.path, ctx.body);
   validatePersonalEmail(ctx.path, ctx.body);
   validateAdminUserUpdate(ctx.path, ctx.body);
   const profile = validateProfileUpdate(ctx.path, ctx.body);
   await refuseImpersonatedAccountWrite(ctx);
   await refuseTemporaryPasswordChange(ctx);
+  await refuseTemporaryPasskey(ctx);
   await enforceAdminPolicy(ctx);
   await enforceOrganizationWrite(ctx);
   if (profile) return { context: { body: profile } };
