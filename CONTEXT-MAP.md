@@ -69,7 +69,7 @@ context's `CONTEXT.md`, not here.
   what puts a front end in `domains/` and in the proxy; `apps/admin` is neither, because it is
   reached by role rather than by team.
 - **Organization** — the tenant. Users belong to organizations through a **member** record; users cannot create organizations themselves, and organizations are not deletable.
-- **Team** — a subdivision of an organization, joined through a **team member** record. There is no default team.
+- **Unit** — a division, department or team inside an organization, stored as a Better Auth **team** and joined through a **team member** record. Units form a tree (ADR 0005). There is no default unit.
 - **Session** — an authenticated browser session.
 - **Account** — a credential record (email/password or a provider) linked to a user; distinct from **user**, the person.
 - **Personal address** — `user.personalEmail`: where onboarding and a reissued password are

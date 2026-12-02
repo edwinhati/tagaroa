@@ -1,0 +1,60 @@
+# 5. Units form a tree, and HR places people in it
+
+Date: 2026-12-02
+
+## Status
+
+Accepted. Amends [ADR 0004](0004-hr-record-drives-joiners-and-leavers.md): HR now sets a
+person's subsidiary and unit memberships, and moves them on a transfer.
+
+## Context
+
+Tagaroa had two levels: a subsidiary, and flat teams inside it. The group organises people
+as division → department → team, but not every company uses every level. One may have only
+teams, a department with no division above it, or a department with no teams below it.
+Frappe HR already records this as a Department tree (`parent_department`) under each
+Company, and every Employee names one company and one department.
+
+ADR 0004 left every subsidiary and team grant to an administrator, so a transfer in HR did
+nothing here. The person kept their old teams until someone noticed.
+
+## Decision
+
+**One tree of units per subsidiary.** A unit is a Better Auth team with two Tagaroa
+columns: `parent_team_id`, the unit above it or none, and `kind`, one of `division`,
+`department` or `team`. Any level may be missing, so a unit's parent is any unit of the
+same subsidiary. Units are one table, not three, so a Frappe tree that is deeper or
+shallower than three levels still fits.
+
+- **The label decides nothing.** Frappe's Department has no level field. A synced unit
+  starts as `department`, and an administrator may relabel it. Access follows the tree,
+  never the label, just as a team's name never decided anything.
+- **Access reaches down, never up.** A business grant or emergency elevation on a unit
+  reaches every unit below it. A grant on a unit holds only while its holder is a member
+  of that unit, as it did for teams. Membership itself is not inherited: a member of a
+  department is not a member of its teams, and sees only the domain bound to their own
+  unit.
+- **The holding company is a subsidiary.** Units need a subsidiary, so the holding company
+  is registered as one. Every Frappe Company then maps to one subsidiary in the same way.
+- **HR places people.** An Employee's company and department set their subsidiary and unit
+  membership when they join. A change of either moves them: the old unit membership, and
+  every business grant scoped to that unit, is removed and the new membership added,
+  audited as from Frappe HR. A transfer only moves membership, never adds a grant.
+- **Unchanged from ADR 0004:** business roles and privileged accounts stay manual. Branch
+  is not synced; nothing in Tagaroa depends on where a person works.
+- **Today's teams** become top-level units of kind `team` under their subsidiary. An
+  administrator matches each one to its Frappe department, or places it in the tree.
+
+## Consequences
+
+- A permission check on a unit walks up its parents, one query per level. Trees are a few
+  levels deep; a recursive query is the upgrade if that changes.
+- Nothing in the database stops a parent from belonging to another subsidiary, or a loop
+  longer than one unit. Whatever sets a parent (the sync, the admin console) refuses both.
+  The permission check stops at a repeated unit, so a loop cannot hang it.
+- Deleting a unit makes its children top-level units, so access granted above the deleted
+  unit stops reaching them until they are placed again. It never widens access.
+- Who edits Department and Employee in Frappe now also decides unit membership. A wrong
+  department removes a person's grants on their old unit at the next sync.
+- Built in stages under ISSUE-282: the tree and its access rules first, then the Frappe
+  sync and transfers, then the admin console's tree.

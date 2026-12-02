@@ -22,8 +22,8 @@ one dev port. Do not propose it again without re-testing both.
   session-bound break-glass elevation. Better Auth's `AuthModule` still owns identity,
   sign-in, sessions, MFA, organizations and teams.
 - `domain:administer` is the first permission. The built-in Domain administrator role may
-  be assigned per subsidiary or team. A subsidiary assignment reaches its child teams;
-  a team assignment is narrow. Effective access also requires current membership and MFA.
+  be assigned per subsidiary or team. A subsidiary assignment reaches all its units;
+  a unit (team) assignment reaches the units below it (ADR 0005). Effective access also requires current membership and MFA.
 - Privileged grants require a super-admin and a session authenticated within 15 minutes.
   Emergency access is explicit, reasoned, limited to one permission/scope for 15 minutes,
   and audited on activation and use.

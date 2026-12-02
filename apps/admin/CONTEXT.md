@@ -37,23 +37,25 @@ _Avoid_: Auth section, security dashboard
 
 **Subsidiary**:
 One company of the group, and the tenant. A person belongs to it through membership; operators
-cannot delete one. Access assigned at subsidiary scope reaches every team under it.
+cannot delete one. Access assigned at subsidiary scope reaches every unit under it.
 _Avoid_: Organization, company, tenant
 
-**Team**:
-A subdivision of one subsidiary, never a tenant of its own. A person sees the domains their
-teams are bound to; a team's name decides nothing. Access assigned at team scope reaches only
-that team.
-_Avoid_: Department, group
+**Unit**:
+A division, department or team inside one subsidiary, never a tenant of its own. Units form a
+tree, and any level may be missing ([ADR 0005](../../docs/adr/0005-org-unit-tree-from-hr.md)).
+A person sees the domains their own units are bound to; a unit's name and label decide nothing.
+Access assigned on a unit reaches that unit and every unit below it, never above. Stored as a
+Better Auth team.
+_Avoid_: Group (that is the whole company group)
 
 **Domain binding**:
-The one working domain a team opens, chosen by an operator from Subsidiaries, or none. It
-is what puts a domain in a team member's workspace.
-_Avoid_: Team name, domain membership
+The one working domain a unit opens, chosen by an operator from Subsidiaries, or none. It
+is what puts a domain in a unit member's workspace.
+_Avoid_: Unit name, domain membership
 
 **Business access**:
 Permission to act on company resources, expressed as code-owned permissions bundled into
-custom access roles and assigned at subsidiary or team scope.
+custom access roles and assigned at subsidiary or unit scope.
 _Avoid_: Auth role, title
 
 **Position**:

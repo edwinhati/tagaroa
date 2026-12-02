@@ -4,8 +4,9 @@ Date: 2026-10-26
 
 ## Status
 
-Accepted. Amends [ADR 0001](0001-admin-managed-accounts.md) for account creation and
-offboarding; recovery is unchanged.
+Accepted; amended by [ADR 0005](0005-org-unit-tree-from-hr.md). Amends
+[ADR 0001](0001-admin-managed-accounts.md) for account creation and offboarding; recovery is
+unchanged.
 
 ## Context
 
@@ -65,9 +66,8 @@ Every act is audited with no actor and the HR record as its source.
   `Active` with a company email can cause an ordinary account to be issued; restrict that in
   Frappe to people operations. It can also offboard any ordinary account whose address it names,
   but never a privileged one.
-- Transfers are not handled: a person who changes department keeps their teams here until an
-  administrator moves them. Mapping Frappe's company and department onto subsidiaries and
-  teams is the next step, and needs a decided mapping first.
+- Transfers, and mapping Frappe's company and department onto subsidiaries and units, are
+  decided in [ADR 0005](0005-org-unit-tree-from-hr.md).
 - A relieving date applies by UTC day, up to a day early or late far from UTC.
 - The hourly pass takes a Postgres advisory lock, so only one core replica reconciles at a
   time. Webhooks for one person are serialised within a process; two replicas receiving the
