@@ -1,5 +1,18 @@
 # @servers/core
 
+## 0.3.0
+
+### Minor Changes
+
+- 5a02849: ISSUE-282: Teams can now sit in a tree of units (division, department, team) inside a subsidiary, and a business grant or emergency elevation on a unit reaches every unit below it. Existing teams become top-level units, so nothing changes for them until a parent is set. See ADR 0005.
+
+### Patch Changes
+
+- 6e77452: ISSUE-276: Apply the administration policy to the session a request actually acts as when it also carries a bearer header Better Auth ignores (a bad signature, or a tab after "Bearer"), instead of skipping the policy or judging the wrong session.
+- d42438e: ISSUE-297: Suspending or offboarding someone now also ends their sign-ins to apps that use Tagaroa (NetBird). Before, an `offline_access` refresh token kept working after the person's sessions were deleted, so the app could keep getting new tokens for an account that was locked out.
+- bb6bb71: ISSUE-284: Editing or archiving an access role that another operator archived a moment earlier now answers 404 and records nothing, instead of reporting success and writing a second audit entry.
+- 69edbbd: ISSUE-292: Publishing a notification draft that another operator moved to a different key, channel or locale a moment earlier now answers 409 and changes nothing. Before, it retired the live version of the original wording and published the draft under the new key, which left the original key with nothing to send.
+
 ## 0.2.6
 
 ### Patch Changes
