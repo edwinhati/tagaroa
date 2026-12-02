@@ -103,13 +103,14 @@ with its own UTC clock. A timestamp written with the database's `now()` is
 therefore only right in a UTC session. Core's own connections
 (`createDatabase` in `servers/core/src/platform/database/database.module.ts`)
 ask for one when they connect, so the app works whatever time zone the server
-is set to. `notification-queue` in the integration suite opens its own connection
-and writes with `now()` too. The compose Postgres runs in UTC, because the image
+is set to. Several integration files, `notification-queue` among them, open
+their own connections and write with `now()` too. The compose Postgres runs in UTC, because the image
 defaults to it. On a server in another time zone, run
 `alter database <database> set timezone to 'UTC'` before the suite connects; it
 applies to new sessions, and a role-level `timezone` setting or a client `PGTZ`
-overrides it. Otherwise its timestamps are off by the offset, and on a server
-ahead of UTC, such as Asia/Jakarta, its messages are not due yet and it fails.
+overrides it. Otherwise their timestamps are off by the offset, and on a server
+ahead of UTC, such as Asia/Jakarta, `notification-queue`'s messages are not due
+yet and it fails.
 
 ## More
 
