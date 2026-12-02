@@ -774,8 +774,9 @@ test(
       IMPECCABLE_BRIDGE_TTYD: "1",
     });
     const session = `tagaroa-${child.pid}`;
+    // `=`: a bare name also matches a longer one, such as another bridge's.
     const sessionLives = () =>
-      spawnSync(tmuxBin, ["has-session", "-t", session]).status === 0;
+      spawnSync(tmuxBin, ["has-session", "-t", `=${session}`]).status === 0;
     try {
       const base = await listening;
       const state = async () =>
@@ -795,7 +796,7 @@ test(
       assert.equal(sessionLives(), false);
     } finally {
       await stop(child);
-      spawnSync(tmuxBin, ["kill-session", "-t", session]);
+      spawnSync(tmuxBin, ["kill-session", "-t", `=${session}`]);
       rmSync(bin, { recursive: true, force: true });
     }
   },

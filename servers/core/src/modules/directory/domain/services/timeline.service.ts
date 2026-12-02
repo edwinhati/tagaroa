@@ -67,14 +67,20 @@ export const timeline = (
 ): TimelineEntry[] => {
   const emailOf = new Map(people.map((person) => [person.id, person.email]));
 
-  const signInAddress = (event: TrailEntry): string | null =>
-    (event.type.startsWith("user.signed-in") &&
-      signIns.find(
-        ({ at, userId }) =>
-          userId === event.actorId &&
-          Math.abs(at.getTime() - event.createdAt.getTime()) <= SAME_SIGN_IN_MS,
-      )?.ipAddress) ||
-    null;
+  // The nearest session, not the first: two sign-ins seconds apart each keep
+  // their own address.
+  const signInAddress = (event: TrailEntry): string | null => {
+    if (!event.type.startsWith("user.signed-in")) return null;
+    const gap = ({ at }: SignIn) =>
+      Math.abs(at.getTime() - event.createdAt.getTime());
+    const [nearest] = signIns
+      .filter(
+        (signIn) =>
+          signIn.userId === event.actorId && gap(signIn) <= SAME_SIGN_IN_MS,
+      )
+      .sort((first, second) => gap(first) - gap(second));
+    return nearest?.ipAddress ?? null;
+  };
 
   return events.map((event) => ({
     actor:

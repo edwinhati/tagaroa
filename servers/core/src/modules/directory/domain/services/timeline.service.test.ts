@@ -61,6 +61,24 @@ describe("timeline", () => {
     ).toEqual(["10.0.0.1", null]);
   });
 
+  test("two sign-ins seconds apart keep their own addresses", () => {
+    const second = {
+      ...signedIn,
+      createdAt: new Date("2026-03-12T08:00:05.000Z"),
+      id: "e2",
+    };
+    expect(
+      timeline(
+        [second, signedIn],
+        [
+          session("2026-03-12T08:00:04.990Z", "10.0.0.2"),
+          session("2026-03-12T07:59:59.990Z", "10.0.0.1"),
+        ],
+        people,
+      ).map(({ detail }) => detail),
+    ).toEqual(["10.0.0.2", "10.0.0.1"]);
+  });
+
   test("an event outlives the people it names", () => {
     const [entry] = timeline(
       [
