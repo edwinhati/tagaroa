@@ -637,3 +637,77 @@ test("a temporary password cannot leave a passkey behind", async () => {
   const judged = await register();
   expect((await judged.json()).code).not.toBe("MUST_CHANGE_PASSWORD");
 });
+
+// Both run in one transaction that locks the person, so a session a waiting
+// sign-in opens meanwhile is written only once it commits, after its deletes.
+test.each(["offboarding", "factor recovery"])(
+  "%s refuses a sign-in that reaches its second factor halfway through",
+  async (operation) => {
+    const employee = await enrolledEmployee("HalfwaySignInPassword123!");
+    const userId = await userIdOf(employee.email);
+    const database = app.get<Database>(DATABASE).$client;
+    const send = (path: string, cookie: string, body: unknown) =>
+      request(`/api/auth-management/${path}`, {
+        method: "POST",
+        headers: { cookie },
+        body: JSON.stringify(body),
+      });
+    const note = {
+      evidence: "HR callback and manager verified; case REC-306",
+      identityVerified: true,
+      reason: "Left the company; case REC-306",
+    };
+    let start = async () =>
+      send(`users/${userId}/offboard`, await adminCookie("super-admin"), note);
+    if (operation === "factor recovery") {
+      const asked = await send(
+        `users/${userId}/factor-recovery`,
+        await adminCookie("super-admin"),
+        note,
+      );
+      expect(asked.status).toBe(201);
+      const { id } = (await asked.json()).data;
+      start = async () =>
+        send(
+          `recoveries/${id}/approve`,
+          await adminCookie("super-admin"),
+          note,
+        );
+    }
+    const pending = await challenge(employee);
+
+    // Holding one of their sessions stops the operation where it ends them.
+    const holder = await database.reserve();
+    let held: Promise<Response> | undefined;
+    let finished: Promise<Response> | undefined;
+    try {
+      await holder`begin`;
+      await holder`select id from auth.session where user_id = ${userId} for update`;
+      held = start();
+      const waiting = async (count: number) => {
+        for (let tries = 0; tries < 200; tries += 1) {
+          const [{ blocked }] = await database`
+            select count(*)::int as blocked from pg_stat_activity
+            where datname = current_database() and wait_event_type = 'Lock'`;
+          if (blocked >= count) return;
+          await Bun.sleep(25);
+        }
+        throw new Error("Nothing waited on the lock");
+      };
+      await waiting(1);
+      finished = pending.post("/api/auth/two-factor/verify-totp", {
+        code: authenticatorCode(employee.totpURI),
+      });
+      await waiting(2);
+    } finally {
+      await holder`rollback`;
+      holder.release();
+    }
+
+    expect((await held!).status).toBe(201);
+    expect((await finished!).status).toBe(401);
+    const [{ sessions }] = await database`
+      select count(*)::int as sessions from auth.session where user_id = ${userId}`;
+    expect(sessions).toBe(0);
+  },
+);

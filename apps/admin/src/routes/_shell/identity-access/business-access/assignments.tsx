@@ -33,6 +33,7 @@ import {
   businessAccessPolicyQueryOptions,
   businessAssignmentsQueryOptions,
   grantBusinessAssignment,
+  refreshBusinessAccess,
   revokeBusinessAssignment,
   type BusinessAssignment,
   type BusinessRole,
@@ -146,12 +147,7 @@ function AssignmentList({
     onError: announce.failed,
     onSuccess: () => {
       announce.done("Access revoked");
-      void queryClient.invalidateQueries({
-        queryKey: businessAssignmentsQueryOptions.queryKey,
-      });
-      void queryClient.invalidateQueries({
-        queryKey: businessAccessPolicyQueryOptions.queryKey,
-      });
+      void refreshBusinessAccess(queryClient);
     },
   });
   const personById = new Map(people.map((person) => [person.id, person]));
@@ -296,12 +292,7 @@ function AssignmentEditor({
     onError: announce.failed,
     onSuccess: () => {
       announce.done("Access assigned");
-      void queryClient.invalidateQueries({
-        queryKey: businessAssignmentsQueryOptions.queryKey,
-      });
-      void queryClient.invalidateQueries({
-        queryKey: businessAccessPolicyQueryOptions.queryKey,
-      });
+      void refreshBusinessAccess(queryClient);
       onOpenChange(false);
     },
   });

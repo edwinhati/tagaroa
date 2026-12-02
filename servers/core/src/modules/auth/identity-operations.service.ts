@@ -445,9 +445,12 @@ export class IdentityOperationsService {
           updatedAt: new Date(),
         })
         .where(eq(user.id, userId));
+      // Before the sessions: a sign-in spending its challenge now waits here and
+      // is refused. Spent any later, its session would be written after the
+      // ones below are gone.
+      await tx.delete(verification).where(eq(verification.value, userId));
       await endSessions(tx, userId);
       await endAppGrants(tx, userId);
-      await tx.delete(verification).where(eq(verification.value, userId));
       await tx.delete(teamMember).where(eq(teamMember.userId, userId));
       await tx.delete(member).where(eq(member.userId, userId));
     });

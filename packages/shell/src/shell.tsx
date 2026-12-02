@@ -4,10 +4,9 @@ import { Button } from "@repo/ui/components/button";
 import { cn } from "@repo/ui/lib/utils";
 import { type ReactNode } from "react";
 
-import { authClient } from "./auth-client";
 import type { Domain } from "./domains";
 import { ImpersonationNotice } from "./impersonation-notice";
-import { signInUrl } from "./session";
+import { signOutTarget } from "./session";
 import { ADMIN_URL } from "./urls";
 
 /**
@@ -116,11 +115,7 @@ function SignOut() {
     <Button
       data-tone="muted"
       onClick={() => {
-        void authClient
-          .signOut()
-          .finally(() =>
-            window.location.assign(signInUrl(window.location.origin)),
-          );
+        void signOutTarget().then((target) => window.location.assign(target));
       }}
       size="sm"
       variant="ghost"

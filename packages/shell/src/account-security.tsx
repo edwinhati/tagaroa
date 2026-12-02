@@ -139,10 +139,11 @@ export function AccountSecurityPanel({
     setEnabled(twoFactorEnabled);
   }
 
-  function finishAuthenticatorSetup() {
+  // On once the code is verified: someone who closes the recovery codes unsaved
+  // comes back to replace them, and setting up again is refused.
+  function authenticatorVerified() {
     setEnabled(true);
     onTwoFactorChange?.(true);
-    setSecurityTask(null);
     void queryClient.invalidateQueries({
       queryKey: sessionQueryOptions.queryKey,
     });
@@ -154,7 +155,8 @@ export function AccountSecurityPanel({
         client={authClient}
         completionLabel="Back to security"
         onCancel={() => setSecurityTask(null)}
-        onDone={finishAuthenticatorSetup}
+        onDone={() => setSecurityTask(null)}
+        onVerified={authenticatorVerified}
       />
     );
   }

@@ -274,3 +274,24 @@ test("audits a person's own factor and session acts against themselves", () => {
     authenticationAuditEvent("/passkey/verify-authentication", {}, undefined),
   ).toBeUndefined();
 });
+
+test("a person leaving a subsidiary by themselves is recorded like a removal", () => {
+  expect(
+    adminAuditEvent(
+      "/organization/leave",
+      { organizationId: "subsidiary-id" },
+      {
+        id: "membership-id",
+        organizationId: "subsidiary-id",
+        userId: "employee-id",
+      },
+    ),
+  ).toEqual({
+    detail: "subsidiary-id",
+    targetUserId: "employee-id",
+    type: "user.subsidiary.removed",
+  });
+  expect(
+    adminAuditEvent("/organization/leave", { organizationId: "x" }, null),
+  ).toBeUndefined();
+});

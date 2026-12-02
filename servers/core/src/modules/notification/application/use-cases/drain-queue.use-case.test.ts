@@ -26,10 +26,12 @@ const queued = (id: string, attempts = 1, destination = `${id}@example.com`) =>
 
 const drain = ({
   claimed,
+  markSuppressed = async () => {},
   send,
   suppressed = [],
 }: {
   claimed: QueuedMessage[];
+  markSuppressed?: () => Promise<void>;
   send: (message: OutgoingMessage) => Promise<{ providerId: string | null }>;
   suppressed?: string[];
 }) => {
@@ -45,6 +47,7 @@ const drain = ({
       calls.sent.push({ id: message.id, providerId });
     },
     markSuppressedBeforeSending: async (message: QueuedMessage) => {
+      await markSuppressed();
       calls.suppressed.push(message.id);
     },
     recordFailure: async (
@@ -217,4 +220,24 @@ test("a suppression holds back the same address however its case is written", as
 
   expect(calls.suppressed).toEqual(["a"]);
   expect(calls.outgoing).toEqual([]);
+});
+
+test("a pass that cannot record one message still waits for the others", async () => {
+  // Shutdown waits for the pass: one that ended here would cut "b" off between
+  // the carrier taking it and the row saying so, and it would go out twice.
+  const { calls, run } = drain({
+    claimed: [queued("a"), queued("b")],
+    markSuppressed: async () => {
+      throw new Error("connection lost");
+    },
+    send: async () => {
+      await Bun.sleep(20);
+      return { providerId: "re_4" };
+    },
+    suppressed: ["email:a@example.com"],
+  });
+
+  await expect(run()).rejects.toThrow("connection lost");
+
+  expect(calls.sent).toEqual([{ id: "b", providerId: "re_4" }]);
 });

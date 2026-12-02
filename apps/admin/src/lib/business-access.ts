@@ -17,7 +17,7 @@ import {
   type ReviewAccessBody,
   type UpdateRoleBody,
 } from "@repo/contracts/requests/access-control";
-import { queryOptions } from "@tanstack/react-query";
+import { type QueryClient, queryOptions } from "@tanstack/react-query";
 
 import { coreMutationDocument, coreReadDocument } from "./api";
 
@@ -42,6 +42,31 @@ export const businessAssignmentsQueryOptions = queryOptions({
       "Could not read access assignments.",
     ),
 });
+
+export const accessReviewQueueQueryOptions = queryOptions({
+  queryKey: ["admin", "access-review-queue"],
+  queryFn: () =>
+    coreReadDocument<ReviewSubject[]>(
+      "/api/access-control/reviews",
+      "Could not read business access reviews.",
+    ),
+});
+
+/** After a change to who holds what: every read that lists or counts grants. */
+export const refreshBusinessAccess = (queryClient: QueryClient) =>
+  Promise.all(
+    [
+      businessAccessPolicyQueryOptions,
+      businessAssignmentsQueryOptions,
+      accessReviewQueueQueryOptions,
+    ].map(({ queryKey }) => queryClient.invalidateQueries({ queryKey })),
+  );
+
+/** Access that works now before access that has ended, each oldest first. */
+export const activeFirst = (
+  assignments: readonly BusinessAssignment[],
+): BusinessAssignment[] =>
+  [...assignments].sort((a, b) => Number(b.active) - Number(a.active));
 
 export const createBusinessRole = (input: Wire<CreateRoleBody>) =>
   coreMutationDocument<Wire<AccessRoleRecord>>(
@@ -112,15 +137,6 @@ export const emergencyAccessQueryOptions = queryOptions({
 });
 
 export type ReviewSubject = Wire<AccessReviewSubject>;
-
-export const accessReviewQueueQueryOptions = queryOptions({
-  queryKey: ["admin", "access-review-queue"],
-  queryFn: () =>
-    coreReadDocument<ReviewSubject[]>(
-      "/api/access-control/reviews",
-      "Could not read business access reviews.",
-    ),
-});
 
 export const recordBusinessAccessReview = (input: {
   subject: ReviewSubject;

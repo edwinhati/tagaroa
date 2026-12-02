@@ -132,7 +132,7 @@ function Detail({
 }
 
 /** Queued, away, settled: the three moments a message actually has. */
-function Timeline({ message }: { message: Message }) {
+export function Timeline({ message }: { message: Message }) {
   // A message that has already ended has no "not yet" left in it, whatever the
   // row happens to hold for its finishing time.
   const settled = !["pending", "sending"].includes(message.status);
@@ -142,7 +142,9 @@ function Timeline({ message }: { message: Message }) {
     {
       at: message.completedAt,
       label:
-        message.status === "delivered"
+        // Until it ends, the last step is the one it is waiting for. Its own
+        // status would only repeat the first.
+        message.status === "delivered" || !settled
           ? "Delivered"
           : message.status === "suppressed"
             ? "Refused before sending"

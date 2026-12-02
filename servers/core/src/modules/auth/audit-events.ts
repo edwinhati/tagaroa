@@ -178,8 +178,12 @@ export const adminAuditEvent = (
             type: "user.team.added",
           }
         : undefined;
+    // Leaving answers with the membership itself; removing wraps it.
+    case "/organization/leave":
     case "/organization/remove-member": {
-      const removed = asObject(asObject(returned)?.member);
+      const answer = asObject(returned);
+      const removed =
+        path === "/organization/leave" ? answer : asObject(answer?.member);
       return typeof removed?.userId === "string"
         ? {
             targetUserId: removed.userId,

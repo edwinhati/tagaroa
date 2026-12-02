@@ -15,6 +15,7 @@ _Avoid_: Row, record, account
 **Person details**:
 The focused view of one person's standing, access, and active sessions.
 A list that is loading or could not be read says so; it is never shown as empty.
+Business access lists what works now before what has ended, and says how many more there are.
 _Avoid_: User dashboard, profile
 
 **Impersonation**:

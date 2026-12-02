@@ -4,8 +4,10 @@ import { CORE_URL } from "@repo/shell/urls";
 
 import { AdminApiError } from "./api";
 import {
+  activeFirst,
   archiveBusinessRole,
   bindTeamDomain,
+  type BusinessAssignment,
   endEmergencyAccess,
   recordBusinessAccessReview,
   type ReviewSubject,
@@ -137,4 +139,20 @@ describe("ending access", () => {
       url: `${CORE_URL}${path}`,
     });
   });
+});
+
+test("a person's current access comes before the access they have lost", () => {
+  const rows = [
+    ["old-1", false],
+    ["now-1", true],
+    ["old-2", false],
+    ["now-2", true],
+  ].map(([id, active]) => ({ active, id }) as BusinessAssignment);
+  expect(activeFirst(rows).map((row) => row.id)).toEqual([
+    "now-1",
+    "now-2",
+    "old-1",
+    "old-2",
+  ]);
+  expect(rows[0]?.id).toBe("old-1");
 });

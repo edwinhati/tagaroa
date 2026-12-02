@@ -53,9 +53,8 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 
-import { authClient } from "./auth-client";
 import { ImpersonationNotice } from "./impersonation-notice";
-import { signInUrl } from "./session";
+import { signOutTarget } from "./session";
 
 export type AppShellIcon = ComponentType<{
   className?: string;
@@ -483,9 +482,7 @@ function OperatorFooter({
 }
 
 function signOut() {
-  void authClient
-    .signOut()
-    .finally(() => window.location.assign(signInUrl(window.location.origin)));
+  void signOutTarget().then((target) => window.location.assign(target));
 }
 
 export function AppTrail({

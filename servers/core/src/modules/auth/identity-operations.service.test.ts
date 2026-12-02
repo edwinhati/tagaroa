@@ -454,10 +454,12 @@ describe("IdentityOperationsService offboarding", () => {
       },
       ...(
         [
+          // First, so a sign-in waiting on its second factor is refused rather
+          // than finished after the sessions are gone.
+          [verification, verification.value],
           [session, session.userId, session.impersonatedBy],
           [oauthRefreshToken, oauthRefreshToken.userId],
           [oauthAccessToken, oauthAccessToken.userId],
-          [verification, verification.value],
           [teamMember, teamMember.userId],
           [member, member.userId],
         ] as const

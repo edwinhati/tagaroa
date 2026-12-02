@@ -148,7 +148,8 @@ Three things about the shape are worth knowing before adding to it:
   before every plugin's hook, so a password still waiting on its second factor looks signed in
   there. The `settled-sign-in` plugin in `auth.ts`, listed after `twoFactor`, is where a
   sign-in is audited and the three-session cap applied. Put anything that must follow a real
-  sign-in there.
+  sign-in there. To end sign-ins that are still waiting, delete their `verification` rows before the
+  sessions; the other order lets one finish in between (`retire`, `auth.ts`).
 - **Factor recovery** (`identity_operations.factor_recovery`) — a verified request to reset a
   person's second factor, with reason and evidence. A different super-admin from the one who
   requested it must approve it before it takes effect.
@@ -212,7 +213,8 @@ Three things about the shape are worth knowing before adding to it:
 - **Dispatcher** — the timer, and only the timer. What a pass _does_ is `DrainQueueUseCase`;
   when a pass happens is a fact about this deployment. `NOTIFICATION_WORKER=0` turns it off,
   so moving it to its own process is a second entrypoint calling the same use case, and
-  `for update skip locked` already makes two of them safe.
+  `for update skip locked` already makes two of them safe. A pass ends only once every message
+  it claimed has settled, so shutdown never cuts a send off before it is marked sent.
 
 ## Authorization changes
 

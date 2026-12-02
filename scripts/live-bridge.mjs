@@ -230,13 +230,19 @@ function findBin(name) {
   return bin && existsSync(bin) ? bin : null;
 }
 
+// tmux falls back to a name that only starts the same, which is another
+// bridge's session once this one's has ended. The colon makes it a pane target too.
+const exact = (name) => `=${name}:`;
+
 function stopTerminal() {
   const current = terminal ?? starting;
   terminal = null;
   starting = null;
   state.terminal = null;
   if (current?.name) {
-    spawn("tmux", ["kill-session", "-t", current.name], { stdio: "ignore" });
+    spawn("tmux", ["kill-session", "-t", exact(current.name)], {
+      stdio: "ignore",
+    });
   }
   current?.child.kill("SIGTERM");
 }
@@ -261,7 +267,7 @@ function paneState() {
     "display-message",
     "-p",
     "-t",
-    terminal.name,
+    exact(terminal.name),
     "#{pane_dead} #{pane_current_command}",
   ]);
   const [dead, command] = result.stdout.trim().split(/\s+/, 2);
@@ -269,7 +275,8 @@ function paneState() {
 }
 
 function capturePane() {
-  return tmuxOk(["capture-pane", "-p", "-t", terminal.name, "-S", "-"]).stdout;
+  return tmuxOk(["capture-pane", "-p", "-t", exact(terminal.name), "-S", "-"])
+    .stdout;
 }
 
 function pasteIntoTerminal(text) {
@@ -295,7 +302,7 @@ function pasteIntoTerminal(text) {
     "-p",
     "-d",
     "-t",
-    terminal.name,
+    exact(terminal.name),
     "-b",
     "tagaroa-drop",
   ]);
@@ -353,7 +360,7 @@ function startTerminal(label) {
     terminalReady = Promise.resolve(false);
     return;
   }
-  spawnSync(tmux, ["set-option", "-t", name, "status", "off"]);
+  spawnSync(tmux, ["set-option", "-t", exact(name), "status", "off"]);
   const child = spawn(
     ttyd,
     [
@@ -374,7 +381,7 @@ function startTerminal(label) {
       tmux,
       "attach",
       "-t",
-      name,
+      exact(name),
     ],
     { stdio: ["ignore", "ignore", "pipe"] },
   );
@@ -417,7 +424,7 @@ function launchInPane(argv, cwd) {
     "-e",
     `PATH=${process.env.PATH ?? ""}`,
     "-t",
-    terminal.name,
+    exact(terminal.name),
     `exec python3 ${shellQuote(join(root, "scripts/live-exec.py"))} ${shellQuote(file)}`,
   ]);
 }

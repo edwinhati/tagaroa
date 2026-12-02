@@ -262,6 +262,7 @@ export function AuthenticatorSetupFlow({
   hideIntro = false,
   onCancel,
   onDone,
+  onVerified,
   password,
 }: {
   cancelLabel?: string;
@@ -270,6 +271,8 @@ export function AuthenticatorSetupFlow({
   hideIntro?: boolean;
   onCancel?: () => void;
   onDone: () => void;
+  /** Two-factor is on now, whether or not the recovery codes get saved. */
+  onVerified?: () => void;
   password?: string;
 }) {
   const [enrollment, setEnrollment] = useState<Enrollment | null>(null);
@@ -302,7 +305,10 @@ export function AuthenticatorSetupFlow({
     return (
       <ScanStep
         client={client}
-        onVerified={() => setVerified(true)}
+        onVerified={() => {
+          setVerified(true);
+          onVerified?.();
+        }}
         totpURI={enrollment.totpURI}
       />
     );
