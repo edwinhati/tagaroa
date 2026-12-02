@@ -38,11 +38,29 @@ const register = async () => {
 };
 
 /** A browser navigation, so Better Auth answers with a redirect, not JSON. */
-const authorize = (clientId: string, cookie = "", extra = "") =>
+const authorize = (
+  clientId: string,
+  cookie = "",
+  extra = "",
+  scope = "openid+profile+email",
+) =>
   request(
-    `/api/auth/oauth2/authorize?response_type=code&client_id=${clientId}&redirect_uri=${encodeURIComponent(redirectUri)}&scope=openid+profile+email&state=s1${extra}`,
+    `/api/auth/oauth2/authorize?response_type=code&client_id=${clientId}&redirect_uri=${encodeURIComponent(redirectUri)}&scope=${scope}&state=s1${extra}`,
     { headers: { accept: "text/html", cookie }, redirect: "manual" },
   );
+
+const tokenRequest = (
+  client: { client_id: string; client_secret?: string },
+  body: Record<string, string>,
+) =>
+  request("/api/auth/oauth2/token", {
+    method: "POST",
+    headers: {
+      authorization: `Basic ${btoa(`${client.client_id}:${client.client_secret}`)}`,
+      "content-type": "application/x-www-form-urlencoded",
+    },
+    body: new URLSearchParams(body),
+  });
 
 const signedIn = async (mustChangePassword: boolean) => {
   const employee = await issueAccount("Temporary-Password-1234");
@@ -156,6 +174,68 @@ describe("Tagaroa as an OIDC provider", () => {
     });
     expect(accepted.status).toBe(200);
     expect((await accepted.json()).url).toStartWith(`${redirectUri}?code=`);
+  });
+
+  /**
+   * NetBird's grant, with `offline_access`: a refresh token that outlives the
+   * door session it was issued in.
+   */
+  const offlineGrant = async () => {
+    const client = await register();
+    const employee = await signedIn(false);
+    const asked = await authorize(
+      client.client_id,
+      employee.jar.header(),
+      // Dex sends a nonce, which `offline_access` requires without PKCE.
+      "&prompt=consent&nonce=n1",
+      "openid+profile+email+offline_access",
+    );
+    const accepted = await request("/api/auth/oauth2/consent", {
+      method: "POST",
+      headers: { cookie: employee.jar.header() },
+      body: JSON.stringify({
+        accept: true,
+        oauth_query: oauthQuery(asked.headers.get("location")!),
+      }),
+    });
+    const code = new URL((await accepted.json()).url).searchParams.get("code")!;
+    const token = await tokenRequest(client, {
+      code,
+      grant_type: "authorization_code",
+      redirect_uri: redirectUri,
+    });
+    expect(token.status).toBe(200);
+    const { refresh_token } = await token.json();
+    expect(refresh_token).toBeString();
+    const userId = await sessionUserId(employee.jar.header());
+    const refresh = () =>
+      tokenRequest(client, { grant_type: "refresh_token", refresh_token });
+    return { refresh, userId };
+  };
+
+  test("a suspended person's app grant stops refreshing", async () => {
+    const grant = await offlineGrant();
+    const banned = await request("/api/auth/admin/ban-user", {
+      method: "POST",
+      headers: { cookie: await adminCookie() },
+      body: JSON.stringify({ userId: grant.userId, banReason: "Suspended" }),
+    });
+    expect(banned.status).toBe(200);
+    expect((await grant.refresh()).status).toBe(400);
+  });
+
+  test("an offboarded person's app grant stops refreshing", async () => {
+    const grant = await offlineGrant();
+    const offboarded = await request(
+      `/api/auth-management/users/${grant.userId}/offboard`,
+      {
+        method: "POST",
+        headers: { cookie: await adminCookie() },
+        body: JSON.stringify({ reason: "Left the company; case OFF-1" }),
+      },
+    );
+    expect(offboarded.status).toBe(201);
+    expect((await grant.refresh()).status).toBe(400);
   });
 
   test("sends a sign-out it cannot tie to the session to the door, sealed with the app's return address", async () => {
