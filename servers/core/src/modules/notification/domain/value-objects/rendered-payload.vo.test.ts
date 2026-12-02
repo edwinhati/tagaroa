@@ -18,6 +18,15 @@ test("refuses to render a variable it was not given", () => {
   );
 });
 
+test("a value with $ patterns in it is substituted as written", () => {
+  expect(renderText("Hi {{name}}", { name: "Ana $& $$ $1 $` $'" })).toBe(
+    "Hi Ana $& $$ $1 $` $'",
+  );
+  expect(
+    restoreSecrets("Use {{password}}", { password: "a$$b$&c" }, new Set()),
+  ).toBe("Use a$$b$&c");
+});
+
 test("renders an email subject and body", () => {
   expect(
     renderTemplate(

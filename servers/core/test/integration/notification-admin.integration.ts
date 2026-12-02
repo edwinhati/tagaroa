@@ -407,8 +407,9 @@ test("the repository publishes only a draft, so a version retired or discarded m
       body: body === undefined ? undefined : JSON.stringify(body),
     });
   const draft = async () => {
+    const key = `qa.${crypto.randomUUID().replaceAll("-", "")}`;
     const created = await send("/api/notifications/templates", "POST", {
-      key: `qa.${crypto.randomUUID().replaceAll("-", "")}`,
+      key,
       channel: "email",
       locale: "en",
       body: "Hello {{name}}",
@@ -417,7 +418,8 @@ test("the repository publishes only a draft, so a version retired or discarded m
       secrets: [],
     });
     expect(created.status).toBe(201);
-    return (await created.json()).id as string;
+    const id = (await created.json()).id as string;
+    return { channel: "email" as const, id, key, locale: "en" };
   };
   const database = app.get<Database>(DATABASE);
   const templates = new DrizzleTemplateRepository(database);
@@ -429,15 +431,34 @@ test("the repository publishes only a draft, so a version retired or discarded m
 
   const live = await draft();
   expect(
-    (await send(`/api/notifications/templates/${live}/publish`, "POST")).status,
+    (await send(`/api/notifications/templates/${live.id}/publish`, "POST"))
+      .status,
   ).toBe(204);
   expect(await templates.publish(live)).toBe(false);
-  expect(await status(live)).toBe("published");
+  expect(await status(live.id)).toBe("published");
 
   const discarded = await draft();
   expect(
-    (await send(`/api/notifications/templates/${discarded}`, "DELETE")).status,
+    (await send(`/api/notifications/templates/${discarded.id}`, "DELETE"))
+      .status,
   ).toBe(204);
   expect(await templates.publish(discarded)).toBe(false);
-  expect(await status(discarded)).toBeUndefined();
+  expect(await status(discarded.id)).toBeUndefined();
+
+  // Read as one wording, then edited onto another before the write: publishing
+  // it would promote it under the new key after the old key's live version was
+  // archived, leaving the old key with nothing to send.
+  const moved = await draft();
+  try {
+    await database.$client`
+      update notification.template set key = ${`${moved.key}.moved`}
+      where id = ${moved.id}`;
+    expect(await templates.publish(moved)).toBe(false);
+    expect(await status(moved.id)).toBe("draft");
+    expect(
+      await templates.publish({ ...moved, key: `${moved.key}.moved` }),
+    ).toBe(true);
+  } finally {
+    await database.$client`delete from notification.template where id = ${moved.id}`;
+  }
 });

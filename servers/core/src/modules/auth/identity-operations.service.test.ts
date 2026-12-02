@@ -14,6 +14,8 @@ import {
 import {
   account,
   member,
+  oauthAccessToken,
+  oauthRefreshToken,
   passkey,
   session,
   teamMember,
@@ -449,6 +451,8 @@ describe("IdentityOperationsService offboarding", () => {
       ...(
         [
           [session, session.userId],
+          [oauthRefreshToken, oauthRefreshToken.userId],
+          [oauthAccessToken, oauthAccessToken.userId],
           [verification, verification.value],
           [teamMember, teamMember.userId],
           [member, member.userId],

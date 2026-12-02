@@ -54,7 +54,14 @@ bun run boundaries && bun run knip
 bun run test && bun run build
 bun run check:infra        # when infra, scripts or workflows change
 bun run test:integration   # needs the local Postgres
+bun run test:e2e -- --project=chromium   # the auth then admin browser suites
 ```
+
+`test:e2e` runs `apps/auth`'s Playwright suite and then `apps/admin`'s, one
+after the other because both change the same seeded operator. With no
+`--project` it runs chromium, webkit and mobile-chromium; the pull request runs
+those and firefox, one job per browser.
+`docs/agents/bun-playwright-testing.md` covers the browser setup.
 
 `format` only checks; `bun run format:fix` rewrites the files it flags.
 
@@ -81,7 +88,14 @@ bun run test:integration
 
 Run it from `servers/core`: the root script goes through Turborepo, which passes
 `TEST_DATABASE_URL` on but drops `POSTGRES_PORT`. Create `tagaroa_test` (owned
-by `tagaroa`) in that container once beforehand.
+by `tagaroa`) in that container once beforehand. Keep `POSTGRES_PORT` set on
+every later `docker compose up` too, or compose recreates the container on 5432,
+where it cannot start beside the machine's Postgres.
+
+To run one file, give its path with a leading `./`:
+`bun test ./test/integration/notification-admin.integration.ts` (with the same
+two variables). The files are named `*.integration.ts`, not `*.test.ts`, so Bun
+treats a bare name as a filter and finds nothing.
 
 Core's tables store `timestamp` without a time zone, and core compares them
 with its own UTC clock. A timestamp written with the database's `now()` is

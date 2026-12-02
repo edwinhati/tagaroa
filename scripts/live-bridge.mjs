@@ -353,9 +353,14 @@ function startTerminal(label) {
   const child = spawn(
     ttyd,
     [
+      // A writable shell into the agent: loopback only, like the bridge, and
+      // no WebSocket from another page's origin (ttyd binds every interface
+      // and accepts any origin by default).
+      "-i",
+      "127.0.0.1",
+      "-O",
       "-p",
       "0",
-      "-6",
       "-W",
       "-t",
       "fontSize=13",
@@ -384,7 +389,8 @@ function startTerminal(label) {
       const match = err.match(/Listening on port: (\d+)/);
       if (!match || terminal) return;
       terminal = { child, name, interactive: false };
-      state.terminal = `http://localhost:${match[1]}/`;
+      // The address it binds: `localhost` may try ::1 first, where nothing listens.
+      state.terminal = `http://127.0.0.1:${match[1]}/`;
       finish(true);
     });
     child.on("exit", () => {

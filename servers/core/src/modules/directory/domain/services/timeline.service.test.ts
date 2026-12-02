@@ -120,6 +120,24 @@ describe("timeline", () => {
     ]);
   });
 
+  test("an event naming nobody and saying nothing has no target", () => {
+    const [entry] = timeline(
+      [
+        {
+          actorId: null,
+          createdAt: NOW,
+          detail: null,
+          id: "e1",
+          targetUserId: null,
+          type: "subsidiary.created",
+        },
+      ],
+      [],
+      people,
+    );
+    expect(entry).toMatchObject({ actor: "Deleted operator", target: null });
+  });
+
   test("a sign-in by someone since deleted still reads", () => {
     const [entry] = timeline(
       [],

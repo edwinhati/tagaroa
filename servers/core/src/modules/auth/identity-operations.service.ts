@@ -31,6 +31,8 @@ import {
 import {
   account,
   member,
+  oauthAccessToken,
+  oauthRefreshToken,
   passkey,
   session,
   teamMember,
@@ -415,6 +417,14 @@ export class IdentityOperationsService {
         })
         .where(eq(user.id, userId));
       await tx.delete(session).where(eq(session.userId, userId));
+      // An app's `offline_access` grant outlives the sessions, and the OIDC
+      // provider refreshes it without checking `banned`.
+      await tx
+        .delete(oauthRefreshToken)
+        .where(eq(oauthRefreshToken.userId, userId));
+      await tx
+        .delete(oauthAccessToken)
+        .where(eq(oauthAccessToken.userId, userId));
       await tx.delete(verification).where(eq(verification.value, userId));
       await tx.delete(teamMember).where(eq(teamMember.userId, userId));
       await tx.delete(member).where(eq(member.userId, userId));

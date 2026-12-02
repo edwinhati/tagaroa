@@ -6,6 +6,7 @@ import type {
   ReceiptOutcome,
 } from "../../domain/repositories/message.repository";
 import type { SuppressionRepository } from "../../domain/repositories/suppression.repository";
+import type { ProviderName } from "../../domain/value-objects/carrier.vo";
 import type { Receipt } from "../../domain/value-objects/delivery-receipt.vo";
 import { RecordReceiptsUseCase } from "./record-receipts.use-case";
 
@@ -19,7 +20,7 @@ const bounce = {
 const raisedAfter = async (
   outcome: ReceiptOutcome,
   options: {
-    provider?: "meta" | "resend";
+    provider?: ProviderName;
     receipt?: Receipt;
     sentTo?: string | null;
   } = {},
@@ -75,4 +76,33 @@ test("a WhatsApp opt-out blocks the number exactly as it was sent", async () => 
     sentTo: "+525555550100",
   });
   expect(raised?.destination).toBe("+525555550100");
+});
+
+test("a delivery blocks nobody", async () => {
+  const raised = await raisedAfter("applied", {
+    receipt: { ...bounce, status: "delivered", suppress: null },
+  });
+  expect(raised).toEqual([]);
+});
+
+test("an unmatched bounce that names no address blocks nothing", async () => {
+  const raised = await raisedAfter("unmatched", {
+    receipt: { ...bounce, destination: null },
+  });
+  expect(raised).toEqual([]);
+});
+
+test("a suppression is raised on the channel the provider carries", async () => {
+  const [raised] = await raisedAfter("unmatched", {
+    provider: "twilio",
+    receipt: {
+      destination: "+15555550100",
+      providerId: "SM1",
+      status: "bounced",
+      suppress: "opted-out",
+    },
+  });
+  expect(raised?.channel).toBe("sms");
+  expect(raised?.destination).toBe("+15555550100");
+  expect(raised?.reason).toBe("opted-out");
 });

@@ -32,7 +32,7 @@ directions only.
   grant follows from HR.
 - **Leave.** An Employee with status `Left` is offboarded once its relieving date has come
   (UTC), through the same transaction as the administrator's offboard: suspended, sessions,
-  memberships and business grants removed, the last active super-admin protected.
+  app sign-in grants, memberships and business grants removed, the last active super-admin protected.
 - **Never automatic.** An account suspended here and shown `Active` in HR stays suspended.
   `Inactive` and `Suspended` in HR change nothing. A deleted HR record changes nothing.
 - **Never privileged.** An account holding an administrative role (`isPrivilegedRole`) is
