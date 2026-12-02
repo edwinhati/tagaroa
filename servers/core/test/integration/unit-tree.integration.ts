@@ -17,6 +17,7 @@ setDefaultTimeout(60_000);
 const run = crypto.randomUUID().slice(0, 8);
 const id = (name: string) => `${name}-${run}`;
 const USERS = ["head", "lead", "moved"].map(id);
+const RESCUER = id("rescuer");
 let client: SQL;
 let repository: DrizzleAccessControlRepository;
 
@@ -56,12 +57,26 @@ beforeAll(async () => {
   await grant("head", "loop-a");
   await grant("lead", "team");
   await grant("moved", "division");
+
+  // An emergency elevation on the department, held by someone with no grant at all.
+  await client`insert into auth."user" (id, name, email, created_at, updated_at) values (${RESCUER}, 'Rescuer', ${`${RESCUER}@tagaroa.test`}, now(), now())`;
+  await client`insert into auth.session (id, user_id, token, created_at, updated_at, expires_at) values (${id("session")}, ${RESCUER}, ${id("token")}, now(), now(), now() + interval '1 hour')`;
+  await repository.grantElevation({
+    expiresAt: new Date(Date.now() + 15 * 60_000),
+    id: id("elevation"),
+    organizationId: id("org"),
+    permission: "domain:administer",
+    reason: "Fixture",
+    sessionId: id("session"),
+    teamId: id("department"),
+    userId: RESCUER,
+  });
 });
 
 afterAll(async () => {
   await client`delete from access_control.access_assignment where id like ${`%-${run}`}`;
   await client`delete from access_control.access_role where id = ${id("role")}`;
-  await client`delete from auth."user" where id in ${client(USERS)}`;
+  await client`delete from auth."user" where id in ${client([...USERS, RESCUER])}`;
   await client`delete from auth.organization where id = ${id("org")}`;
   await client.close();
 });
@@ -94,4 +109,29 @@ test("a grant lapses once its holder leaves the unit it was granted on", async (
 test("a cycle in the tree ends the walk instead of hanging", async () => {
   expect(await can("head", "loop-b")).toBe(true);
   expect(await can("lead", "loop-b")).toBe(false);
+});
+
+test("an emergency elevation reaches down the tree, never up", async () => {
+  const elevated = (team: string) =>
+    repository.hasActiveElevation({
+      at: new Date(),
+      organizationId: id("org"),
+      permission: "domain:administer",
+      sessionId: id("session"),
+      teamId: id(team),
+      userId: RESCUER,
+    });
+  expect(await elevated("department")).toBe(true);
+  expect(await elevated("team")).toBe(true);
+  expect(await elevated("division")).toBe(false);
+  expect(await elevated("loop-a")).toBe(false);
+});
+
+test("deleting a unit makes its children top-level, and access from above stops", async () => {
+  await client`delete from auth.team where id = ${id("department")}`;
+  const [row] =
+    await client`select parent_team_id from auth.team where id = ${id("team")}`;
+  expect(row.parent_team_id).toBeNull();
+  expect(await can("head", "team")).toBe(false);
+  expect(await can("lead", "team")).toBe(true);
 });

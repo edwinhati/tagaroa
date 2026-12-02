@@ -61,11 +61,12 @@ Three things about the shape are worth knowing before adding to it:
 
 - **Subsidiary** — one company of the group: Better Auth's `organization`, the tenant. A
   person belongs to it through a **member** record. Users cannot create one and it is not
-  deletable, and it has no member cap (`membershipLimit` lifts Better Auth's 100). Access assigned at this scope reaches every team under it.
-- **Team** — a subdivision of one subsidiary, joined through a **team member** record. It is
-  never a tenant of its own and there is no default team. A person sees the domains their
-  teams are bound to (see **domain binding**). Access assigned at this scope reaches only the
-  team.
+  deletable, and it has no member cap (`membershipLimit` lifts Better Auth's 100). Access assigned at this scope reaches every unit under it.
+- **Unit** — a division, department or team inside one subsidiary, stored as a Better Auth
+  team and joined through a **team member** record. It is never a tenant of its own and there
+  is no default unit. Units form a tree (ADR 0005). A person sees the domains their own units
+  are bound to (see **domain binding**); membership is not inherited. Access assigned on a unit
+  reaches that unit and every unit below it, never above.
 - **Domain binding** (`access_control.team_domain`) — the one working domain a team opens, or
   none. Slugs come from `WORKING_DOMAINS` in `@repo/contracts`; a team's name decides
   nothing. `GET /api/access-control/domains` answers the signed-in person's bindings, which is
@@ -110,7 +111,7 @@ Three things about the shape are worth knowing before adding to it:
   again: either answers 404 and audits nothing, even when the archive lands between the
   request's read and its write.
 - **Access assignment** — one person's access role at subsidiary or team scope. A
-  subsidiary assignment reaches its child teams; a team assignment is narrow. The row is
+  subsidiary assignment reaches every unit; a unit assignment reaches the units below it. The row is
   retained when it expires, is revoked, loses membership, or no longer meets MFA policy,
   but no longer grants access. Membership deletion and suspension revoke business grants
   atomically through access-control-owned database triggers. Rejoining never revives them.

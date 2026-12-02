@@ -52,6 +52,8 @@ shallower than three levels still fits.
 - Nothing in the database stops a parent from belonging to another subsidiary, or a loop
   longer than one unit. Whatever sets a parent (the sync, the admin console) refuses both.
   The permission check stops at a repeated unit, so a loop cannot hang it.
+- Deleting a unit makes its children top-level units, so access granted above the deleted
+  unit stops reaching them until they are placed again. It never widens access.
 - Who edits Department and Employee in Frappe now also decides unit membership. A wrong
   department removes a person's grants on their old unit at the next sync.
 - Built in stages under ISSUE-282: the tree and its access rules first, then the Frappe

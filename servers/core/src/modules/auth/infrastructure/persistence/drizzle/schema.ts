@@ -159,7 +159,7 @@ export const team = authSchema.table(
     createdAt: timestamp("created_at").notNull(),
     updatedAt: timestamp("updated_at").$onUpdate(() => new Date()),
     // Tagaroa's org-unit tree (ADR 0005), not Better Auth's: a unit's parent is another
-    // unit of the same subsidiary, or none. Deleting a unit lifts its children a level.
+    // unit of the same subsidiary, or none. Deleting a unit makes its children top-level.
     parentTeamId: text("parent_team_id").references(
       (): AnyPgColumn => team.id,
       { onDelete: "set null" },
