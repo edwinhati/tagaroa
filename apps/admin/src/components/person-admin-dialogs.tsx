@@ -20,12 +20,8 @@ import {
 import { Spinner } from "@repo/ui/components/spinner";
 import { Textarea } from "@repo/ui/components/textarea";
 import { useForm } from "@tanstack/react-form";
-import {
-  useIsMutating,
-  useMutation,
-  useQuery,
-  useQueryClient,
-} from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useRef } from "react";
 import * as z from "zod";
 
 import { announce, write } from "../lib/api";
@@ -266,20 +262,32 @@ export function ResetPasswordDialog({
   open: boolean;
   person: Person;
 }) {
-  const reissuing = useIsMutating({ mutationKey: reissueKey(person.id) }) > 0;
+  const queryClient = useQueryClient();
+  const issued = useRef(false);
+
+  const change = (next: boolean) => {
+    // Closed mid-request, the password is replaced and nobody saw the new one.
+    // Asked at the moment of closing: a rendered value can be one Escape too late.
+    if (!next && queryClient.isMutating({ mutationKey: reissueKey(person.id) }))
+      return;
+    onOpenChange(next);
+    // Read again only once the password is dismissed: this dialog sits inside
+    // those reads, and one that failed would take the only copy off the screen.
+    if (!next && issued.current) {
+      issued.current = false;
+      void refreshPeople(queryClient);
+    }
+  };
 
   return (
-    // Closed mid-request, the password is replaced and nobody saw the new one.
-    <Dialog
-      onOpenChange={(next) => {
-        if (next || !reissuing) onOpenChange(next);
-      }}
-      open={open}
-    >
+    <Dialog onOpenChange={change} open={open}>
       <DialogContent className="sm:max-w-md">
         <ResetPasswordContent
           key={`${person.id}:${open}`}
-          onDone={() => onOpenChange(false)}
+          onDone={() => change(false)}
+          onIssued={() => {
+            issued.current = true;
+          }}
           open={open}
           person={person}
         />
@@ -290,14 +298,15 @@ export function ResetPasswordDialog({
 
 function ResetPasswordContent({
   onDone,
+  onIssued,
   open,
   person,
 }: {
   onDone: () => void;
+  onIssued: () => void;
   open: boolean;
   person: Person;
 }) {
-  const queryClient = useQueryClient();
   // Shown before the act, not after: an admin about to strand somebody should
   // see where the message is going while they can still stop.
   const destination = useQuery({
@@ -344,7 +353,7 @@ function ResetPasswordContent({
     onError: announce.failed,
     onSuccess: () => {
       announce.done(`Issued a new password to ${person.email}`);
-      void refreshPeople(queryClient);
+      onIssued();
     },
   });
 

@@ -99,6 +99,10 @@ test("a reissue says what it does not know, and cannot be closed half-way", asyn
   ).toBeVisible(AFTER_RETRIES);
   await expect(dialog.getByText("No personal email is on file")).toHaveCount(0);
 
+  let reads = 0;
+  page.on("request", (request) => {
+    if (request.url().includes("/api/auth/admin/get-user?")) reads += 1;
+  });
   await dialog.getByRole("button", { name: "Issue new password" }).click();
   await expect(dialog.getByRole("button", { name: "Issuing…" })).toBeVisible();
   await page.keyboard.press("Escape");
@@ -106,7 +110,12 @@ test("a reissue says what it does not know, and cannot be closed half-way", asyn
   release();
   await expect(dialog.getByText("New password issued")).toBeVisible();
   await expect(dialog.getByText(/^[A-Za-z0-9_-]{22}$/)).toBeVisible();
+  // The page around the dialog is read again only once the password is
+  // dismissed: a read that failed would take the dialog with it.
+  expect(reads).toBe(0);
+  const refreshed = page.waitForRequest("**/api/auth/admin/get-user?**");
   await page.keyboard.press("Escape");
+  await refreshed;
   // A toast is a dialog too, so the one that must go is named.
   await expect(dialog.getByText("New password issued")).toHaveCount(0);
 });

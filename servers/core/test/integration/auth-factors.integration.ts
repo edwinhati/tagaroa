@@ -528,6 +528,7 @@ test("a password that never passes its second factor ends no session and records
     trustDevice: false,
   });
   expect(verified.status).toBe(200);
+  expect(await signIns()).toBe(recorded + 1);
   const after = await held();
   expect(after).toHaveLength(3);
   expect(after.filter((id) => sessions.includes(id))).toHaveLength(2);

@@ -14,11 +14,7 @@ import {
 import { FieldError, FieldGroup } from "@repo/ui/components/field";
 import { Spinner } from "@repo/ui/components/spinner";
 import { useForm } from "@tanstack/react-form";
-import {
-  useIsMutating,
-  useMutation,
-  useQueryClient,
-} from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import * as z from "zod";
 
@@ -57,13 +53,15 @@ export function IssueAccount({
   canAssignPrivileged: boolean;
 }) {
   const [open, setOpen] = useState(false);
-  const issuing = useIsMutating({ mutationKey: ISSUE_KEY }) > 0;
+  const queryClient = useQueryClient();
 
   return (
-    // Closed mid-request, the account exists and nobody saw its password.
+    // Closed mid-request, the account exists and nobody saw its password. Asked
+    // at the moment of closing: a rendered value can be one Escape too late.
     <Dialog
       onOpenChange={(next) => {
-        if (next || !issuing) setOpen(next);
+        if (next || !queryClient.isMutating({ mutationKey: ISSUE_KEY }))
+          setOpen(next);
       }}
       open={open}
     >

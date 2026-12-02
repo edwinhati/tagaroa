@@ -304,6 +304,20 @@ export const createAuth = (repository: AuthRepository, config: AuthConfig) => {
               newSession?.user.id ?? session?.user.id,
             );
             if (event && config.recordAudit) await config.recordAudit(event);
+
+            // A second factor that opens a session where there was none finishes
+            // a sign-in. Enrolling one uses the same route, but from a session.
+            if (
+              newSession &&
+              !session &&
+              ctx.path.startsWith("/two-factor/verify-")
+            ) {
+              await config.recordAudit?.({
+                actorId: newSession.user.id,
+                targetUserId: newSession.user.id,
+                type: "user.signed-in",
+              });
+            }
           }),
         },
       ],

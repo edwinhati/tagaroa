@@ -1,7 +1,10 @@
 import { describe, expect, test } from "bun:test";
 
 import { SESSION_ACTIONS, USER_ACTIONS } from "@repo/contracts/identity";
+import { authenticatorCode } from "@repo/test-support/totp";
+import { memoryAdapter } from "better-auth/adapters/memory";
 import { APIError, getIP } from "better-auth/api";
+import { hashPassword } from "better-auth/crypto";
 import { defaultStatements } from "better-auth/plugins/admin/access";
 
 import {
@@ -208,6 +211,101 @@ test("exposes the Better Auth health endpoint", async () => {
     "oauth-provider",
     "door-sign-out",
   ]);
+});
+
+test("a sign-in is recorded, and held to the cap, only once its second factor passes", async () => {
+  const now = new Date();
+  const db: Record<string, Record<string, unknown>[]> = {
+    account: [
+      {
+        accountId: "person",
+        createdAt: now,
+        id: "account",
+        password: await hashPassword("password-123456"),
+        providerId: "credential",
+        updatedAt: now,
+        userId: "person",
+      },
+    ],
+    oauthAccessToken: [],
+    oauthClient: [],
+    oauthRefreshToken: [],
+    session: [],
+    twoFactor: [],
+    user: [
+      {
+        createdAt: now,
+        email: "person@tagaroa.test",
+        emailVerified: true,
+        id: "person",
+        name: "Person",
+        role: "user",
+        twoFactorEnabled: false,
+        updatedAt: now,
+      },
+    ],
+    verification: [],
+  };
+  const recorded: string[] = [];
+  const auth = createAuth(
+    { adapter: memoryAdapter(db) as never, supportsJoins: false },
+    {
+      ...testConfig,
+      recordAudit: async ({ type }) => void recorded.push(type),
+    },
+  );
+  let cookies = new Map<string, string>();
+  const post = async (path: string, body: object) => {
+    const response = await auth.handler(
+      new Request(`http://localhost:8080/api/auth${path}`, {
+        body: JSON.stringify(body),
+        headers: {
+          "content-type": "application/json",
+          cookie: [...cookies].map((pair) => pair.join("=")).join("; "),
+          origin: "http://localhost:8080",
+        },
+        method: "POST",
+      }),
+    );
+    expect(response.status, path).toBe(200);
+    for (const line of response.headers.getSetCookie()) {
+      const [, name, value] = /^([^=]+)=([^;]*)/.exec(line)!;
+      if (value) cookies.set(name!, value);
+      else cookies.delete(name!);
+    }
+    return response.json();
+  };
+  const credentials = {
+    email: "person@tagaroa.test",
+    password: "password-123456",
+  };
+  const tokens = () => db.session!.map(({ token }) => token).sort();
+
+  await post("/sign-in/email", credentials);
+  expect(recorded.splice(0)).toEqual(["user.signed-in"]);
+  const { totpURI } = await post("/two-factor/enable", {
+    method: "totp",
+    password: credentials.password,
+  });
+  // Enrolling swaps the session for a new one, and is not a sign-in.
+  const code = () => ({ code: authenticatorCode(totpURI) });
+  await post("/two-factor/verify-totp", code());
+  expect(recorded.splice(0)).toEqual(["user.two-factor.verified"]);
+
+  for (const token of ["older", "oldest"]) {
+    const updatedAt = new Date(token === "older" ? 2_000 : 1_000);
+    db.session!.push({ ...db.session![0], id: token, token, updatedAt });
+  }
+  const held = tokens();
+  cookies = new Map();
+  await post("/sign-in/email", credentials);
+  expect(tokens()).toEqual(held);
+  expect(recorded).toEqual([]);
+
+  await post("/two-factor/verify-totp", code());
+  expect(recorded).toEqual(["user.two-factor.verified", "user.signed-in"]);
+  expect(tokens()).toHaveLength(3);
+  expect(tokens()).not.toContain("oldest");
 });
 
 // OIDC clients are an operator's script, never self-service on the public host.
