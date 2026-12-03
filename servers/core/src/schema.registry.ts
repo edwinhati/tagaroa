@@ -7,6 +7,7 @@ export * from "./modules/access-control/infrastructure/persistence/drizzle/schem
 export * from "./modules/auth/infrastructure/persistence/drizzle/schema";
 export * from "./modules/directory/infrastructure/persistence/drizzle/schema";
 export * from "./modules/hr/infrastructure/persistence/drizzle/schema";
+export * from "./modules/netbird/infrastructure/persistence/drizzle/schema";
 export * from "./modules/notification/infrastructure/persistence/drizzle/schema";
 
 export * from "./modules/auth/operations.schema";

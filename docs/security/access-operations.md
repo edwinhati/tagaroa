@@ -109,3 +109,13 @@ Privileged policy checks MFA enrollment. Recent authentication means session cre
 ## Release and recovery exercises
 
 See [access-control rollout](access-control-rollout.md) for migration order, preservation checks and rollback. The automated HTTP and browser exercises cover independent factor recovery, account drift, concurrent approval, temporary credential replacement and offboarding. They use fixture accounts in a test database. Repeat the documented cases with designated operators and verified delivery channels in staging before production use.
+
+## Network access (NetBird)
+
+Tagaroa decides who is in the NetBird groups it manages, and blocks suspended people in NetBird ([ADR 0006](../adr/0006-netbird-groups-from-units.md)). NetBird's policies, networks, posture checks, setup keys and peers stay in the NetBird dashboard.
+
+1. **Set up once.** In NetBird, create a service user with the admin role and give it a token (at most 365 days). Store `NETBIRD_URL` and `NETBIRD_API_TOKEN` in Infisical for core. Turn on group propagation (`groups_propagation_enabled`) so a person's devices follow their groups. Before relying on the block, check on the running NetBird that blocking a user disconnects their connected devices.
+2. **Assign groups.** A super-admin, signed in within 15 minutes, chooses existing NetBird groups for a subsidiary or a unit. A subsidiary's groups go to all its members; a unit's go to its members and to the members of every unit below it. A group assigned anywhere is managed: core sets it on exactly the people their memberships call for and removes it from everyone else, including people added by hand in NetBird. To keep a hand-managed exception, use a group that is not assigned.
+3. **What core does.** Every minute, and right after an assignment changes, core links new NetBird users to accounts by verified email, then sets each linked person's managed groups. A suspended or offboarded account is blocked in NetBird; restoring it unblocks it, but core never unblocks someone blocked by hand. Every change is in the activity list with no actor. Someone who has never signed in to NetBird is linked after their first sign-in, up to a minute later.
+4. **Failures.** If NetBird cannot be reached or refuses the token, nothing changes there and the next pass retries. The last success and failure are shown in the admin console. A suspension is not enforced in NetBird until a pass succeeds, so when offboarding during an outage, block the person in the NetBird dashboard too.
+5. **Rotate the token** before it expires: create a new one for the service user, update Infisical, restart core, then delete the old token.

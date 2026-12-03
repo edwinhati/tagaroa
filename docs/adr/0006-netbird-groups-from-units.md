@@ -48,9 +48,10 @@ service user with the admin role, and a sync keeps NetBird's users in line with 
   and stores the link (`netbird.account_link`). After that the link, not the email,
   identifies them, so a changed email cannot move access to someone else. Someone who
   has never signed in to NetBird is skipped until they have.
-- **When it runs.** Changing a mapping, a membership, or an account's suspension syncs the
-  people it touches at once. A full pass also runs every 5 minutes, which catches first
-  sign-ins and hand edits in NetBird.
+- **When it runs.** A full pass runs every minute, and at once after a mapping changes.
+  A pass reads NetBird's users and groups and writes only users that changed, so it is
+  cheap enough to poll rather than have `auth` report every membership change. It also
+  catches first sign-ins and hand edits in NetBird.
 - **Audit.** Every mapping change is audited with its operator. Every change the sync makes
   in NetBird is audited with no actor, the person, the group and why.
 - **Out of scope.** Policies, networks, resources, routers, posture checks, setup keys and
@@ -63,7 +64,8 @@ service user with the admin role, and a sync keeps NetBird's users in line with 
   membership. A wrong department in Frappe also takes away the old unit's NetBird groups
   until it is corrected.
 - After first signing in to NetBird, a person has only NetBird's default groups until the
-  next pass, which takes up to 5 minutes.
+  next pass, up to a minute later. A suspension or a move reaches NetBird within a minute
+  too.
 - Anyone who edits mappings decides network access across the group, so only super-admins
   may. Changing which group a unit gets changes it for everyone below that unit.
 - Tagaroa becomes the source of truth for managed groups. A managed group added by hand in
@@ -78,3 +80,5 @@ service user with the admin role, and a sync keeps NetBird's users in line with 
 - Before building, check two things on the running NetBird: that blocking a user
   disconnects their connected devices, and how users who sign in through Dex appear in
   the API (their id and email).
+- Built in stages under ISSUE-309: core's module, sync and API first, then the admin
+  console's screens.

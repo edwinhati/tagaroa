@@ -59,6 +59,11 @@ export interface AppEnv {
   // Optional: a Pangolin access token, `<id>.<token>`, when the Frappe site is
   // behind Pangolin.
   FRAPPE_ACCESS_TOKEN?: string;
+
+  // NetBird's management API (ADR 0006). Both or none: without them nobody's
+  // NetBird groups are synced. The token is a service user's, with the admin role.
+  NETBIRD_URL?: string;
+  NETBIRD_API_TOKEN?: string;
 }
 
 const required = (config: Record<string, unknown>, key: string): string => {
@@ -292,6 +297,15 @@ export const validateEnv = (config: Record<string, unknown>): AppEnv => {
   ) {
     throw new Error("FRAPPE_URL must use HTTPS in production");
   }
+  allOrNothing(config, ["NETBIRD_URL", "NETBIRD_API_TOKEN"]);
+  const netbirdUrl = optional(config, "NETBIRD_URL");
+  if (
+    netbirdUrl !== undefined &&
+    nodeEnv === "production" &&
+    new URL(validUrl(netbirdUrl, "NETBIRD_URL")).protocol !== "https:"
+  ) {
+    throw new Error("NETBIRD_URL must use HTTPS in production");
+  }
   const frappeToken = optional(config, "FRAPPE_ACCESS_TOKEN");
   if (frappeToken !== undefined && !/^[^.]+\.[^.]+$/.test(frappeToken)) {
     throw new Error("FRAPPE_ACCESS_TOKEN must be <id>.<token>");
@@ -358,5 +372,7 @@ export const validateEnv = (config: Record<string, unknown>): AppEnv => {
     FRAPPE_URL: frappeUrl && validUrl(frappeUrl, "FRAPPE_URL"),
     FRAPPE_WEBHOOK_SECRET: optional(config, "FRAPPE_WEBHOOK_SECRET"),
     FRAPPE_ACCESS_TOKEN: frappeToken,
+    NETBIRD_URL: netbirdUrl && validUrl(netbirdUrl, "NETBIRD_URL"),
+    NETBIRD_API_TOKEN: optional(config, "NETBIRD_API_TOKEN"),
   };
 };

@@ -10,6 +10,7 @@ import { AuthModule } from "./modules/auth/auth.module";
 import { SessionPolicyInterceptor } from "./modules/auth/session-policy.interceptor";
 import { DirectoryModule } from "./modules/directory/directory.module";
 import { HrModule } from "./modules/hr/hr.module";
+import { NetBirdModule } from "./modules/netbird/netbird.module";
 import { NotificationModule } from "./modules/notification/notification.module";
 import { type AppEnv, validateEnv } from "./platform/config/env";
 import { DatabaseModule } from "./platform/database/database.module";
@@ -44,6 +45,7 @@ import * as databaseSchema from "./schema.registry";
     AccessControlModule,
     DirectoryModule,
     HrModule,
+    NetBirdModule,
     NotificationModule,
   ],
   providers: [
