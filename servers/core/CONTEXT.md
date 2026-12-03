@@ -16,11 +16,12 @@ module, described below.
 | `audit`          | `AuditTrail`. The only writer of `auth_audit_event`.                                                                                           |
 | `directory`      | The group as an admin sees it: positions, privileged access reviews, the dashboard and the personal-address read.                              |
 | `hr`             | Frappe HR records → accounts and units: joiners issued and placed, transfers moved, leavers offboarded.                                        |
+| `netbird`        | Subsidiaries and units → NetBird group membership, and suspension → a NetBird block (ADR 0006).                                                |
 | `notification`   | Wording, the queue, delivery, receipts and suppression, on three channels.                                                                     |
 
 ## Layers inside a module
 
-`access-control`, `directory`, `hr` and `notification` each hold the four directories below;
+`access-control`, `directory`, `hr`, `netbird` and `notification` each hold the four directories below;
 `audit` has no `presentation/`, because nothing reaches it over HTTP. The dependencies point
 one way only, inwards:
 
