@@ -104,6 +104,7 @@ type Account = {
 const hookWith = (
   accounts: Account[],
   send: (input: SendInput) => Promise<{ id: string; status: string }>,
+  lookupError?: Error,
 ) => {
   const sent: SendInput[] = [];
   const logged: string[] = [];
@@ -114,6 +115,7 @@ const hookWith = (
         where: () => ({
           limit: async () => {
             reads += 1;
+            if (lookupError) throw lookupError;
             return accounts;
           },
         }),
@@ -308,4 +310,32 @@ test("a reset for an account with no personal address is reported, not sent", as
     queued: false,
     reason: "No personal address is on file",
   });
+});
+
+// The password is already set by now: a thrown error would answer the reset with a
+// failure, and the admin would lose the only copy of the new password.
+test("a failed account lookup is reported, never thrown, and never logs the password", async () => {
+  const { hook, logged, sent } = hookWith(
+    [],
+    queued,
+    new Error('query failed: {"password":"second-password"}'),
+  );
+  const returned: Record<string, unknown> = { status: true };
+
+  await hook.passwordReset({
+    body: { newPassword: "second-password", userId: "u1" },
+    context: { returned },
+  });
+
+  expect(sent).toEqual([]);
+  expect(returned).toEqual({
+    onboarding: {
+      destination: null,
+      queued: false,
+      reason: "The notification could not be queued",
+    },
+    status: true,
+  });
+  expect(logged).toHaveLength(1);
+  expect(logged.join("")).not.toContain("second-password");
 });

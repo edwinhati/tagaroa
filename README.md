@@ -141,4 +141,5 @@ yet and it fails.
 - `docs/agents/`: architecture notes (API conventions, route authorization, administration, design system, workspace domains)
 - `docs/adr/`: decisions
 - `docs/ops/` and `infra/deploy/README.md`: deploying dev and prod
+- `infra/frappe/README.md`: the self-hosted Frappe HR that core's HR sync reads
 - `.changeset/README.md`: versions and releases

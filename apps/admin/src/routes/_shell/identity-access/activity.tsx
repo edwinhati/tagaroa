@@ -21,7 +21,7 @@ import {
   COLLECTION,
 } from "../../../components/admin-surface";
 import { dashboardQueryOptions } from "../../../lib/directory";
-import { eventAction } from "../../../lib/identity-operations";
+import { eventAction, matchesEvent } from "../../../lib/identity-operations";
 
 export const Route = createFileRoute("/_shell/identity-access/activity")({
   component: RecentActivity,
@@ -35,17 +35,11 @@ function RecentActivity() {
   const [query, setQuery] = useState("");
   const [kind, setKind] = useState<"all" | "change" | "sign-in">("all");
   const events = useMemo(() => {
-    const needle = query.trim().toLowerCase();
     return (dashboard.data?.events ?? []).filter((event) => {
       const matchesKind =
         kind === "all" ||
         (kind === "sign-in" ? isSignIn(event.type) : !isSignIn(event.type));
-      const matchesQuery =
-        !needle ||
-        `${event.type} ${event.actor} ${event.target ?? ""} ${event.detail ?? ""}`
-          .toLowerCase()
-          .includes(needle);
-      return matchesKind && matchesQuery;
+      return matchesKind && matchesEvent(event, query);
     });
   }, [dashboard.data, kind, query]);
 

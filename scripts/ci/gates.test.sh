@@ -70,6 +70,9 @@ git reset -q --hard "$v020"
 printf 'CREATE TABLE "a" ("id" text, "x" text);\n' > servers/core/drizzle/0000_init.sql
 fails bash "$gates" migrations "$v010" "$(commit 'edited')"
 grep -q '0000_init.sql: an applied migration was changed or removed' out
+# A comparison git cannot make must not read as "nothing changed".
+fails bash "$gates" migrations no-such-commit HEAD
+fails bash "$gates" migrations "$v010" no-such-commit
 echo 'PASS: migrations'
 
 git reset -q --hard "$v020"
@@ -82,4 +85,8 @@ if grep -q OPTIONAL_KEY out; then echo 'A commented key was required'; exit 1; f
 printf 'PORT\nNEW_KEY\n' > prod-keys
 bash "$gates" config "$v020" "$keys" prod-keys > out
 grep -q 'NEW_KEY: on prod' out
+fails bash "$gates" config no-such-commit "$keys" prod-keys
+# No new key, and no migration, is a pass.
+check bash "$gates" config "$keys" "$keys" prod-keys
+check bash "$gates" migrations "$keys" "$keys"
 echo 'PASS: config'

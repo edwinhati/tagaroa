@@ -43,7 +43,10 @@ while IFS= read -r file; do
 # --no-renames: a file moved out of a workspace still counts where it was.
 done < <(git diff --no-renames --name-only "$base" HEAD)
 if ((${#direct[@]})); then
-  read -ra more <<< "$(turbo ls "${direct[@]}" --output=json | jq -r '[.packages.items[].name] | join(" ")')"
+  # Into a variable first: `read` hides a failure inside its here-string, and the
+  # check would pass a change whose reach it never learned.
+  names=$(turbo ls "${direct[@]}" --output=json | jq -r '[.packages.items[].name] | join(" ")')
+  read -ra more <<< "$names"
   reached+=(${more[@]+"${more[@]}"})
 fi
 

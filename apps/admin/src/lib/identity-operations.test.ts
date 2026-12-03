@@ -3,7 +3,11 @@ import { expect, test } from "bun:test";
 import { type AttentionKind } from "@repo/contracts/identity";
 
 import { type AuthEvent } from "./directory";
-import { eventAction, isVisibleAttention } from "./identity-operations";
+import {
+  eventAction,
+  isVisibleAttention,
+  matchesEvent,
+} from "./identity-operations";
 
 // The membership, creation and passkey events core writes
 // (servers/core/src/modules/auth/audit-events.ts, auth-management.controller.ts).
@@ -33,4 +37,38 @@ test("only the kinds with copy are shown, and an inherited key is none", () => {
   expect(isVisibleAttention("temporary-password")).toBe(false);
   for (const inherited of ["constructor", "toString", "__proto__"])
     expect(isVisibleAttention(inherited as AttentionKind)).toBe(false);
+});
+
+test("an event is found by the action its row shows, and by every other part of it", () => {
+  const event = {
+    actor: "ada@tagaroa.com",
+    detail: "Left the company",
+    target: "grace@tagaroa.com",
+    type: "user.suspended",
+  } as AuthEvent;
+  for (const query of [
+    // The row reads "Suspended access for"; the stored type never says "access".
+    "suspended access",
+    " SUSPENDED Access ",
+    "user.suspended",
+    "ada@",
+    "grace@",
+    "left the",
+    "",
+    "   ",
+  ])
+    expect(matchesEvent(event, query)).toBe(true);
+  expect(matchesEvent(event, "passkey")).toBe(false);
+});
+
+test("an event with no target or detail is not found by the words undefined or null", () => {
+  const event = {
+    actor: "ada@tagaroa.com",
+    detail: null,
+    target: undefined,
+    type: "user.created",
+  } as unknown as AuthEvent;
+  expect(matchesEvent(event, "issued an account")).toBe(true);
+  expect(matchesEvent(event, "undefined")).toBe(false);
+  expect(matchesEvent(event, "null")).toBe(false);
 });

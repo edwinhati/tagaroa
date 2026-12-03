@@ -140,6 +140,53 @@ describe("SyncNetworkAccessUseCase", () => {
     ]);
   });
 
+  test("the trail says which group was added through what, and which was removed and why", async () => {
+    const gained = setup({
+      links: [link("ada", { granted: [] })],
+      people: [person("ada")],
+      users: [user("ada", { groups: [] })],
+    });
+    await gained.sync.execute();
+    expect(gained.record.mock.calls[0]?.[0].detail).toBe(
+      "NetBird user nb-ada: +Everyone (via subsidiary acme)",
+    );
+
+    const left = setup({
+      links: [link("ada")],
+      people: [person("ada", { organizationIds: [] })],
+      users: [user("ada")],
+    });
+    await left.sync.execute();
+    expect(left.record.mock.calls[0]?.[0].detail).toBe(
+      "NetBird user nb-ada: -Everyone (no longer reached)",
+    );
+  });
+
+  test("a deleted account loses its groups and is blocked, and the trail names no person", async () => {
+    const { record, sync, update } = setup({
+      links: [link("ada", { userId: null })],
+      people: [],
+      users: [user("ada")],
+    });
+    await sync.execute();
+    expect(update.mock.calls[0]?.[0]).toMatchObject({
+      blocked: true,
+      groups: [],
+      id: "nb-ada",
+    });
+    expect(record.mock.calls).toEqual([
+      [
+        {
+          actorId: null,
+          detail:
+            "NetBird user nb-ada: -Everyone (account deleted) blocked (account deleted)",
+          targetUserId: undefined,
+          type: "netbird.user.updated",
+        },
+      ],
+    ]);
+  });
+
   test("a link made by email is recorded once, and a good pass clears the failure", async () => {
     const { record, recordPass, sync } = setup({
       links: [],

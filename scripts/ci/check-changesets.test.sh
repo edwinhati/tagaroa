@@ -27,6 +27,17 @@ expect fail "an app source change without a changeset"
 echo '// probe' >> apps/auth/src/lib/forms.ts
 changeset '"@apps/auth": patch'
 expect pass "an app source change with its changeset"
+# A turbo that cannot say what the change reaches must not read as "nothing".
+stub=$(mktemp -d)
+printf '#!/bin/bash\n[[ "$*" == *--filter=* ]] && exit 1\nexec "%s" "$@"\n' "$root/node_modules/.bin/turbo" > "$stub/turbo"
+chmod +x "$stub/turbo"
+echo '// probe' >> apps/auth/src/lib/forms.ts
+git -c user.name=t -c user.email=t@t.invalid commit -qam probe --no-verify
+if PATH="$stub:$PATH" bash "$root/scripts/ci/check-changesets.sh" HEAD^1 > "$out" 2>&1; then
+  echo "FAIL: a turbo failure passed the check"; cat "$out"; exit 1
+fi
+git reset -q --hard HEAD^1
+rm -rf "$stub"
 echo '// probe' >> apps/auth/src/lib/forms.ts
 changeset "'@apps/auth': patch"
 expect pass "a changeset that single-quotes the name, as YAML allows"

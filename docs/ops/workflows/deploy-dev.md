@@ -84,7 +84,9 @@ environment.
      - SPA fallback to `_shell.html`; engineering's build sits under `/engineering`, its
        Vite `base`.
      - Hashed assets `Cache-Control: public, max-age=31536000, immutable`; the shell
-       `no-store`. Brotli copies are made at build time.
+       `no-store`. A missing asset is a 404 without that header, so no browser keeps
+       the 404 after a rollback or a later release brings the file back. Brotli copies
+       are made at build time.
      - Security headers and a CSP whose `script-src` holds the shell's inline-script
        hashes; `connect-src` allows `https://{$BASE_DOMAIN}` (`dev.tagaroa.cc` or
        `tagaroa.cc`, set by compose).
