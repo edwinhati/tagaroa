@@ -1,5 +1,12 @@
 # @domains/engineering
 
+## 0.1.6
+
+### Patch Changes
+
+- 4fa2307: ISSUE-319: Arrow keys move the keyboard focus between days in the shared calendar. No screen uses it yet.
+- ea9df6e: ISSUE-317: A script or style that is briefly missing during a release or rollback no longer stays broken in a browser that asked for it.
+
 ## 0.1.5
 
 ### Patch Changes

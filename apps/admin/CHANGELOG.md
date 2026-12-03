@@ -1,5 +1,14 @@
 # @apps/admin
 
+## 0.2.1
+
+### Patch Changes
+
+- 4fa2307: ISSUE-319: Arrow keys move the keyboard focus between days in the shared calendar. No screen uses it yet.
+- ea9df6e: ISSUE-317: A script or style that is briefly missing during a release or rollback no longer stays broken in a browser that asked for it.
+- ea9df6e: ISSUE-317: Resetting a password still shows the new password when the person's personal address cannot be read, and the activity filter finds an event by the action it shows.
+- b6b033f: ISSUE-322: The notifications volume chart names "Today" on a narrow screen, and its first two labels no longer overlap there.
+
 ## 0.2.0
 
 ### Minor Changes
