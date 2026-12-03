@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 
 import {
+  dayTick,
   type Overview,
   overviewSummary,
   placeholdersIn,
@@ -119,4 +120,31 @@ test("the overview's sentence covers a working day, a quiet one and an empty for
   expect(summary({}, [{ failed: 2, sent: 0 }])).toBe(
     "Nothing has been sent in the last 14 days.",
   );
+});
+
+test("a chart too narrow for every label still ends on Today and names each month", () => {
+  const series = ["2026-11-29", "2026-11-30", "2026-12-01", "2026-12-02"].map(
+    (day) => ({ day, failed: 0, sent: 1 }),
+  );
+  const label = (day: string, month?: "short") =>
+    new Date(`${day}T00:00:00Z`).toLocaleDateString(undefined, {
+      day: "numeric",
+      month,
+      timeZone: "UTC",
+    });
+  const drawn = (days: string[]) =>
+    days.map((day, index) => dayTick(series, day, index));
+
+  expect(drawn(series.map(({ day }) => day))).toEqual([
+    label("2026-11-29", "short"),
+    label("2026-11-30"),
+    label("2026-12-01", "short"),
+    "Today",
+  ]);
+  // Recharts dropped the first label, and counts the rest from 0.
+  expect(drawn(["2026-11-30", "2026-12-01", "2026-12-02"])).toEqual([
+    label("2026-11-30", "short"),
+    label("2026-12-01", "short"),
+    "Today",
+  ]);
 });

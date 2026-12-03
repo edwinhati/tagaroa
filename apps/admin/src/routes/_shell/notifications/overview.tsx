@@ -30,6 +30,7 @@ import {
   channelLabel,
 } from "../../../components/notification-status";
 import {
+  dayTick,
   type Overview,
   overviewQueryOptions,
   overviewSummary,
@@ -135,7 +136,6 @@ function Volume({ series }: { series: Overview["series"] }) {
     );
   }
 
-  const lastIndex = series.length - 1;
   const peakDay = series.reduce((highest, day) =>
     day.sent + day.failed > highest.sent + highest.failed ? day : highest,
   );
@@ -149,18 +149,6 @@ function Volume({ series }: { series: Overview["series"] }) {
       month: "short",
       timeZone: "UTC",
     });
-  const tick = (day: string, index: number) => {
-    if (index === lastIndex) return "Today";
-    const date = asDate(day);
-    const previous = series[index - 1];
-    const named =
-      !previous || asDate(previous.day).getUTCMonth() !== date.getUTCMonth();
-    return date.toLocaleDateString(undefined, {
-      day: "numeric",
-      timeZone: "UTC",
-      ...(named ? { month: "short" } : {}),
-    });
-  };
   const data = series.map((day) => ({
     day: day.day,
     failed: day.failed,
@@ -183,7 +171,7 @@ function Volume({ series }: { series: Overview["series"] }) {
           <XAxis
             axisLine={false}
             dataKey="day"
-            tickFormatter={tick}
+            tickFormatter={(day: string, index) => dayTick(series, day, index)}
             tickLine={false}
             tickMargin={10}
           />
