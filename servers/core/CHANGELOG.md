@@ -1,5 +1,33 @@
 # @servers/core
 
+## 0.4.0
+
+### Minor Changes
+
+- 9b43cc1: ISSUE-309: NetBird groups can be assigned to a subsidiary or unit, and core keeps every linked person's NetBird groups and block in step with their memberships, suspension and deletion (ADR 0006). Off until `NETBIRD_URL` and `NETBIRD_API_TOKEN` are set. The activity log names the new events; the other apps only rebuild with the shared contracts.
+
+### Patch Changes
+
+- 30aaab9: ISSUE-306: An admin or subsidiary request that sends a person's id as a list is refused. Before, it skipped the rule that only a super administrator may act on a privileged account, ended no sessions and was not recorded: helpdesk could reset a super administrator's password.
+- ca0bda8: ISSUE-304: Wording written on Windows keeps its paragraphs in the email, and new text in the template editor no longer uses two characters per line break, which an SMS pays for.
+- 41fcf48: ISSUE-308: The hourly HR sync reads an employee again before changing anything, so a correction made in HR while the sync runs is no longer undone.
+- 8436535: ISSUE-305: Suspending, offboarding, deleting or recovering an operator, issuing them a new password, revoking all their sessions, or taking away the role that allows impersonation now also ends any session they opened as someone else. Before, that session kept working until it expired.
+- ca0bda8: ISSUE-304: Impersonating someone no longer shows in the activity list as them signing in, and no longer counts as them being active.
+- 3211a5d: ISSUE-310: A timed suspension that has run out no longer counts as a suspension: the person can be offboarded, by HR or by hand, recover their factors and be reviewed. Suspending them again revokes the access granted since. The theme switch works when the browser blocks storage.
+- e7fdf57: ISSUE-307: A person leaving a subsidiary by themselves is now recorded in recent activity, as removing them already was.
+- 6b27ed8: ISSUE-309: Subsidiaries lets a super-admin choose NetBird groups for a subsidiary and for each unit, shows when NetBird last synced, and warns when the sync is failing or has stalled. A person's Access tab shows which NetBird groups reach them and why. Until core has its NetBird settings, unit rows stay hidden and the rest says the sync is off.
+- 3ce14bd: ISSUE-313: Restoring someone while NetBird refuses the unblock no longer leaves them blocked there for good: the unblock is tried again until NetBird takes it. The activity list names the NetBird sync for the changes it makes, instead of "Deleted operator".
+- 135d026: ISSUE-312: Removing a NetBird group's last assignment now takes it from everyone Tagaroa gave it to; before, they kept the access. Someone whose timed suspension has run out is unblocked in NetBird, two people assigning groups to the same place at once no longer leave both choices, and a failed pass says when NetBird could not be reached.
+- 7e30f7a: ISSUE-309: The NetBird sync links every NetBird user with a person's verified email to their account, not only when exactly one has it. NetBird keeps a separate user for each way someone signs in (a NetBird password, or their Tagaroa account), so people with both were never linked; now a suspension blocks all of them. Core's read of a person's network access lists all their linked NetBird users, and each audited NetBird change names the NetBird user it changed.
+- e7fdf57: ISSUE-307: If one message's result cannot be saved, the service still waits for the other messages it is sending before it shuts down. Before, one could be sent twice.
+- e7fdf57: ISSUE-307: Offboarding someone now also refuses a sign-in that was waiting on its second factor and is finished while the offboarding runs. Before, it could leave a suspended person signed in.
+- 8436535: ISSUE-305: Recent activity lists a sign-in once. It was listed twice, and changing a password or setting up an authenticator showed as a sign-in.
+- 30aaab9: ISSUE-306: Ending all your other sessions is now recorded in recent activity, as ending one already was.
+- 8436535: ISSUE-305: The People search ignores upper and lower case, and takes `%` and `_` as the characters typed.
+- 30aaab9: ISSUE-306: A new password or a suspension now also ends a sign-in still waiting on its second factor. Before, the old password could finish it for ten minutes. A passkey can no longer be added while a temporary password stands, where it would outlive it.
+- ca0bda8: ISSUE-304: A password typed without its second factor no longer ends one of the person's three sessions, and is no longer recorded as a sign-in; the sign-in is recorded when the second factor passes. The same holds for an expired temporary password. A search that contains a NUL character no longer answers 500.
+- 8436535: ISSUE-305: A temporary password can no longer be "replaced" by the same password. Only the sign-in page refused it before, so a direct request kept a password other people had seen.
+
 ## 0.3.1
 
 ### Patch Changes
