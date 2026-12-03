@@ -9,8 +9,10 @@ now also decides who is in which NetBird group.
 
 Amended under ISSUE-309, while building it: the sync polls every minute instead of
 running at once on every membership or suspension change plus every 5 minutes; a deleted
-account's NetBird user is blocked; NetBird's owner is left alone; a group Tagaroa gave is
-taken away when it stops being assigned anywhere.
+account's NetBird user is blocked; NetBird's owner is left alone.
+
+Amended under ISSUE-312: a group Tagaroa gave is taken away when it stops being assigned
+anywhere.
 
 ## Context
 
