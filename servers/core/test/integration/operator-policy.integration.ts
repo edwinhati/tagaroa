@@ -966,7 +966,7 @@ test("direct organization writes need an identity administrator with MFA", async
   expect(stored.name).toBe("Direct writes");
 });
 
-test("nobody is added to a subsidiary straight through Better Auth", async () => {
+test("nobody is given a role above member straight through Better Auth's add-member", async () => {
   const cookie = await adminCookie("super-admin");
   const send = (path: string, body: unknown) =>
     request(path, {

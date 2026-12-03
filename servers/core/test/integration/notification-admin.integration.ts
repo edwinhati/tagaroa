@@ -291,6 +291,12 @@ test("only an administrator lists suppressions, and can search and filter them",
       bounced.id,
       complained.id,
     ]);
+    // Both ways: saved at the same instant, they tie on the default sort, where
+    // their random ids could put them in either order.
+    expect(await ids(`q=${run}&sort=-destination`)).toEqual([
+      complained.id,
+      bounced.id,
+    ]);
   } finally {
     await sql`delete from notification.suppression where id in (${bounced.id}, ${complained.id})`;
   }
