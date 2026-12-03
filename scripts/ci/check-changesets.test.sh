@@ -33,6 +33,8 @@ expect pass "a changeset that single-quotes the name, as YAML allows"
 echo '// probe' >> packages/contracts/src/directory.ts
 changeset '"@apps/auth": patch'
 expect fail "a shared package change that names only one of its apps"
+git mv packages/shell/src/urls.ts packages/shell/src/urls.md
+expect fail "a source file renamed to one that does not count"
 echo '// probe' >> apps/auth/src/lib/forms.test.ts
 echo probe >> apps/auth/README.md
 echo '// probe' >> apps/auth/playwright.deployed.config.ts

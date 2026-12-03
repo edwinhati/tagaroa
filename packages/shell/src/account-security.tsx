@@ -269,6 +269,8 @@ function PasskeysSection() {
   });
 
   const remove = useMutation({
+    // Offline, react-query would hold the request and the dialog could not close.
+    networkMode: "always",
     mutationFn: (id: string) =>
       authCall(
         () => authClient.passkey.deletePasskey({ id }),

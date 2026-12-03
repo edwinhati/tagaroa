@@ -197,6 +197,8 @@ function usePersonOperation(
 ) {
   const client = useQueryClient();
   return useMutation({
+    // Offline, react-query would hold the request and the dialog could not close.
+    networkMode: "always",
     mutationFn: (body: Attested<RequestRecoveryBody> | OffboardBody) =>
       coreMutationDocument(
         `/api/auth-management/users/${person.id}/${operation}`,
@@ -433,6 +435,8 @@ function RecoveryApproval({
   const [verified, setVerified] = useState(false);
   const approve = useMutation({
     gcTime: 0,
+    // Offline, react-query would hold the request and the dialog could not close.
+    networkMode: "always",
     mutationFn: () =>
       coreMutationDocument<{
         temporaryPassword: string;

@@ -25,6 +25,8 @@ export function CreateSubsidiary() {
   const [name, setName] = useState("");
   const [slug, setSlug] = useState("");
   const create = useMutation({
+    // Offline, react-query would hold the request and send what the form says later.
+    networkMode: "always",
     mutationFn: () =>
       coreMutationDocument(
         "/api/auth-management/subsidiaries",
@@ -108,7 +110,8 @@ export function CreateTeam({ organizationId }: { organizationId: string }) {
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const create = useMutation({
-    mutationFn: () =>
+    // The name is passed in, so a team made offline keeps the one submitted.
+    mutationFn: (name: string) =>
       coreMutationDocument(
         `/api/auth-management/subsidiaries/${organizationId}/teams`,
         "POST",
@@ -116,7 +119,7 @@ export function CreateTeam({ organizationId }: { organizationId: string }) {
         "Could not create the team.",
       ),
     onError: announce.failed,
-    onSuccess: () => {
+    onSuccess: (_, name) => {
       announce.done(`${name} created`);
       setOpen(false);
       setName("");
@@ -139,7 +142,7 @@ export function CreateTeam({ organizationId }: { organizationId: string }) {
           className="gap-4 grid"
           onSubmit={(event) => {
             event.preventDefault();
-            create.mutate();
+            create.mutate(name);
           }}
         >
           <label className="gap-1.5 text-xs grid">

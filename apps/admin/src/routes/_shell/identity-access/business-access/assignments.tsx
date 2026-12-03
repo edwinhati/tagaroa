@@ -280,6 +280,8 @@ function AssignmentEditor({
       )
     : people;
   const grant = useMutation({
+    // Offline, react-query would hold the request and send what the form says later.
+    networkMode: "always",
     mutationFn: () =>
       grantBusinessAssignment({
         expiresAt: expiresAt ? new Date(expiresAt).toISOString() : null,

@@ -205,6 +205,8 @@ function ReviewDialog({
   );
   const [note, setNote] = useState("");
   const save = useMutation({
+    // Offline, react-query would hold the request and the dialog could not close.
+    networkMode: "always",
     mutationFn: () => recordBusinessAccessReview({ subject, decision, note }),
     onError: (error) => {
       void client.invalidateQueries({

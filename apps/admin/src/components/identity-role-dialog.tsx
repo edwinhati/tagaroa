@@ -37,6 +37,8 @@ export function IdentityRoleDialog({
   const [userId, setUserId] = useState("");
   const [role, setRole] = useState("");
   const assign = useMutation({
+    // Offline, react-query would hold the request and send what the form says later.
+    networkMode: "always",
     mutationFn: () =>
       write(
         () => authClient.admin.updateUser({ data: { role }, userId }),

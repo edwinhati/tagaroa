@@ -241,6 +241,8 @@ function RoleEditor({
     role?.permissions ?? [],
   );
   const save = useMutation({
+    // Offline, react-query would hold the request and send what the form says later.
+    networkMode: "always",
     mutationFn: () =>
       role
         ? updateBusinessRole(role.id, {

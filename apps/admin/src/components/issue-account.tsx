@@ -127,6 +127,8 @@ function IssueForm({
 
   const issue = useMutation({
     mutationKey: ISSUE_KEY,
+    // Offline, react-query would hold the request and the dialog could not close.
+    networkMode: "always",
     mutationFn: async (values: IssueAccountValues): Promise<IssuedAccount> => {
       const email = values.email.trim();
       const name = values.name.trim();
