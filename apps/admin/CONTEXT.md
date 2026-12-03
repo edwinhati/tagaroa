@@ -55,6 +55,13 @@ The one working domain a unit opens, chosen by an operator from Subsidiaries, or
 is what puts a domain in a unit member's workspace.
 _Avoid_: Unit name, domain membership
 
+**Network access**:
+A NetBird group a super-admin assigns to a subsidiary or unit. Members of that subsidiary, or
+of that unit and every unit below it, are put in the group, and only Tagaroa changes who is
+in it ([ADR 0006](../../docs/adr/0006-netbird-groups-from-units.md)). NetBird's own policies
+decide what the group reaches.
+_Avoid_: VPN role, network grant
+
 **Business access**:
 Permission to act on company resources, expressed as code-owned permissions bundled into
 custom access roles and assigned at subsidiary or unit scope.
