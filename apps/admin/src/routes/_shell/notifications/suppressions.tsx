@@ -39,6 +39,7 @@ import { announce } from "../../../lib/api";
 import {
   facetOptions,
   useCollectionSearch,
+  useLastPage,
 } from "../../../lib/collection-search";
 import {
   liftSuppression,
@@ -88,6 +89,7 @@ function SuppressionList() {
   const { q, update } = collection;
   const [confirmation, setConfirmation] = useState<Suppression | null>(null);
   const suppressions = useQuery(suppressionsQueryOptions(search));
+  useLastPage(collection, suppressions, suppressions.data?.meta.totalPages);
 
   const lift = useMutation({
     mutationFn: liftSuppression,

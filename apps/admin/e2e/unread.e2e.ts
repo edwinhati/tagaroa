@@ -211,3 +211,67 @@ test("an approved recovery keeps its password on screen when the list then fails
     await sql.close();
   }
 });
+
+test("lifting the last page's only suppression shows the page before it", async ({
+  page,
+}) => {
+  let total = 26;
+  const row = (index: number) => ({
+    channel: "email",
+    createdAt: new Date().toISOString(),
+    destination: `blocked-${index}@tagaroa.test`,
+    id: `suppression-${index}`,
+    reason: "bounced",
+  });
+  await page.route("**/api/notifications/suppressions**", (route) => {
+    if (route.request().method() === "DELETE") {
+      total = 25;
+      return route.fulfill({ status: 204 });
+    }
+    const at = Number(new URL(route.request().url()).searchParams.get("page"));
+    const rows = Array.from({ length: total }, (_, index) => row(index));
+    return route.fulfill({
+      json: {
+        data: rows.slice((at - 1) * 25, at * 25),
+        links: { first: "", last: "", self: "" },
+        meta: {
+          hasNext: false,
+          hasPrevious: at > 1,
+          limit: 25,
+          offset: (at - 1) * 25,
+          page: at,
+          total,
+          totalPages: Math.ceil(total / 25),
+        },
+      },
+    });
+  });
+
+  await page.goto(`${adminOrigin}/notifications/suppressions?page=2`);
+  // The phone layout repeats each row, so only what is shown is counted.
+  const last = page.getByText("blocked-25@tagaroa.test").filter({
+    visible: true,
+  });
+  await expect(last).toBeVisible();
+  await page
+    .getByRole("button", { name: "Allow again" })
+    .filter({ visible: true })
+    .click();
+  await page.getByRole("button", { name: "Lift suppression" }).click();
+
+  await expect(page.getByText("25 suppressed")).toBeVisible();
+  await expect(
+    page.getByText("blocked-0@tagaroa.test").filter({ visible: true }),
+  ).toBeVisible();
+  await expect(page.getByText("Page 1 of 1")).toBeVisible();
+  await expect(page.getByText("Nobody is suppressed.")).toHaveCount(0);
+});
+
+test("an old link past the last People page shows the last page", async ({
+  page,
+}) => {
+  await page.goto(`${adminOrigin}/identity-access/people?page=9999`);
+  await expect(page).not.toHaveURL(/page=9999/);
+  await expect(page.getByText(/^Page (\d+) of \1$/)).toBeVisible();
+  await expect(page.getByText("No accounts match that filter.")).toHaveCount(0);
+});

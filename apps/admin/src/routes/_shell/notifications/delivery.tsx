@@ -31,6 +31,7 @@ import {
 import {
   facetOptions,
   useCollectionSearch,
+  useLastPage,
 } from "../../../lib/collection-search";
 import {
   DELIVERY_FACETS,
@@ -77,6 +78,7 @@ function DeliveryLog() {
   const { q, update } = collection;
   const [reading, setReading] = useState<Message | null>(null);
   const messages = useQuery(messagesQueryOptions(search));
+  useLastPage(collection, messages, messages.data?.meta.totalPages);
   const columns = useMemo(
     () =>
       activityColumnHelper.columns([
