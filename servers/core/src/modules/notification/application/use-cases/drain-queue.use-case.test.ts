@@ -26,11 +26,13 @@ const queued = (id: string, attempts = 1, destination = `${id}@example.com`) =>
 
 const drain = ({
   claimed,
+  markSent = async () => {},
   markSuppressed = async () => {},
   send,
   suppressed = [],
 }: {
   claimed: QueuedMessage[];
+  markSent?: () => Promise<void>;
   markSuppressed?: () => Promise<void>;
   send: (message: OutgoingMessage) => Promise<{ providerId: string | null }>;
   suppressed?: string[];
@@ -44,6 +46,7 @@ const drain = ({
   const messages = {
     claimDue: async () => claimed,
     markSent: async (message: QueuedMessage, providerId: string | null) => {
+      await markSent();
       calls.sent.push({ id: message.id, providerId });
     },
     markSuppressedBeforeSending: async (message: QueuedMessage) => {
@@ -240,4 +243,20 @@ test("a pass that cannot record one message still waits for the others", async (
   await expect(run()).rejects.toThrow("connection lost");
 
   expect(calls.sent).toEqual([{ id: "b", providerId: "re_4" }]);
+});
+
+test("a message the provider took is never recorded as one it could not deliver", async () => {
+  // On its last attempt, so a recorded failure would also be final.
+  const { calls, run } = drain({
+    claimed: [queued("a", 3), queued("b")],
+    markSent: async () => {
+      throw new Error("connection lost");
+    },
+    send: async () => ({ providerId: "re_5" }),
+  });
+
+  await expect(run()).rejects.toThrow("connection lost");
+
+  expect(calls.outgoing.map(({ id }) => id)).toEqual(["a", "b"]);
+  expect(calls.failed).toEqual([]);
 });

@@ -86,6 +86,16 @@ printf 'PORT\nNEW_KEY\n' > prod-keys
 bash "$gates" config "$v020" "$keys" prod-keys > out
 grep -q 'NEW_KEY: on prod' out
 fails bash "$gates" config no-such-commit "$keys" prod-keys
+# A key that was there before needs nothing on prod when only its example value or
+# its place in the file changes; one that was only a comment is new.
+printf 'NEW_KEY=y\nPORT=9090\nOPTIONAL_KEY=z\n' > servers/core/.env.example
+changed=$(commit 'changed values')
+printf 'OPTIONAL_KEY\n' > prod-keys
+check bash "$gates" config "$keys" "$changed" prod-keys
+: > prod-keys
+fails bash "$gates" config "$keys" "$changed" prod-keys
+check test "$(grep -c '^::error::' out)" = 1
+grep -q 'OPTIONAL_KEY is new' out
 # No new key, and no migration, is a pass.
 check bash "$gates" config "$keys" "$keys" prod-keys
 check bash "$gates" migrations "$keys" "$keys"

@@ -66,7 +66,7 @@ GIT_USER=oauth2 GIT_TOKEN=... sh build.sh 16.53.2-0.0.1
 
 The token reaches the build as a BuildKit secret. bench also writes it into `logs/bench.log`, so
 `build.sh` deletes that log in the build stage, and fails and deletes the image if the token
-still turns up inside it. The build cache on the host keeps a copy of the build stage; run
+still turns up inside it, or if the check for it could not read everything. The build cache on the host keeps a copy of the build stage; run
 `docker builder prune` after building if the host is shared.
 
 ## First start
