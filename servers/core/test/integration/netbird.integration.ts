@@ -180,12 +180,14 @@ test("an unblock NetBird refused is tried again, and a hand block after it stays
   await sync.execute();
   await client`update auth."user" set banned = false where id = ${id("ada")}`;
   refuseUpdates = true;
-  await expect(sync.execute()).rejects.toThrow("refused to update 1 user");
+  // Both of Ada's NetBird users are unblocked, so both are refused.
+  await expect(sync.execute()).rejects.toThrow("refused to update 2 users");
   refuseUpdates = false;
   expect(ada().is_blocked).toBe(true);
 
   await sync.execute();
   expect(ada().is_blocked).toBe(false);
+  expect(adaLocal().is_blocked).toBe(false);
 
   ada().is_blocked = true;
   await sync.execute();
