@@ -65,3 +65,25 @@ test("a refused call throws with the status, never the body", async () => {
     netbirdDirectory({ token: "t", url: "https://nb.example" }).groups(),
   ).rejects.toThrow("NetBird answered 401 for /api/groups");
 });
+
+test("NetBird down, or answering with a web page, is named as NetBird's failure", async () => {
+  const directory = netbirdDirectory({ token: "t", url: "https://nb.example" });
+  const fetch = spyOn(globalThis, "fetch");
+  fetch.mockRejectedValue(new TypeError("Unable to connect"));
+  await expect(directory.users()).rejects.toThrow(
+    "NetBird could not be reached.",
+  );
+  fetch.mockResolvedValue(new Response("<html>Sign in</html>"));
+  await expect(directory.users()).rejects.toThrow(
+    "NetBird answered without JSON for /api/users",
+  );
+});
+
+test("a call that takes too long keeps its timeout", async () => {
+  spyOn(globalThis, "fetch").mockRejectedValue(
+    new DOMException("The operation timed out.", "TimeoutError"),
+  );
+  await expect(
+    netbirdDirectory({ token: "t", url: "https://nb.example" }).groups(),
+  ).rejects.toMatchObject({ name: "TimeoutError" });
+});

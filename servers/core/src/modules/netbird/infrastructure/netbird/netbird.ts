@@ -40,6 +40,13 @@ export const toUser = (value: unknown): NetworkUser | undefined => {
 
 /** NetBird's management API (https://docs.netbird.io/api) as a `NetworkDirectory`. */
 export const netbirdDirectory = (options: NetBirdOptions): NetworkDirectory => {
+  // The console shows a failed pass's reason, so each says it was NetBird. A timeout
+  // keeps its own name.
+  const failed = (message: string) => (error: unknown) => {
+    if (error instanceof Error && error.name === "TimeoutError") throw error;
+    throw new Error(message);
+  };
+
   const call = async (path: string, init?: RequestInit): Promise<unknown> => {
     const response = await fetch(`${options.url}${path}`, {
       ...init,
@@ -49,10 +56,12 @@ export const netbirdDirectory = (options: NetBirdOptions): NetworkDirectory => {
         ...(init?.body ? { "content-type": "application/json" } : {}),
       },
       signal: AbortSignal.timeout(10_000),
-    });
+    }).catch(failed("NetBird could not be reached."));
     if (!response.ok)
       throw new Error(`NetBird answered ${response.status} for ${path}`);
-    return response.json();
+    return response
+      .json()
+      .catch(failed(`NetBird answered without JSON for ${path}`));
   };
 
   // A missing list must fail the pass: read as "nobody", it would act on nobody.

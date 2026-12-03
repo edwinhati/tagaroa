@@ -232,7 +232,7 @@ test("custom roles persist, reject duplicates and stale grants, and archive", as
     (await send(`/api/access-control/roles/${role.id}`, "DELETE")).status,
   ).toBe(403);
   await app.get<Database>(DATABASE).$client`
-    update auth.session set created_at = now() where id = ${session.session.id}
+    update auth.session set created_at = now() - interval '1 minute' where id = ${session.session.id}
   `;
   expect(
     (await send(`/api/access-control/roles/${role.id}`, "DELETE")).status,

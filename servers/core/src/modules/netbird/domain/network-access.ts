@@ -27,6 +27,11 @@ export interface AccountLink {
   userId: string | null;
   netbirdUserId: string;
   blocked: boolean;
+  /**
+   * The groups Tagaroa gave them and NetBird may still hold. A group no longer
+   * assigned anywhere stops being managed, so this is what takes it away.
+   */
+  granted: string[];
 }
 
 export interface Change {
@@ -40,8 +45,9 @@ export interface Change {
 
 export interface Plan {
   /**
-   * Links to save, before any change is sent: new ones, and ones whose `blocked`
-   * changed. Saved first, a block whose request then fails is still lifted later.
+   * Links to save, before any change is sent: new ones, and ones whose `blocked` or
+   * `granted` changed. Saved first, a block whose request then fails is still lifted
+   * later, and a group whose removal then fails is still taken away later.
    */
   links: AccountLink[];
   changes: Change[];
@@ -84,10 +90,11 @@ const sameGroups = (a: string[], b: string[]) =>
 
 /**
  * What one pass changes in NetBird. Only managed groups (those assigned anywhere) are
- * set; every other group a user has is kept. A suspended person is blocked, and
- * unblocked once restored only if Tagaroa was the one that blocked them. A deleted
- * account's NetBird user is blocked for good and loses its managed groups. NetBird's
- * owner is never changed: NetBird refuses to block it.
+ * set, and one Tagaroa gave is taken away once it is assigned nowhere; every other
+ * group a user has is kept. A suspended person is blocked, and unblocked once restored
+ * only if Tagaroa was the one that blocked them. A deleted account's NetBird user is
+ * blocked for good and loses its managed groups. NetBird's owner is never changed:
+ * NetBird refuses to block it.
  */
 export const planNetworkAccess = (input: {
   assignments: GroupAssignment[];
@@ -117,7 +124,12 @@ export const planNetworkAccess = (input: {
   for (const user of input.users) {
     const person = user.email && byEmail.get(user.email.toLowerCase());
     if (person && !linked.has(user.id))
-      fresh.push({ blocked: false, netbirdUserId: user.id, userId: person.id });
+      fresh.push({
+        blocked: false,
+        granted: [],
+        netbirdUserId: user.id,
+        userId: person.id,
+      });
   }
 
   const links: AccountLink[] = [];
@@ -134,9 +146,14 @@ export const planNetworkAccess = (input: {
     if (link.userId !== null && !person) continue;
 
     const grants = person ? grantsFor(person, assignments, input.parents) : [];
-    const groups = [
-      ...before.groups.filter((id) => !managed.has(id)),
-      ...new Set(grants.map((grant) => grant.groupId)),
+    const wanted = [...new Set(grants.map((grant) => grant.groupId))];
+    const ours = new Set([...managed, ...link.granted]);
+    const groups = [...before.groups.filter((id) => !ours.has(id)), ...wanted];
+    const granted = [
+      ...new Set([
+        ...wanted,
+        ...link.granted.filter((id) => before.groups.includes(id)),
+      ]),
     ];
     let blocked = before.blocked;
     let blockedByUs = link.blocked;
@@ -148,8 +165,12 @@ export const planNetworkAccess = (input: {
       blockedByUs = false;
     }
 
-    if (isNew || blockedByUs !== link.blocked)
-      links.push({ ...link, blocked: blockedByUs });
+    if (
+      isNew ||
+      blockedByUs !== link.blocked ||
+      !sameGroups(granted, link.granted)
+    )
+      links.push({ ...link, blocked: blockedByUs, granted });
     if (blocked !== before.blocked || !sameGroups(groups, before.groups))
       changes.push({
         after: { ...before, blocked, groups },

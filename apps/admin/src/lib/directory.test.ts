@@ -5,6 +5,7 @@ import { isCancelledError, QueryClient } from "@tanstack/react-query";
 import {
   type Directory,
   directoryQueryOptions,
+  offeredManager,
   teamNamesByUser,
 } from "./directory";
 
@@ -78,4 +79,14 @@ test("each person's team names come from every team they are in", () => {
   ).toEqual({ ana: ["Platform", "Payroll"], ben: ["Platform"] });
   // Not read yet: nobody is in a team, rather than a crash.
   expect(teamNamesByUser(undefined)).toEqual({});
+});
+
+test("a manager who has left the subsidiary is not sent with the position", () => {
+  const members = [{ id: "ana" }, { id: "budi" }];
+
+  expect(offeredManager("ana", members)).toBe("ana");
+  // Core refuses a manager outside the subsidiary, so the save would fail while
+  // the form showed none.
+  expect(offeredManager("left", members)).toBe("");
+  expect(offeredManager("", members)).toBe("");
 });

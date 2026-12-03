@@ -89,8 +89,15 @@
     {
       "idx": 12,
       "version": "7",
-      "when": 1796286379471,
-      "tag": "0012_netbird_many_users_per_account",
+      "when": 1796284676665,
+      "tag": "0012_netbird_granted_groups",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1796287886089,
+      "tag": "0013_netbird_many_users_per_account",
       "breakpoints": true
     }
   ]

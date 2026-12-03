@@ -42,6 +42,17 @@ type DashboardDocument = Wire<
  */
 export type Directory = Wire<GroupSnapshot>;
 
+/**
+ * The recorded manager, while they can still be picked. One who has left the
+ * subsidiary has no option, so the select reads "No manager recorded", and core
+ * refuses them; sending what the select shows is what saves.
+ */
+export const offeredManager = (
+  managerUserId: string,
+  offered: readonly { id: string }[],
+): string =>
+  offered.some((person) => person.id === managerUserId) ? managerUserId : "";
+
 export const savePosition = (
   input: Wire<SavePositionBody> & {
     organizationId: string | null;
