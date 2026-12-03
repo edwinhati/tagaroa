@@ -141,6 +141,39 @@ test("a scope is a subsidiary, or a unit of that subsidiary only", async () => {
   expect(await repository.scopeExists(id("other"), null)).toBe(true);
 });
 
+test("each person is read with their own subsidiaries and units, and nobody else's", async () => {
+  const [grace, alan] = [id("grace"), id("alan")];
+  try {
+    for (const who of [grace, alan])
+      await client`insert into auth."user" (id, name, email, email_verified, two_factor_enabled, created_at, updated_at) values (${who}, ${who}, ${`${who}@tagaroa.test`}, true, true, now(), now())`;
+    for (const [organizationId, key] of [
+      [id("org"), "grace-org"],
+      [id("other"), "grace-other"],
+    ] as const)
+      await client`insert into auth.member (id, user_id, organization_id, role, created_at) values (${id(key)}, ${grace}, ${organizationId}, 'member', now())`;
+    for (const [teamId, key] of [
+      [id("eng"), "grace-eng"],
+      [id("platform"), "grace-platform"],
+    ] as const)
+      await client`insert into auth.team_member (id, user_id, team_id) values (${id(key)}, ${grace}, ${teamId})`;
+
+    const people = await repository.people();
+    const read = (userId: string) => {
+      const person = people.find((each) => each.id === userId)!;
+      return [person.organizationIds.sort(), person.teamIds.sort()];
+    };
+    expect(read(grace)).toEqual([
+      [id("org"), id("other")].sort(),
+      [id("eng"), id("platform")].sort(),
+    ]);
+    expect(read(id("ada"))).toEqual([[id("org")], [id("platform")]]);
+    // In nothing: empty lists, not a missing one.
+    expect(read(alan)).toEqual([[], []]);
+  } finally {
+    await client`delete from auth."user" where id in (${grace}, ${alan})`;
+  }
+});
+
 test("a first pass links by email and sets the groups the tree calls for", async () => {
   await sync.execute();
 

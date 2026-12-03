@@ -61,3 +61,33 @@ test("an operator reads the status, and it says the sync is off", async () => {
   expect((await response.json()).data).toMatchObject({ configured: false });
   expect((await request("/api/netbird/status")).status).toBe(401);
 });
+
+test("only operators read network access, and the groups wait for NetBird", async () => {
+  const userId = `nobody-${run}`;
+  const paths = {
+    assignments: 200,
+    groups: 503,
+    [`people/${userId}`]: 200,
+    status: 200,
+  };
+  for (const [path, allowed] of Object.entries(paths)) {
+    const read = async (cookie?: string) =>
+      (
+        await request(`/api/netbird/${path}`, {
+          headers: cookie ? { cookie } : {},
+        })
+      ).status;
+    expect(await read(), path).toBe(401);
+    expect(await read(await adminCookie("user")), path).toBe(403);
+    expect(await read(await adminCookie("admin", false)), path).toBe(403);
+    expect(await read(await adminCookie("helpdesk")), path).toBe(allowed);
+  }
+  // Someone with no account is reached by nothing, not an error.
+  const answer = await request(`/api/netbird/people/${userId}`, {
+    headers: { cookie: await adminCookie("helpdesk") },
+  });
+  expect((await answer.json()).data).toMatchObject({
+    blockedByTagaroa: false,
+    grants: [],
+  });
+});

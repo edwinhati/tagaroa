@@ -248,6 +248,54 @@ test("publishing wording and lifting a suppression each leave one audit row nami
   expect(JSON.stringify(rows)).not.toContain(destination);
 });
 
+test("only an administrator lists suppressions, and can search and filter them", async () => {
+  const sql = app.get<Database>(DATABASE).$client;
+  const run = crypto.randomUUID();
+  const bounced = {
+    id: crypto.randomUUID(),
+    to: `bounced-${run}@tagaroa.test`,
+  };
+  const complained = {
+    id: crypto.randomUUID(),
+    to: `complained-${run}@tagaroa.test`,
+  };
+  await sql`
+    insert into notification.suppression (id, channel, destination, reason) values
+      (${bounced.id}, 'email', ${bounced.to}, 'bounced'),
+      (${complained.id}, 'email', ${complained.to}, 'complained')
+  `;
+  try {
+    const list = (query: string, cookie?: string) =>
+      request(`/api/notifications/suppressions?${query}`, {
+        headers: cookie ? { cookie } : {},
+      });
+    expect((await list(`q=${run}`)).status).toBe(401);
+    for (const role of ["user", "helpdesk", "access-reviewer"])
+      expect(
+        (await list(`q=${run}`, await adminCookie(role))).status,
+        role,
+      ).toBe(403);
+
+    const cookie = await adminCookie("admin");
+    const ids = async (query: string) => {
+      const answer = await list(query, cookie);
+      expect(answer.status, query).toBe(200);
+      return (await answer.json()).data.map((row: { id: string }) => row.id);
+    };
+    expect((await ids(`q=${run}`)).sort()).toEqual(
+      [bounced.id, complained.id].sort(),
+    );
+    expect(await ids(`q=${run}&reason=bounced`)).toEqual([bounced.id]);
+    expect(await ids(`q=${run}&channel=sms`)).toEqual([]);
+    expect(await ids(`q=${run}&sort=destination`)).toEqual([
+      bounced.id,
+      complained.id,
+    ]);
+  } finally {
+    await sql`delete from notification.suppression where id in (${bounced.id}, ${complained.id})`;
+  }
+});
+
 test("a password-reset wording published without secrets still keeps the password out of the message log", async () => {
   const admin = await adminCookie();
   const send = (path: string, method: string, body?: unknown) =>

@@ -68,7 +68,8 @@ connection, even one that fails before `ttyd` is listening. A `ttyd` that dies e
 terminal and fails the running action, never the connection. It outlives the agent
 running in it, so an exited agent can be reported and started again. Name its tmux session
 exactly (`exact()`, `=<name>:`): a bare `-t` falls back to any session whose name
-starts the same, which is another bridge's. Its tests that need `ttyd`
+starts the same, which is another bridge's. What Live prints is parsed as JSON and has no
+size limit, so `command()` must keep all of it; only an agent's mirrored output is cut. Its tests that need `ttyd`
 and `tmux` skip without them, and fail in a sandbox that blocks tmux's socket: run
 those outside it.
 
