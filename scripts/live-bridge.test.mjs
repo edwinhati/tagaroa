@@ -854,6 +854,58 @@ test(
 );
 
 test(
+  "the terminal outlives its agent, and ends with the connection",
+  {
+    skip: (!ttyd || !tmuxBin) && "ttyd or tmux missing",
+    timeout: 20_000,
+  },
+  async () => {
+    const bin = mkdtempSync(join(tmpdir(), "live-bridge-exit-"));
+    writeFileSync(
+      join(bin, "claude"),
+      `#!${process.execPath}\nsetTimeout(() => {}, 1000);\n`,
+    );
+    chmodSync(join(bin, "claude"), 0o755);
+    const { child, listening } = startBridge(join(scripts, "live-bridge.mjs"), {
+      PATH: `${bin}:${process.env.PATH}`,
+      IMPECCABLE_BRIDGE_TTYD: "1",
+    });
+    const session = `tagaroa-${child.pid}`;
+    const dead = () =>
+      spawnSync(
+        tmuxBin,
+        ["display-message", "-p", "-t", `=${session}:`, "#{pane_dead}"],
+        { encoding: "utf8" },
+      ).stdout.trim();
+    const alive = () =>
+      spawnSync(tmuxBin, ["has-session", "-t", `=${session}`]).status === 0;
+    try {
+      const base = await listening;
+      assert.equal(
+        (
+          await fetch(`${base}/api/connect`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ app: "apps/admin", agent: "claude" }),
+          })
+        ).status,
+        200,
+      );
+      for (let i = 0; i < 50 && dead() !== "1"; i += 1) await wait(100);
+      assert.equal(dead(), "1");
+      await stop(child);
+      // The bridge does not wait for tmux to answer its kill.
+      for (let i = 0; i < 50 && alive(); i += 1) await wait(100);
+      assert.equal(alive(), false);
+    } finally {
+      await stop(child);
+      spawnSync(tmuxBin, ["kill-session", "-t", `=${session}`]);
+      rmSync(bin, { recursive: true, force: true });
+    }
+  },
+);
+
+test(
   "bridge shows the agent in a ttyd terminal while the turn is running",
   {
     skip: (!ttyd || !existsSync(skill)) && "ttyd or impeccable skill missing",

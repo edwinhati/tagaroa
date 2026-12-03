@@ -78,6 +78,15 @@ const world = (records: Employee[] = [ada]) => {
     employees: async () => records,
   };
 
+  const pass = new SyncEmployeeUseCase(source, linkRepository, lifecycle, org);
+  /** What HR says about one employee from now on. */
+  const record = (employee: Employee) => {
+    records = [
+      ...records.filter(({ name }) => name !== employee.name),
+      employee,
+    ];
+  };
+
   return {
     accounts,
     issued,
@@ -85,10 +94,19 @@ const world = (records: Employee[] = [ada]) => {
     lifecycle,
     linkRepository,
     moves,
+    /** The use case alone: what it is handed may be older than the record. */
+    pass,
     placements,
+    record,
     source,
     retired,
-    sync: new SyncEmployeeUseCase(source, linkRepository, lifecycle, org),
+    /** HR says this, and it is synced at once. */
+    sync: {
+      execute: (employee: Employee | string, day: string) => {
+        if (typeof employee !== "string") record(employee);
+        return pass.execute(employee, day);
+      },
+    },
   };
 };
 
@@ -395,4 +413,59 @@ test("a rehire is placed again, because leaving dropped their memberships", asyn
 
   expect(moves).toHaveLength(2);
   expect(moves.at(-1)?.from).toBeNull();
+});
+
+test("a leaver corrected in HR since the pass listed them is not offboarded", async () => {
+  const { pass, record, retired, sync } = world();
+  await sync.execute(ada, today);
+  const listed: Employee = { ...ada, relievingDate: today, status: "Left" };
+  record(ada);
+
+  expect(await pass.execute(listed, today)).toEqual({ kind: "none" });
+  expect(retired).toEqual([]);
+});
+
+test("a joiner who has left since the pass listed them is issued no account", async () => {
+  const { issued, pass, record } = world();
+  record({ ...ada, relievingDate: today, status: "Left" });
+
+  expect(await pass.execute(ada, today)).toEqual({ kind: "none" });
+  expect(issued).toEqual([]);
+});
+
+test("a transfer a webhook applied is not undone by the older list", async () => {
+  const { moves, pass, placements, record, sync } = world();
+  await sync.execute(placed, today);
+  record({ ...placed, department: "Sales - TC" });
+  await pass.execute(ada.name, today);
+
+  await pass.execute(placed, today);
+
+  expect(moves).toHaveLength(2);
+  expect(placements.get(ada.name)?.teamId).toBe("unit-sales");
+});
+
+test("an address corrected since the pass listed it adopts nobody else's account", async () => {
+  const { accounts, links, pass, record } = world();
+  accounts.set("other", {
+    banned: false,
+    email: "typo@tagaroa.example",
+    id: "other",
+    privileged: false,
+  });
+  record(ada);
+
+  await pass.execute({ ...ada, companyEmail: "typo@tagaroa.example" }, today);
+
+  expect([...links.values()]).not.toContain("other");
+});
+
+test("a record that changes nothing is not read a second time", async () => {
+  const { pass, source, sync } = world();
+  await sync.execute(placed, today);
+  const read = spyOn(source, "employee");
+
+  await pass.execute(placed, today);
+
+  expect(read).not.toHaveBeenCalled();
 });

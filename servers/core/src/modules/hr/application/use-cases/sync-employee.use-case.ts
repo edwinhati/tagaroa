@@ -9,7 +9,12 @@ import {
   ORG_STRUCTURE,
   type OrgStructure,
 } from "../../../auth/org-structure.facade";
-import { type Action, decide, type Employee } from "../../domain/employee";
+import {
+  type Action,
+  decide,
+  type Employee,
+  type Placement,
+} from "../../domain/employee";
 import {
   EMPLOYEE_LINKS,
   type EmployeeLinkRepository,
@@ -69,6 +74,10 @@ export class SyncEmployeeUseCase {
   /**
    * A name is what a webhook carries. The record is re-read from the source,
    * so a forged or replayed webhook can only cause a re-read.
+   *
+   * A record is what the hourly pass carries, listed before anyone's turn. HR may
+   * have changed it since, and a webhook applied that, so one that would change
+   * anything is re-read too.
    */
   private async apply(
     named: Employee | string,
@@ -77,12 +86,21 @@ export class SyncEmployeeUseCase {
     const employee =
       typeof named === "string" ? await this.source.employee(named) : named;
     if (!employee) return { kind: "none" };
-    const found = await this.account(employee);
-    if (typeof found === "string") return this.skip(employee, found);
+    const match = await this.account(employee);
+    if (typeof match === "string") return this.skip(employee, match);
+    const { account: found, adopts } = match;
     const action = decide(employee, found, today);
     if (action.kind === "offboard" && found?.privileged)
       return this.skip(employee, PRIVILEGED);
+    const move =
+      employee.status === "Active" &&
+      (found ? !found.banned && !found.privileged : action.kind === "issue")
+        ? await this.move(employee)
+        : null;
+    if (typeof named !== "string" && (adopts || move || action.kind !== "none"))
+      return this.apply(employee.name, today);
 
+    if (adopts && found) await this.links.link(employee.name, found.id);
     if (action.kind === "none" && action.reason)
       this.logger.log(`${employee.name}: ${action.reason}`);
     if (action.kind === "offboard" && found) {
@@ -99,39 +117,38 @@ export class SyncEmployeeUseCase {
     }
     const accountId =
       action.kind === "issue" ? await this.issue(employee) : found?.id;
-    if (
-      employee.status === "Active" &&
-      accountId &&
-      !found?.banned &&
-      !found?.privileged
-    )
-      await this.place(employee, accountId);
+    if (move && accountId) {
+      await this.org.place(
+        accountId,
+        move.to,
+        move.from,
+        `${SOURCE} ${employee.name}`,
+      );
+      await this.links.setPlacement(employee.name, move.to);
+    }
     return action;
   }
 
   /**
-   * Company and department → subsidiary and unit (ADR 0005). A company that is not
-   * synced leaves the person where they are. A move leaves only where HR last put
-   * them; memberships an administrator added by hand stay.
+   * Company and department → subsidiary and unit (ADR 0005), or null when HR has
+   * already put them there. A company that is not synced leaves the person where
+   * they are. A move leaves only where HR last put them; memberships an
+   * administrator added by hand stay.
    */
-  private async place(employee: Employee, userId: string): Promise<void> {
+  private async move(
+    employee: Employee,
+  ): Promise<{ from: Placement | null; to: Placement } | null> {
     const organizationId =
       employee.company &&
       (await this.links.subsidiaries()).get(employee.company);
-    if (!organizationId) return;
+    if (!organizationId) return null;
     const teamId = employee.department
       ? await this.links.unitFor(employee.department)
       : null;
     const from = await this.links.placement(employee.name);
-    if (from?.organizationId === organizationId && from.teamId === teamId)
-      return;
-    await this.org.place(
-      userId,
-      { organizationId, teamId },
-      from,
-      `${SOURCE} ${employee.name}`,
-    );
-    await this.links.setPlacement(employee.name, { organizationId, teamId });
+    return from?.organizationId === organizationId && from.teamId === teamId
+      ? null
+      : { from, to: { organizationId, teamId } };
   }
 
   private skip(employee: Employee, reason: string): Action {
@@ -139,21 +156,27 @@ export class SyncEmployeeUseCase {
     return { kind: "none", reason };
   }
 
-  /** The account for the record, or why none may be taken. */
+  /**
+   * The account for the record, and whether taking it adopts one not linked yet,
+   * or why none may be taken.
+   */
   private async account(
     employee: Employee,
-  ): Promise<AccountState | null | string> {
+  ): Promise<{ account: AccountState | null; adopts: boolean } | string> {
     const linked = await this.links.accountFor(employee.name);
-    if (linked) return this.accounts.byId(linked);
-    if (!employee.companyEmail) return null;
+    if (linked)
+      return { account: await this.accounts.byId(linked), adopts: false };
 
-    const holder = await this.accounts.byEmail(employee.companyEmail);
-    if (!holder) return null;
+    const holder = employee.companyEmail
+      ? await this.accounts.byEmail(employee.companyEmail)
+      : null;
+    if (!holder) return { account: null, adopts: false };
     const owner = await this.links.employeeFor(holder.id);
-    if (owner) return owner === employee.name ? holder : CONFLICT;
-    if (holder.privileged) return PRIVILEGED;
-    await this.links.link(employee.name, holder.id);
-    return holder;
+    if (owner)
+      return owner === employee.name
+        ? { account: holder, adopts: false }
+        : CONFLICT;
+    return holder.privileged ? PRIVILEGED : { account: holder, adopts: true };
   }
 
   private async issue(employee: Employee): Promise<string> {

@@ -39,7 +39,7 @@ const employee = {
   status: "Active",
 };
 
-/** Further employees, listed but never fetched one by one. */
+/** Further employees. */
 const roster: (typeof employee)[] = [];
 
 /** The startup pass must not see the roster, or it races the first test. */
@@ -52,8 +52,10 @@ const frappe = Bun.serve({
     if (request.headers.get("authorization") !== "token key:secret")
       return new Response(null, { status: 401 });
     const path = new URL(request.url).pathname;
-    if (path === `/api/resource/Employee/${employee.name}/`)
-      return Response.json({ data: employee });
+    const one = [employee, ...roster].find(
+      ({ name }) => path === `/api/resource/Employee/${name}/`,
+    );
+    if (one) return Response.json({ data: one });
     if (path === "/api/resource/Employee")
       return Response.json({ data: listed ? [employee, ...roster] : [] });
     return new Response(null, { status: 404 });
