@@ -76,6 +76,9 @@ with `Timed out waiting 120000ms from config.webServer`: free that port and run 
 again. The suites use the same database as
 `test:integration`, and read the same `TEST_DATABASE_URL` and `POSTGRES_PORT`.
 
+`check:infra` only sees files git tracks: `git add` a new script or `*.test.sh` first,
+or it is skipped without a word.
+
 `format` only checks; `bun run format:fix` rewrites the files it flags.
 
 Run `bun install` again after pulling a dependency bump: a stale `node_modules` fails

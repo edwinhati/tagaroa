@@ -65,8 +65,9 @@ export class DrainQueueUseCase {
   }
 
   private async deliver(message: QueuedMessage): Promise<void> {
+    let providerId: string | null;
     try {
-      const { providerId } = await this.carrier.send({
+      ({ providerId } = await this.carrier.send({
         channel: message.channel,
         destination: message.destination,
         id: message.id,
@@ -74,8 +75,7 @@ export class DrainQueueUseCase {
         // Reassembled here and nowhere else: the secret never reaches the
         // carrier port's callers, the log, or a second read of the row.
         payload: message.outgoingPayload,
-      });
-      await this.messages.markSent(message, providerId);
+      }));
     } catch (error) {
       const outcome = message.outcomeAfter(error, this.options.maxAttempts);
       // Provider exceptions can echo credentials from the outgoing payload.
@@ -86,6 +86,10 @@ export class DrainQueueUseCase {
       this.logger[outcome.status === "failed" ? "error" : "warn"](
         `${message.channel} ${message.id} attempt ${message.attempts}: ${reason}`,
       );
+      return;
     }
+    // Outside the try: the provider took it, so a write that fails here must not
+    // record the message as one it could not deliver.
+    await this.messages.markSent(message, providerId);
   }
 }

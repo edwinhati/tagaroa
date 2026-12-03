@@ -63,15 +63,14 @@ describe("bodyLimit", () => {
     expect(status).toBe(413);
   });
 
-  test("refuses a Better Auth body that does not declare its length", async () => {
-    expect(
-      await send(
-        "/api/auth/sign-in/email",
-        { "transfer-encoding": "chunked" },
-        "{}",
-      ),
-    ).toBe(411);
-  });
+  test.each(["/api/auth/sign-in/email", "/api/auth", "/api/auth?x=1"])(
+    "refuses a Better Auth body that does not declare its length: %s",
+    async (path) => {
+      expect(await send(path, { "transfer-encoding": "chunked" }, "{}")).toBe(
+        411,
+      );
+    },
+  );
 
   test("lets declared bodies and other chunked routes through", async () => {
     expect(
@@ -80,6 +79,13 @@ describe("bodyLimit", () => {
     expect(
       await send(
         "/api/notifications/webhooks/resend",
+        { "transfer-encoding": "chunked" },
+        "{}",
+      ),
+    ).toBe(200);
+    expect(
+      await send(
+        "/api/auth-management/subsidiaries",
         { "transfer-encoding": "chunked" },
         "{}",
       ),

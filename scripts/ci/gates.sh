@@ -64,9 +64,13 @@ case ${1:-} in
     ;;
   config)
     from=${2:?} to=${3:?} keys=${4:?} failed=0
-    added=$(git diff -U0 "$from" "$to" -- servers/core/.env.example | sed -nE 's/^\+([A-Z][A-Z0-9_]*)=.*/\1/p' | sort -u)
+    diff=$(git diff -U0 "$from" "$to" -- servers/core/.env.example)
+    added=$(sed -nE 's/^\+([A-Z][A-Z0-9_]*)=.*/\1/p' <<< "$diff" | sort -u)
+    # A line that moved or got another example value is in the diff both ways.
+    before=$(sed -nE 's/^-([A-Z][A-Z0-9_]*)=.*/\1/p' <<< "$diff")
     while read -r key; do
       [[ -n $key ]] || continue
+      if grep -qxF "$key" <<< "$before"; then continue; fi
       if grep -qxF "$key" "$keys"; then echo "$key: on prod"
       else echo "::error::$key is new in servers/core/.env.example and missing from prod's .env. Add it in Infisical (project Tagaroa, env prod); the VM's agent writes it into .env within 5 minutes. Then re-run."; failed=1; fi
     done <<< "$added"

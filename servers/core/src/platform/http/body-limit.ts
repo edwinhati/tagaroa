@@ -10,6 +10,9 @@ import type { IncomingMessage, ServerResponse } from "node:http";
  */
 export const MAX_BODY_BYTES = 10 * 1024 * 1024;
 
+// A whole segment: `/api/auth-management` is a Nest route with Express's cap.
+const BETTER_AUTH_PATH = /^\/api\/auth(?:[/?]|$)/;
+
 export function bodyLimit(
   request: IncomingMessage,
   response: ServerResponse,
@@ -21,7 +24,7 @@ export function bodyLimit(
       ? 413
       : length === undefined &&
           request.headers["transfer-encoding"] !== undefined &&
-          (request.url ?? "").startsWith("/api/auth")
+          BETTER_AUTH_PATH.test(request.url ?? "")
         ? 411
         : undefined;
   if (status === undefined) {
