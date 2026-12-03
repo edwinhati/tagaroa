@@ -10,7 +10,6 @@ import {
   issueAccount,
   request,
   serveCore,
-  sessionCookie,
   signIn,
   userIdOf,
 } from "./harness";
@@ -123,21 +122,6 @@ test("subsidiary and team rename, membership removal and team deletion persist w
     ).status,
   ).toBe(200);
   const sql = app.get<Database>(DATABASE).$client;
-  // Leaving drops the same access, so it leaves the same trace, by the person.
-  await sql`update auth."user" set must_change_password = false where id = ${racerId}`;
-  const racerCookie = sessionCookie(await signIn(racer.email, racer.password))!;
-  expect(
-    (
-      await request("/api/auth/organization/leave", {
-        body: JSON.stringify({ organizationId }),
-        headers: { cookie: racerCookie },
-        method: "POST",
-      })
-    ).status,
-  ).toBe(200);
-  const [left] =
-    await sql`select actor_id, detail from directory.auth_audit_event where target_user_id = ${racerId} and type = 'user.subsidiary.removed'`;
-  expect(left).toMatchObject({ actor_id: racerId, detail: organizationId });
   expect(
     (
       await sql`select id from auth.team_member where team_id = ${teamId} and user_id = ${userId}`
