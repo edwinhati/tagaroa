@@ -1149,6 +1149,56 @@ test("subsidiary and team creation retain drafts after failure and persist after
   }
 });
 
+test("a team submitted offline reaches its own subsidiary, not the one opened next", async ({
+  page,
+  isMobile,
+}) => {
+  const sql = new SQL(databaseUrl);
+  const [original] =
+    await sql`select role from auth."user" where email = ${operator.email}`;
+  const ids: string[] = [];
+  const names = [crypto.randomUUID(), crypto.randomUUID()].map(
+    (id) => `QA offline ${id}`,
+  );
+  try {
+    await sql`update auth."user" set role = 'super-admin' where email = ${operator.email}`;
+    for (const name of names) {
+      const created = await page.request.post(
+        `${coreOrigin}/api/auth-management/subsidiaries`,
+        {
+          data: { name, slug: name.toLowerCase().replaceAll(" ", "-") },
+          headers: { origin: adminOrigin },
+        },
+      );
+      expect(created.status()).toBe(201);
+      ids.push((await created.json()).data.id);
+    }
+    await page.goto(`/subsidiaries?id=${ids[0]}`);
+    await page.getByRole("button", { name: "New team", exact: true }).click();
+    await page.getByLabel("Team name", { exact: true }).fill("QA offline team");
+    // Only the browser's own signal: cutting the network would also make Vite
+    // reload the page when it returns, and the waiting save with it.
+    await page.evaluate(() => window.dispatchEvent(new Event("offline")));
+    const create = page.getByRole("button", { name: /^Creat/ });
+    await create.click();
+    await expect(create).toHaveText("Creating…");
+    await page.keyboard.press("Escape");
+    if (isMobile) await page.locator('[data-slot="sidebar-trigger"]').click();
+    await page.getByRole("link", { name: names[1] }).click();
+    await expect(page).toHaveURL(new RegExp(`id=${ids[1]}`));
+
+    const sent = page.waitForRequest(
+      (request) =>
+        request.method() === "POST" && request.url().endsWith("/teams"),
+    );
+    await page.evaluate(() => window.dispatchEvent(new Event("online")));
+    expect((await sent).url()).toContain(`/subsidiaries/${ids[0]}/teams`);
+  } finally {
+    await sql`update auth."user" set role = ${original.role} where email = ${operator.email}`;
+    await sql.close();
+  }
+});
+
 test("membership, scoped assignment, emergency access, impersonation and deletion work through the UI", async ({
   page,
 }) => {

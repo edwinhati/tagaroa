@@ -87,7 +87,7 @@ export class SyncNetworkAccessUseCase {
 
     const name = new Map(groups.map((group) => [group.id, group.name]));
     let refused = 0;
-    for (const { after, before, grants, userId } of plan.changes) {
+    for (const { after, before, grants, lifted, userId } of plan.changes) {
       try {
         await this.directory.update(after);
       } catch (error) {
@@ -127,6 +127,7 @@ export class SyncNetworkAccessUseCase {
         targetUserId: userId ?? undefined,
         type: "netbird.user.updated",
       });
+      if (lifted) await this.repository.saveLinks([lifted]);
     }
     if (refused > 0)
       throw new Error(

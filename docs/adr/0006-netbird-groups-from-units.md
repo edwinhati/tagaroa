@@ -53,7 +53,9 @@ service user with the admin role, and a sync keeps NetBird's users in line with 
   groups.
 - **Suspension blocks.** A suspended or offboarded account is blocked in NetBird, which is
   meant to cut off a device that is already connected. Restoring the account unblocks it.
-  Tagaroa never unblocks someone it did not block. Deleting an account keeps its link
+  Tagaroa never unblocks someone it did not block. It forgets its own block only once
+  NetBird has taken the unblock, so one that fails is tried again at the next pass.
+  Deleting an account keeps its link
   with no account, so its NetBird user is blocked, loses its managed groups and is never
   linked to anyone else. NetBird's owner is never changed, since NetBird refuses to block
   it: an owner who leaves is handled in NetBird by hand.
@@ -77,7 +79,8 @@ service user with the admin role, and a sync keeps NetBird's users in line with 
   cheap enough to poll rather than have `auth` report every membership change. It also
   catches first sign-ins and hand edits in NetBird.
 - **Audit.** Every mapping change is audited with its operator. Every change the sync makes
-  in NetBird is audited with no actor, the person, the group and why.
+  in NetBird is audited with no actor, the person, the group and why; the activity list
+  shows the actor as "NetBird sync".
 - **Out of scope.** Policies, networks, resources, routers, posture checks, setup keys and
   peers stay in the NetBird dashboard. They configure the network rather than decide who
   is in it.

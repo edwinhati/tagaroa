@@ -190,6 +190,7 @@ describe("planNetworkAccess", () => {
     const suspended = plan({ people: [person({ suspended: true })] });
     expect(suspended.links).toEqual([{ ...linked, blocked: true }]);
     expect(suspended.changes[0]!.after.blocked).toBe(true);
+    expect(suspended.changes[0]!.lifted).toBeNull();
 
     const restored = plan({
       links: [{ ...linked, blocked: true }],
@@ -197,8 +198,17 @@ describe("planNetworkAccess", () => {
         netbird({ blocked: true, groups: ["g-all", "g-eng", "g-platform"] }),
       ],
     });
-    expect(restored.links).toEqual([linked]);
+    // Still ours until NetBird takes the unblock, so one that fails is tried again.
+    expect(restored.links).toEqual([]);
     expect(restored.changes[0]!.after.blocked).toBe(false);
+    expect(restored.changes[0]!.lifted).toEqual(linked);
+
+    // NetBird took it but the save after it was lost: nothing is left to send.
+    const alreadyLifted = plan({
+      links: [{ ...linked, blocked: true }],
+      users: [netbird({ groups: ["g-all", "g-eng", "g-platform"] })],
+    });
+    expect(alreadyLifted).toEqual({ changes: [], links: [linked] });
 
     const blockedByHand = plan({
       users: [
