@@ -262,7 +262,8 @@ function tmuxOk(args) {
   };
 }
 
-// Null once ttyd has gone, which can happen while a turn waits on this.
+// `terminal` is null once ttyd has gone, which can happen while a turn runs.
+// The pane went with it.
 function paneState() {
   if (!terminal) return { dead: true, command: "" };
   const result = tmuxOk([

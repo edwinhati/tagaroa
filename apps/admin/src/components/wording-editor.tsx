@@ -158,6 +158,8 @@ function Form({
 
   const save = useMutation({
     mutationKey: SAVE_KEY,
+    // Offline, react-query would hold the save, and the editor open with it.
+    networkMode: "always",
     mutationFn: async (form: FormData) => {
       const draft: TemplateDraft = {
         body,

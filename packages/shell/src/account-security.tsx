@@ -258,6 +258,8 @@ function PasskeysSection() {
 
   const add = useMutation({
     mutationFn: () => addPasskey(name.trim() || "My passkey"),
+    // Offline, react-query would hold the request and say nothing.
+    networkMode: "always",
     onMutate: () => setPasskeyMessage(""),
     onSuccess: () => {
       setName("");

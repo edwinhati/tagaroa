@@ -12,7 +12,8 @@ import { toast } from "@repo/ui/components/toast";
  * better-auth resolves with `{ data, error }` rather than rejecting, so a failed
  * write looks exactly like a successful one to react-query. Every mutation on
  * this surface goes through here, or it will report success it did not have.
- * It rejects only when no answer came, in the browser's own words.
+ * It rejects only when no answer came, and the caller's sentence replaces the
+ * browser's own words for that.
  */
 export async function write<T>(
   call: () => Promise<{
