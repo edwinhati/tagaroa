@@ -934,7 +934,7 @@ test("direct organization writes need an identity administrator with MFA", async
   expect(stored.name).toBe("Direct writes");
 });
 
-test("a timed suspension keeps someone out only until it lapses, everywhere that asks", async () => {
+test("a lapsed timed suspension allows an access review, and suspending again revokes new grants", async () => {
   const cookie = await adminCookie("super-admin");
   const reviewer = await adminCookie("access-reviewer");
   const targetId = await sessionUserId(await adminCookie("admin"));
@@ -945,18 +945,44 @@ test("a timed suspension keeps someone out only until it lapses, everywhere that
       headers: { cookie: reviewer },
       body: "{}",
     });
-  const banned = await request("/api/auth/admin/ban-user", {
-    method: "POST",
-    headers: { cookie },
-    body: JSON.stringify({
-      banExpiresIn: 3600,
+  const send = (path: string, body: unknown) =>
+    request(path, {
+      method: "POST",
+      headers: { cookie },
+      body: JSON.stringify(body),
+    });
+  const suspend = (extra = {}) =>
+    send("/api/auth/admin/ban-user", {
       banReason: "Case 12345678",
       userId: targetId,
-    }),
-  });
-  expect(banned.status).toBe(200);
-  expect((await review()).status).not.toBe(201);
+      ...extra,
+    });
+  expect((await suspend({ banExpiresIn: 3600 })).status).toBe(200);
+  expect((await review()).status).toBe(400);
   // Nobody signs in, so Better Auth never clears `banned` itself.
   await sql`update auth."user" set ban_expires = now() - interval '1 minute' where id = ${targetId}`;
   expect((await review()).status).toBe(201);
+
+  const subsidiary = await send("/api/auth-management/subsidiaries", {
+    name: "Suspended again",
+    slug: `again-${crypto.randomUUID()}`,
+  });
+  const organizationId = (await subsidiary.json()).data.id;
+  const joined = await send(
+    `/api/auth-management/subsidiaries/${organizationId}/members`,
+    { userId: targetId },
+  );
+  expect(joined.status).toBe(201);
+  const grant = await send("/api/access-control/assignments", {
+    organizationId,
+    roleId: "system-domain-administrator",
+    scope: "subsidiary",
+    userId: targetId,
+  });
+  expect(grant.status).toBe(201);
+  const assignmentId = (await grant.json()).data.id;
+  expect((await suspend()).status).toBe(200);
+  const [assignment] =
+    await sql`select revoked_at from access_control.access_assignment where id = ${assignmentId}`;
+  expect(assignment.revoked_at).not.toBeNull();
 });

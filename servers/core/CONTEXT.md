@@ -90,8 +90,10 @@ Three things about the shape are worth knowing before adding to it:
   A suspended account raises none; it is already the answer.
 - **Suspended** — `isSuspended` (`@repo/contracts/identity`): `banned`, and not past
   `banExpires`. Better Auth lets someone in once a timed ban lapses but leaves `banned` true
-  until they sign in, so a check for whether someone is kept out uses `isSuspended`. The
-  last-super-admin guards read `banned` itself, which only makes them stricter.
+  until they sign in, so a check for whether someone is kept out uses `isSuspended`.
+  The last-super-admin guards, the security preflight and the check on who requested a
+  factor recovery read `banned` itself, which only makes them stricter. Setting `banned`
+  always revokes business grants, even when it was already set.
 - **HR record** — a Frappe HR Employee, the record of who works here. It drives three
   things only: an ordinary account for an active employee who has none, offboarding on the
   relieving date of one who has left, and which subsidiary and unit an active one is in. A privileged account is never adopted or offboarded by
