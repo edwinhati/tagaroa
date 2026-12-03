@@ -20,7 +20,10 @@ import {
 } from "../../../../components/admin-surface";
 import { IssueAccount } from "../../../../components/issue-account";
 import { PeopleDataTable } from "../../../../components/people-table";
-import { useCollectionSearch } from "../../../../lib/collection-search";
+import {
+  useCollectionSearch,
+  useLastPage,
+} from "../../../../lib/collection-search";
 import {
   dashboardQueryOptions,
   directoryQueryOptions,
@@ -81,6 +84,11 @@ function People() {
   };
 
   const people = useQuery(peopleQueryOptions(query));
+  useLastPage(
+    collection,
+    people,
+    people.data && Math.ceil(people.data.total / collection.size),
+  );
   const directory = useQuery(directoryQueryOptions);
   const dashboard = useQuery(dashboardQueryOptions);
 

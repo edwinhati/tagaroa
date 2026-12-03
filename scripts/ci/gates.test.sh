@@ -44,12 +44,19 @@ git reset -q --hard "$v020"
 for statement in 'DROP TRIGGER revoke_access ON "a";' 'DROP FUNCTION revoke();' 'CREATE OR REPLACE FUNCTION revoke() RETURNS trigger AS $$ BEGIN RETURN NULL; END $$ LANGUAGE plpgsql;' \
   $'DROP\nTRIGGER revoke_access ON "a";' 'CREATE  OR REPLACE VIEW v AS SELECT 1;' $'DELETE\nFROM "a";' \
   'ALTER TABLE "a" DISABLE TRIGGER revoke_access;' 'ALTER FUNCTION revoke() SECURITY INVOKER;' 'REVOKE SELECT ON "a" FROM app;' \
-  'ALTER TABLE "a" DISABLE ROW LEVEL SECURITY;' 'ALTER TABLE "a" NO FORCE ROW LEVEL SECURITY;' 'ALTER POLICY p ON "a" USING (true);'; do
+  'ALTER TABLE "a" DISABLE ROW LEVEL SECURITY;' 'ALTER TABLE "a" NO FORCE ROW LEVEL SECURITY;' 'ALTER POLICY p ON "a" USING (true);' \
+  'UPDATE "a" SET "id" = NULL;' $'UPDATE\nONLY "s"."a" AS t\nSET "id" = NULL;' 'WITH gone AS (SELECT 1) UPDATE "a" x SET "id" = NULL;' \
+  $'CREATE TABLE "c" ("id" text);\n--> statement-breakpoint\nUPDATE "a" SET "id" = NULL;'; do
   printf '%s\n' "$statement" > servers/core/drizzle/0002_weaken.sql
   fails bash "$gates" migrations "$v020" "$(commit "$statement")"
   grep -q '0002_weaken.sql changes or removes existing schema' out
   git reset -q --hard "$v020"
 done
+# The word in a foreign key, a trigger or an upsert rewrites no existing row.
+printf 'CREATE TABLE "c" ("id" text REFERENCES "a" ("id") ON UPDATE SET NULL);\nCREATE TRIGGER t BEFORE UPDATE OF "id" ON "c" FOR EACH ROW EXECUTE FUNCTION f();\nINSERT INTO "c" VALUES (1) ON CONFLICT ("id") DO UPDATE SET "id" = excluded."id";\n' > servers/core/drizzle/0002_word.sql
+bash "$gates" migrations "$v020" "$(commit 'update as a word')" > out
+grep -q '0002_word.sql: adds only' out
+git reset -q --hard "$v020"
 # A DROP followed by more SQL than a pipe holds: `grep -q` stopping early must
 # not read as "adds only".
 { printf 'DROP TABLE "a";\n'; for i in $(seq 1 5000); do printf 'CREATE INDEX "i%s" ON "b" ("id");\n' "$i"; done; } > servers/core/drizzle/0002_big.sql

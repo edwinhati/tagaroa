@@ -241,3 +241,26 @@ export function useCollectionSearch<S extends CollectionSearch>({
     },
   };
 }
+
+/**
+ * Back to the last page when the one shown is past it: its only row was lifted or
+ * deleted, or a link is old. Its empty table would read as "there are none".
+ * Only this search's own, current answer counts: rows kept from another search
+ * or an old visit carry a total that may no longer be true.
+ */
+export function useLastPage(
+  { page, size, table }: ReturnType<typeof useCollectionSearch>,
+  answer: { isFetching: boolean; isPlaceholderData: boolean },
+  totalPages: number | undefined,
+) {
+  const last =
+    answer.isFetching || answer.isPlaceholderData || totalPages === undefined
+      ? undefined
+      : Math.max(1, totalPages);
+  useEffect(() => {
+    if (last !== undefined && page > last)
+      table.onPaginationChange({ pageIndex: last - 1, pageSize: size });
+    // `table` is new every render; only a new page or total is a reason to move.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [page, last]);
+}

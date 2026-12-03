@@ -42,8 +42,8 @@ core version, or the first release, has nothing to check.
   or function as much as a table), replaces a definition (`CREATE OR REPLACE`), switches
   a safeguard off (a disabled trigger, an altered function or policy, a revoked grant,
   row level security turned off), renames, alters a column's type or nullability,
-  truncates or deletes fails the release, because a
-  rollback restores images, never the schema. One that is safe anyway carries
+  truncates, deletes or updates rows fails the release, because a
+  rollback restores images, never the schema or the old values. One that is safe anyway carries
   `-- migration-guard: allow <reason>` in its file; an allow on a migration that only
   adds fails too. Pull requests run the same check on the migrations they add, so the
   allow is in the file before dev applies it and the file can no longer change
