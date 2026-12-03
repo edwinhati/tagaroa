@@ -32,6 +32,8 @@ fi
 
 workspaces=$(turbo ls --output=json | jq -r '.packages.items[] | "\(.path)\t\(.name)"')
 direct=() reached=()
+# --no-renames: a file moved out of a workspace still counts where it was.
+files=$(git diff --no-renames --name-only "$base" HEAD)
 while IFS= read -r file; do
   case $file in
     '' | *.md | .changeset/* | *.test.* | *.e2e.* | */e2e/* | */test/* | */playwright.*config.*) continue ;;
@@ -40,8 +42,7 @@ while IFS= read -r file; do
   # The workspace with the longest path that contains this file, if any.
   name=$(awk -F'\t' -v f="$file" 'index(f, $1 "/") == 1 && length($1) > best { best = length($1); name = $2 } END { print name }' <<< "$workspaces")
   [[ -z $name ]] || direct+=("--filter=...$name")
-# --no-renames: a file moved out of a workspace still counts where it was.
-done < <(git diff --no-renames --name-only "$base" HEAD)
+done <<< "$files"
 if ((${#direct[@]})); then
   # Into a variable first: `read` hides a failure inside its here-string, and the
   # check would pass a change whose reach it never learned.

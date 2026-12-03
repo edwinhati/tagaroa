@@ -36,6 +36,13 @@ git -c user.name=t -c user.email=t@t.invalid commit -qam probe --no-verify
 if PATH="$stub:$PATH" bash "$root/scripts/ci/check-changesets.sh" HEAD^1 > "$out" 2>&1; then
   echo "FAIL: a turbo failure passed the check"; cat "$out"; exit 1
 fi
+# Nor may a git that cannot list the changed files.
+rm "$stub/turbo"
+printf '#!/bin/bash\n[[ "$*" == "diff --no-renames "* ]] && exit 1\nexec "%s" "$@"\n' "$(command -v git)" > "$stub/git"
+chmod +x "$stub/git"
+if PATH="$stub:$PATH" bash "$root/scripts/ci/check-changesets.sh" HEAD^1 > "$out" 2>&1; then
+  echo "FAIL: a git failure passed the check"; cat "$out"; exit 1
+fi
 git reset -q --hard HEAD^1
 rm -rf "$stub"
 echo '// probe' >> apps/auth/src/lib/forms.ts
