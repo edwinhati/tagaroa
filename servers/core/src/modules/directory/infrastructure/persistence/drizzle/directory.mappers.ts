@@ -16,6 +16,7 @@ export const personMapper = {
     email: string;
     role: string | null;
     banned: boolean | null;
+    banExpires: Date | null;
     emailVerified: boolean;
     mustChangePassword: boolean | null;
     createdAt: Date;

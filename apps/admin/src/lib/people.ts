@@ -5,6 +5,7 @@ import {
   type AuthenticationPolicy,
   type FactorRecoveryRequest,
   IDENTITY_ROLE_IDS,
+  isSuspended,
 } from "@repo/contracts/identity";
 import { authClient } from "@repo/shell/auth-client";
 import {
@@ -353,17 +354,11 @@ export const personalEmailQueryOptions = (userId: string) =>
 export type Standing = "suspended" | "active";
 
 /**
- * `banExpires` is read even though nothing sets it any more: Better Auth leaves
- * `banned` true once a timed ban lapses and only checks the date at sign-in, so
- * an account suspended before this app stopped offering durations can be open
- * while the column still says otherwise. Showing "Suspended" for someone who can
- * sign in is the one mistake this page must not make.
+ * `banExpires` is read even though this app never sets it: showing "Suspended"
+ * for someone who can sign in is the one mistake this page must not make.
  */
-export const standingOf = (person: Person): Standing => {
-  if (!person.banned) return "active";
-  const until = person.banExpires ? new Date(person.banExpires) : null;
-  return until && until.getTime() <= Date.now() ? "active" : "suspended";
-};
+export const standingOf = (person: Person): Standing =>
+  isSuspended(person) ? "suspended" : "active";
 
 export type RecoveryRequest = Wire<FactorRecoveryRequest>;
 

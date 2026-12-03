@@ -213,6 +213,32 @@ describe("role lifecycle", () => {
     expect(trail.record).not.toHaveBeenCalled();
   });
 
+  test("a role whose permissions share no scope is neither created nor edited into", async () => {
+    const createRole = mock<AccessControlRepository["createRole"]>(
+      async () => undefined,
+    );
+    const updateRole = mock<AccessControlRepository["updateRole"]>(
+      async () => true,
+    );
+    const service = new AccessControlService(
+      repository({
+        createRole,
+        findRole: async () => ({ ...role, system: false }),
+        updateRole,
+      }).implementation,
+      audit,
+    );
+    const empty = { ...roleInput, permissions: [] };
+    await expect(service.createRole(empty, actor(), NOW)).rejects.toThrow(
+      "do not share an assignable scope",
+    );
+    await expect(
+      service.updateRole(role.id, empty, actor(), NOW),
+    ).rejects.toThrow("do not share an assignable scope");
+    expect(createRole).not.toHaveBeenCalled();
+    expect(updateRole).not.toHaveBeenCalled();
+  });
+
   test("archived and built-in roles reject edits and archiving", async () => {
     for (const existing of [null, { ...role, archivedAt: NOW }, role]) {
       const updateRole = mock<AccessControlRepository["updateRole"]>(
@@ -355,6 +381,24 @@ describe("assignment scope validation", () => {
       ).rejects.toThrow(scenario.message);
       expect(store.granted).toEqual([]);
       expect(trail.record).not.toHaveBeenCalled();
+    }
+  });
+
+  test("a missing or archived role, or one with nothing to grant, cannot be assigned", async () => {
+    for (const [found, message] of [
+      [null, "Role not found"],
+      [{ ...role, archivedAt: NOW }, "Role not found"],
+      [{ ...role, permissions: [] }, "cannot be assigned at that scope"],
+    ] as const) {
+      const store = repository({
+        findRole: async () =>
+          found && { ...found, permissions: [...found.permissions] },
+      });
+      const service = new AccessControlService(store.implementation, audit);
+      await expect(
+        service.grantAssignment(assignmentInput, actor(), NOW),
+      ).rejects.toThrow(message);
+      expect(store.granted).toEqual([]);
     }
   });
 
@@ -776,6 +820,15 @@ describe("AccessControlService", () => {
     await expect(
       service.activateBreakGlass(input, actor({ role: "admin" }), NOW),
     ).rejects.toThrow("Only a super administrator");
+
+    for (const [over, message] of [
+      [{ permission: "unknown:permission" }, "does not allow emergency access"],
+      [{ scope: "group" as "team" }, "cannot be used at that scope"],
+    ] as const)
+      await expect(
+        service.activateBreakGlass({ ...input, ...over }, actor(), NOW),
+      ).rejects.toThrow(message);
+    expect(store.elevations).toEqual([]);
 
     const elevation = await service.activateBreakGlass(input, actor(), NOW);
     expect(store.elevations).toEqual([elevation.id]);

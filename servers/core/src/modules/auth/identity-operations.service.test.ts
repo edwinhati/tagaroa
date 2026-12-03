@@ -245,6 +245,50 @@ describe("IdentityOperationsService.requestRecovery", () => {
     }
   });
 
+  test("an account whose timed suspension lapsed can recover its factors", async () => {
+    const lapsed = { ...person, banned: true, banExpires: new Date(0) };
+    const held = {
+      ...person,
+      banned: true,
+      banExpires: new Date(Date.now() + 60_000),
+    };
+    for (const [target, allowed] of [
+      [lapsed, true],
+      [held, false],
+    ] as const) {
+      const f = fixture();
+      f.queue(user, [target]);
+      f.queue(account, [credential]);
+      f.queue(twoFactor, [factor]);
+      f.queue(passkey, [key]);
+      f.queue(factorRecovery, []);
+      const asked = f.service.requestRecovery(person.id, request, actor());
+      if (allowed) await asked;
+      else await expect(asked).rejects.toThrow("suspension process");
+      expect(f.writes).toHaveLength(allowed ? 1 : 0);
+    }
+  });
+
+  test("refuses an unknown person and a second request while one is open", async () => {
+    const missing = fixture();
+    missing.queue(user, []);
+    await expect(
+      missing.service.requestRecovery(person.id, request, actor()),
+    ).rejects.toThrow("Person not found");
+
+    const open = fixture();
+    open.queue(user, [person]);
+    open.queue(account, [credential]);
+    open.queue(twoFactor, [factor]);
+    open.queue(passkey, [key]);
+    open.queue(factorRecovery, [{ id: "open" }]);
+    await expect(
+      open.service.requestRecovery(person.id, request, actor()),
+    ).rejects.toThrow("unexpired recovery request");
+    expect([...missing.writes, ...open.writes]).toEqual([]);
+    expect([...missing.events, ...open.events]).toEqual([]);
+  });
+
   test("stores a one-hour request with evidence and an account snapshot", async () => {
     const f = fixture();
     const stored = await f.recovery();
@@ -272,6 +316,42 @@ describe("IdentityOperationsService.approveRecovery", () => {
       ).rejects.toThrow("different super administrator");
       expect(f.writes).toEqual([]);
       expect(f.events).toEqual([]);
+      expect(f.deliveries).toEqual([]);
+    }
+  });
+
+  test("only a super administrator approves, and only a request that exists", async () => {
+    const f = fixture();
+    await expect(
+      f.service.approveRecovery("any", approval, actor({ role: "admin" })),
+    ).rejects.toThrow("super administrator must approve");
+    expect(f.transactions()).toBe(0);
+    f.queue(factorRecovery, []);
+    await expect(
+      f.service.approveRecovery("gone", approval, actor()),
+    ).rejects.toThrow("Recovery request not found");
+    expect(f.writes).toEqual([]);
+    expect(f.deliveries).toEqual([]);
+  });
+
+  test("a requester who was removed, suspended, demoted or lost MFA no longer counts", async () => {
+    for (const requesters of [
+      [],
+      [{ ...actor(), banned: true }],
+      [actor({ role: "user" })],
+      [actor({ twoFactorEnabled: false })],
+    ]) {
+      const f = fixture();
+      const stored = await f.recovery();
+      f.queue(user, requesters, [person]);
+      await expect(
+        f.service.approveRecovery(
+          stored.id,
+          approval,
+          actor({ id: "approver" }),
+        ),
+      ).rejects.toThrow("no longer an authorized operator");
+      expect(f.writes).toEqual([]);
       expect(f.deliveries).toEqual([]);
     }
   });
@@ -425,6 +505,26 @@ describe("IdentityOperationsService offboarding", () => {
       expect(f.writes).toEqual([]);
       expect(f.events).toEqual([]);
     }
+  });
+
+  test("refuses the operator's own account, a role that may not administer, and a privileged target", async () => {
+    const own = fixture();
+    await expect(
+      own.service.offboard(person.id, "Case", actor({ id: person.id })),
+    ).rejects.toThrow("Another administrator");
+    const helpdesk = fixture();
+    await expect(
+      helpdesk.service.offboard(person.id, "Case", actor({ role: "helpdesk" })),
+    ).rejects.toMatchObject({ status: 403 });
+    expect(own.transactions() + helpdesk.transactions()).toBe(0);
+
+    const privileged = fixture();
+    privileged.queue(user, [{ ...person, role: "admin" }]);
+    await expect(
+      privileged.service.offboard(person.id, "Case", actor({ role: "admin" })),
+    ).rejects.toThrow("Only a super administrator may offboard");
+    expect(privileged.writes).toEqual([]);
+    expect(privileged.events).toEqual([]);
   });
 
   test("suspends and removes sessions and memberships in one transaction, retaining history", async () => {

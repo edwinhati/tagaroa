@@ -10,6 +10,7 @@ import {
   issueAccount,
   request,
   serveCore,
+  sessionUserId,
   signIn,
   userIdOf,
 } from "./harness";
@@ -846,4 +847,130 @@ test("a person's linked accounts are listed to operators without their secrets",
     "providerId",
   ]);
   expect(data[0].providerId).toBe("credential");
+});
+
+test("an assignment's expiry, the read endpoints and a team's domain answer from what is stored", async () => {
+  const cookie = await adminCookie("super-admin");
+  const send = (path: string, method = "GET", body?: unknown, as = cookie) =>
+    request(path, {
+      method,
+      headers: { cookie: as },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  const read = async (path: string, as = cookie) => {
+    const response = await send(path, "GET", undefined, as);
+    expect(response.status).toBe(200);
+    return (await response.json()).data;
+  };
+  const operatorId = await sessionUserId(cookie);
+  const subsidiary = await send("/api/auth-management/subsidiaries", "POST", {
+    name: "Reads",
+    slug: `reads-${crypto.randomUUID()}`,
+  });
+  const organizationId = (await subsidiary.json()).data.id;
+  const team = await send(
+    `/api/auth-management/subsidiaries/${organizationId}/teams`,
+    "POST",
+    { name: "Platform" },
+  );
+  const teamId = (await team.json()).data.id;
+
+  const missing = `/api/auth-management/subsidiaries/missing-${crypto.randomUUID()}`;
+  expect(
+    (await send(`${missing}/teams`, "POST", { name: "Lost" })).status,
+  ).toBe(404);
+  expect(
+    (await send(`${missing}/members`, "POST", { userId: operatorId })).status,
+  ).toBe(404);
+
+  const memberCookie = await adminCookie("user");
+  const userId = await sessionUserId(memberCookie);
+  // A team of another subsidiary is refused, and leaves no membership behind.
+  const other = await send("/api/auth-management/subsidiaries", "POST", {
+    name: "Other",
+    slug: `other-${crypto.randomUUID()}`,
+  });
+  const otherId = (await other.json()).data.id;
+  const foreign = await send(
+    `/api/auth-management/subsidiaries/${otherId}/members`,
+    "POST",
+    { teamId, userId },
+  );
+  expect(foreign.status).toBeGreaterThanOrEqual(400);
+  expect(foreign.status).toBeLessThan(500);
+  const sql = app.get<Database>(DATABASE).$client;
+  expect(
+    await sql`select id from auth.team_member where user_id = ${userId}`,
+  ).toHaveLength(0);
+
+  expect(
+    (
+      await send(
+        `/api/auth-management/subsidiaries/${organizationId}/members`,
+        "POST",
+        { teamId, userId },
+      )
+    ).status,
+  ).toBe(201);
+  expect(
+    (
+      await send(`/api/access-control/teams/${teamId}/domain`, "PUT", {
+        domainSlug: "engineering",
+      })
+    ).status,
+  ).toBe(200);
+  const bound = { domainSlug: "engineering", teamId };
+  expect(await read("/api/access-control/team-domains")).toContainEqual(
+    expect.objectContaining(bound),
+  );
+  expect(
+    await read("/api/access-control/domains", memberCookie),
+  ).toContainEqual(expect.objectContaining(bound));
+
+  const granted = await send("/api/access-control/assignments", "POST", {
+    organizationId,
+    roleId: "system-domain-administrator",
+    scope: "subsidiary",
+    userId,
+  });
+  expect(granted.status).toBe(201);
+  const id = (await granted.json()).data.id;
+  const path = `/api/access-control/assignments/${id}`;
+  expect((await send(path, "PATCH", { expiresAt: "soon" })).status).toBe(400);
+  expect(
+    (await send(path, "PATCH", { expiresAt: new Date(0).toISOString() }))
+      .status,
+  ).toBe(400);
+  const expiresAt = new Date(Date.now() + 86_400_000).toISOString();
+  expect((await send(path, "PATCH", { expiresAt })).status).toBe(200);
+  const listed = (await read("/api/access-control/assignments")).find(
+    (row: { id: string }) => row.id === id,
+  );
+  expect(listed.expiresAt).toBe(expiresAt);
+  // Once revoked it can no longer be extended.
+  expect((await send(path, "DELETE")).status).toBe(200);
+  expect((await send(path, "PATCH", { expiresAt })).status).toBe(404);
+
+  const position = await send(
+    `/api/directory/positions/group/${userId}`,
+    "PUT",
+    { managerUserId: operatorId, title: "Reads engineer" },
+  );
+  expect(position.status).toBe(200);
+  const mine = await read("/api/directory/me", memberCookie);
+  expect(JSON.stringify(mine)).toContain("Reads engineer");
+  expect(JSON.stringify(await read("/api/directory/me"))).not.toContain(
+    "Reads engineer",
+  );
+
+  for (const guarded of [
+    "/api/access-control/policy",
+    "/api/auth-management/access-policy",
+    "/api/auth-management/recoveries",
+  ]) {
+    expect(await read(guarded)).toBeDefined();
+    expect((await send(guarded, "GET", undefined, memberCookie)).status).toBe(
+      403,
+    );
+  }
 });

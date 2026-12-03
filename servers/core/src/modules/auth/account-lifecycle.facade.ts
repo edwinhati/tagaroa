@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 
 import { ForbiddenException, Inject, Injectable } from "@nestjs/common";
 import { asObject } from "@repo/contracts";
-import { isPrivilegedRole } from "@repo/contracts/identity";
+import { isPrivilegedRole, isSuspended } from "@repo/contracts/identity";
 import { AuthService } from "@thallesp/nestjs-better-auth";
 
 import {
@@ -16,6 +16,7 @@ export const ACCOUNT_LIFECYCLE = Symbol("ACCOUNT_LIFECYCLE");
 
 export interface AccountState {
   id: string;
+  /** Kept out right now: a timed ban that lapsed does not count. */
   banned: boolean;
   /** Holds an administrative role. No system of record may adopt or retire it. */
   privileged: boolean;
@@ -113,7 +114,10 @@ const state = (user: unknown): AccountState | null => {
   const row = asObject(user);
   return typeof row?.id === "string"
     ? {
-        banned: row.banned === true,
+        banned: isSuspended({
+          banExpires: row.banExpires instanceof Date ? row.banExpires : null,
+          banned: row.banned === true,
+        }),
         id: row.id,
         privileged: isPrivilegedRole(
           typeof row.role === "string" ? row.role : null,
