@@ -13,6 +13,13 @@ test("only independent reviews of active privileged accounts are persisted and a
       person({ id: "admin", role: "admin" }),
       person({ id: "employee" }),
       person({ id: "suspended", role: "admin", banned: true }),
+      // A timed suspension that ran out: they can sign in, so they are reviewed.
+      person({
+        id: "lapsed",
+        role: "admin",
+        banned: true,
+        banExpires: new Date(0),
+      }),
     ],
     countLinkedAccounts: async () => 0,
     displayNamesOf: async () => new Map(),
@@ -52,6 +59,10 @@ test("only independent reviews of active privileged accounts are persisted and a
   expect(saved).toEqual([]);
   expect(events).toEqual([]);
   await useCase.execute("admin", { id: "reviewer" });
-  expect(saved).toEqual(["admin"]);
-  expect(events).toEqual(["user.privileged-access.reviewed"]);
+  await useCase.execute("lapsed", { id: "reviewer" });
+  expect(saved).toEqual(["admin", "lapsed"]);
+  expect(events).toEqual([
+    "user.privileged-access.reviewed",
+    "user.privileged-access.reviewed",
+  ]);
 });

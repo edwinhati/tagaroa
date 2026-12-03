@@ -3,6 +3,7 @@ import {
   canManageTarget,
   EVIDENCE_LENGTH,
   isSuperAdmin,
+  isSuspended,
   mayRun,
 } from "@repo/contracts/identity";
 import {
@@ -49,10 +50,10 @@ export function IdentitySecurityOperations({ person }: { person: Person }) {
   const role = session?.user?.role;
   const [open, setOpen] = useState<"recovery" | "offboard" | null>(null);
   const other = person.id !== session?.user?.id;
-  const canRequest = other && !person.banned && mayRun(role, "support");
+  const canRequest = other && !isSuspended(person) && mayRun(role, "support");
   const canOffboard =
     other &&
-    !person.banned &&
+    !isSuspended(person) &&
     mayRun(role, "administer") &&
     canManageTarget(role, person.role);
   if (!canRequest && !canOffboard) return null;

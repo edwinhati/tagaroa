@@ -1,5 +1,5 @@
 import { type AttentionIssue } from "@repo/contracts/directory";
-import { isPrivilegedRole } from "@repo/contracts/identity";
+import { isPrivilegedRole, isSuspended } from "@repo/contracts/identity";
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -15,6 +15,7 @@ export interface PersonProps {
   email: string;
   role: string | null;
   banned: boolean | null;
+  banExpires: Date | null;
   emailVerified: boolean;
   mustChangePassword: boolean | null;
   createdAt: Date;
@@ -55,8 +56,9 @@ export class Person {
     return this.props.role;
   }
 
+  /** Kept out right now: a timed ban that lapsed does not count. */
   get banned(): boolean {
-    return Boolean(this.props.banned);
+    return isSuspended(this.props);
   }
 
   get createdAt(): Date {
@@ -79,7 +81,7 @@ export class Person {
    * beside the accounts that still need a decision buries the ones that do.
    */
   attention(onATeam: boolean, now: Date): AttentionIssue[] {
-    if (this.banned) return [];
+    if (isSuspended(this.props, now)) return [];
 
     const common = {
       ageDays: ageInDays(this.props.updatedAt, now),

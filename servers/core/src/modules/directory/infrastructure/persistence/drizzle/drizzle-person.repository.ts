@@ -28,6 +28,7 @@ export class DrizzlePersonRepository implements PersonRepository {
   async listAll(): Promise<Person[]> {
     const rows = await this.database
       .select({
+        banExpires: user.banExpires,
         banned: user.banned,
         createdAt: user.createdAt,
         email: user.email,

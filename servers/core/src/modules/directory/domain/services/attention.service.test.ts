@@ -50,4 +50,15 @@ describe("attentionFor", () => {
     });
     expect(attentionFor([banned], new Set(), NOW)).toEqual([]);
   });
+
+  test("a timed ban silences the issues only until it lapses", () => {
+    const kinds = (banExpires: Date) =>
+      attentionFor(
+        [person({ banExpires, banned: true, mustChangePassword: true })],
+        new Set(["u1"]),
+        NOW,
+      ).map((issue) => issue.kind);
+    expect(kinds(daysBefore(1))).toEqual(["temporary-password"]);
+    expect(kinds(daysBefore(-1))).toEqual([]);
+  });
 });

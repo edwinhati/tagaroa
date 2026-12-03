@@ -903,3 +903,60 @@ test("leaving a subsidiary is recorded as the person's own act", async () => {
     { actor_id: userId, detail: organizationId, target_user_id: userId },
   ]);
 });
+
+test("direct organization writes need an identity administrator with MFA", async () => {
+  const cookie = await adminCookie("super-admin");
+  const created = await request("/api/auth-management/subsidiaries", {
+    method: "POST",
+    headers: { cookie },
+    body: JSON.stringify({
+      name: "Direct writes",
+      slug: `direct-${crypto.randomUUID()}`,
+    }),
+  });
+  expect(created.status).toBe(201);
+  const organizationId = (await created.json()).data.id;
+  for (const [role, mfa, code] of [
+    ["user", true, "IDENTITY_ADMIN_REQUIRED"],
+    ["helpdesk", true, "IDENTITY_ADMIN_REQUIRED"],
+    ["admin", false, "PRIVILEGED_TWO_FACTOR_REQUIRED"],
+  ] as const) {
+    const refused = await request("/api/auth/organization/update", {
+      method: "POST",
+      headers: { cookie: await adminCookie(role, mfa) },
+      body: JSON.stringify({ data: { name: "Taken over" }, organizationId }),
+    });
+    expect(refused.status).toBe(403);
+    expect((await refused.json()).code).toBe(code);
+  }
+  const [stored] = await app.get<Database>(DATABASE)
+    .$client`select name from auth.organization where id = ${organizationId}`;
+  expect(stored.name).toBe("Direct writes");
+});
+
+test("a timed suspension keeps someone out only until it lapses, everywhere that asks", async () => {
+  const cookie = await adminCookie("super-admin");
+  const reviewer = await adminCookie("access-reviewer");
+  const targetId = await sessionUserId(await adminCookie("admin"));
+  const sql = app.get<Database>(DATABASE).$client;
+  const review = () =>
+    request(`/api/directory/access-reviews/${targetId}`, {
+      method: "POST",
+      headers: { cookie: reviewer },
+      body: "{}",
+    });
+  const banned = await request("/api/auth/admin/ban-user", {
+    method: "POST",
+    headers: { cookie },
+    body: JSON.stringify({
+      banExpiresIn: 3600,
+      banReason: "Case 12345678",
+      userId: targetId,
+    }),
+  });
+  expect(banned.status).toBe(200);
+  expect((await review()).status).not.toBe(201);
+  // Nobody signs in, so Better Auth never clears `banned` itself.
+  await sql`update auth."user" set ban_expires = now() - interval '1 minute' where id = ${targetId}`;
+  expect((await review()).status).toBe(201);
+});

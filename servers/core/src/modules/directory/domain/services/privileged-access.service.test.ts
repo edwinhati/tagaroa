@@ -30,6 +30,15 @@ describe("privilegedAccess", () => {
     expect(rows.map((row) => row.userId)).toEqual(["u1"]);
   });
 
+  test("lists someone whose timed ban lapsed: they can sign in again", () => {
+    const rows = privilegedAccess(
+      [person({ banExpires: daysBefore(1), banned: true, role: "admin" })],
+      [],
+      week,
+    );
+    expect(rows.map((row) => row.userId)).toEqual(["u1"]);
+  });
+
   test("a confirmation from this week counts", () => {
     const [row] = privilegedAccess(
       [admin],

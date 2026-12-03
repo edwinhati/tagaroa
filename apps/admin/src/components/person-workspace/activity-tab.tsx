@@ -1,3 +1,4 @@
+import { isSuspended } from "@repo/contracts/identity";
 import { Button } from "@repo/ui/components/button";
 import { relativeTime } from "@repo/ui/lib/relative-time";
 import { useQuery } from "@tanstack/react-query";
@@ -29,7 +30,7 @@ export function ActivityTab({ person }: { person: Person }) {
             value={new Date(person.createdAt).toLocaleDateString()}
           />
           <Fact label="User ID" mono value={person.id} />
-          {person.banned ? (
+          {isSuspended(person) ? (
             <Fact
               label="Suspension reason"
               value={person.banReason || "No reason recorded"}
