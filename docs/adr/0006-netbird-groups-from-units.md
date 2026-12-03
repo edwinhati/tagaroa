@@ -55,6 +55,9 @@ service user with the admin role, and a sync keeps NetBird's users in line with 
   and stores the link (`netbird.account_link`). After that the link, not the email,
   identifies them, so a changed email cannot move access to someone else. Someone who
   has never signed in to NetBird is skipped until they have.
+  One person can have several NetBird users: the embedded Dex makes one per way of
+  signing in, so someone with a NetBird password who also signs in with Tagaroa has two,
+  with the same email. Each is linked to the account, so a suspension blocks them all.
 - **When it runs.** A full pass runs every minute, and after a mapping changes as soon as
   the pass under way, if any, has finished.
   A pass reads NetBird's users and groups and writes only users that changed, so it is
@@ -88,5 +91,10 @@ service user with the admin role, and a sync keeps NetBird's users in line with 
 - Before building, check two things on the running NetBird: that blocking a user
   disconnects their connected devices, and how users who sign in through Dex appear in
   the API (their id and email).
+  Checked on 2026-12-03 (Management v0.84.1): blocking a user expires all their peers,
+  so they disconnect and cannot sign back in, and NetBird refuses to block the owner. A
+  Dex user's id encodes their subject and the connector they came through (`local` for a
+  NetBird password), and several people had both kinds; that is why linking was changed
+  from one NetBird user per account to one per way of signing in.
 - Built in stages under ISSUE-309: core's module, sync and API first, then the admin
   console's screens.

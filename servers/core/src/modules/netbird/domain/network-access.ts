@@ -18,7 +18,8 @@ export interface Person {
 }
 
 /**
- * Which NetBird user an account is, and whether Tagaroa blocked them. `userId` is null
+ * A NetBird user that is a Tagaroa account, and whether Tagaroa blocked it. One account
+ * may have several: one per way of signing in to NetBird. `userId` is null
  * once the account is deleted: the link stays, so that NetBird user is blocked, keeps
  * no managed group and is never linked to another account.
  */
@@ -103,26 +104,19 @@ export const planNetworkAccess = (input: {
   const people = new Map(input.people.map((p) => [p.id, p]));
   const users = new Map(input.users.map((u) => [u.id, u]));
 
-  // First sight of a NetBird user: link it by verified email, and only when exactly
-  // one NetBird user and one unlinked account share that email.
-  const linkedUsers = new Set(input.links.map((link) => link.netbirdUserId));
-  const linkedPeople = new Set(input.links.map((link) => link.userId));
-  const byEmail = new Map<string, NetworkUser[]>();
-  for (const user of input.users) {
-    const email = user.email?.toLowerCase();
-    if (email) byEmail.set(email, [...(byEmail.get(email) ?? []), user]);
-  }
+  // First sight of a NetBird user: link it to the account with that verified email.
+  // Someone who signs in to NetBird both with a NetBird password and with Tagaroa has
+  // two NetBird users; both are linked, so a suspension reaches both.
+  const linked = new Set(input.links.map((link) => link.netbirdUserId));
+  const byEmail = new Map(
+    input.people
+      .filter((person) => person.emailVerified)
+      .map((person) => [person.email.toLowerCase(), person]),
+  );
   const fresh: AccountLink[] = [];
-  for (const person of input.people) {
-    const matches = byEmail.get(person.email.toLowerCase()) ?? [];
-    const user = matches[0];
-    if (
-      matches.length === 1 &&
-      user &&
-      person.emailVerified &&
-      !linkedPeople.has(person.id) &&
-      !linkedUsers.has(user.id)
-    )
+  for (const user of input.users) {
+    const person = user.email && byEmail.get(user.email.toLowerCase());
+    if (person && !linked.has(user.id))
       fresh.push({ blocked: false, netbirdUserId: user.id, userId: person.id });
   }
 

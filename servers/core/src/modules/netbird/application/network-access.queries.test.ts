@@ -12,7 +12,11 @@ const queries = new NetworkAccessQueries(
       { groupId: "g-eng", organizationId: "acme", teamId: "eng" },
       { groupId: "g-platform", organizationId: "acme", teamId: "platform" },
     ],
-    links: async () => [{ blocked: true, netbirdUserId: "nb1", userId: "ada" }],
+    links: async () => [
+      { blocked: true, netbirdUserId: "nb1", userId: "ada" },
+      { blocked: false, netbirdUserId: "nb2", userId: "ada" },
+      { blocked: false, netbirdUserId: "nb3", userId: "bob" },
+    ],
     parents: async () =>
       new Map([
         ["eng", null],
@@ -31,7 +35,7 @@ const queries = new NetworkAccessQueries(
   } as unknown as NetworkAccessRepository,
 );
 
-test("a person's access names the unit an inherited group reaches them through", async () => {
+test("a person's access lists their NetBird users and names the unit an inherited group reaches them through", async () => {
   expect(await queries.person("ada")).toEqual({
     blockedByTagaroa: true,
     grants: [
@@ -54,7 +58,7 @@ test("a person's access names the unit an inherited group reaches them through",
         throughTeamId: null,
       },
     ],
-    netbirdUserId: "nb1",
+    netbirdUserIds: ["nb1", "nb2"],
   });
 });
 
@@ -62,6 +66,6 @@ test("someone unknown has no link and no grants", async () => {
   expect(await queries.person("nobody")).toEqual({
     blockedByTagaroa: false,
     grants: [],
-    netbirdUserId: null,
+    netbirdUserIds: [],
   });
 });

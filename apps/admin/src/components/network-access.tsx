@@ -249,7 +249,7 @@ export function PersonNetworkAccess({
         <Unread error={access.error} />
       ) : (
         <>
-          {access.data.netbirdUserId ? null : (
+          {access.data.netbirdUserIds.length ? null : (
             <MutedLine>
               Not linked to a NetBird user yet. They are linked by verified
               email within a minute of first signing in to NetBird.
