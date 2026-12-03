@@ -47,7 +47,10 @@ export interface Plan {
 }
 
 /** The unit and every unit above it. Stops at a repeated unit, so a loop cannot hang it. */
-const lineage = (teamId: string, parents: Map<string, string | null>) => {
+export const lineage = (
+  teamId: string,
+  parents: Map<string, string | null>,
+) => {
   const seen: string[] = [];
   for (let id: string | null = teamId; id && !seen.includes(id);) {
     seen.push(id);

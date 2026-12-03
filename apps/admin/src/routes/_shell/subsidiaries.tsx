@@ -4,7 +4,11 @@ import { Skeleton } from "@repo/ui/components/skeleton";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, getRouteApi } from "@tanstack/react-router";
 
-import { Failed, Nothing } from "../../components/admin-surface";
+import { Failed, Nothing, PANEL } from "../../components/admin-surface";
+import {
+  NetworkGroupsPicker,
+  NetworkSyncStatus,
+} from "../../components/network-access";
 import {
   CreateSubsidiary,
   CreateTeam,
@@ -36,6 +40,8 @@ function Subsidiaries() {
   );
   const canManage = mayRun(session?.user?.role, "administer");
   const canCreateSubsidiary = mayRun(session?.user?.role, "superAdmin");
+  // Network access reaches the whole company VPN, so only a super-admin changes it.
+  const canManageNetwork = mayRun(session?.user?.role, "superAdmin");
 
   return (
     <Page
@@ -77,13 +83,36 @@ function Subsidiaries() {
           <Skeleton className="h-24" />
         </div>
       ) : shown && people.data ? (
-        <TeamList
-          canManage={canManage}
-          directory={directory.data}
-          organizationId={shown.id}
-          people={people.data}
-          subsidiaryMemberIds={shown.memberIds}
-        />
+        <div className="gap-4 flex flex-col">
+          <NetworkSyncStatus />
+          <section
+            aria-label={`Network access for ${shown.name}`}
+            className={`${PANEL} gap-3 px-4 py-3 flex flex-wrap items-center justify-between`}
+          >
+            <div className="min-w-0">
+              <h2 className="font-medium text-[13px] text-foreground">
+                Network access
+              </h2>
+              <p className="mt-0.5 text-[12px] text-muted-foreground">
+                NetBird groups for everyone in {shown.name}.
+              </p>
+            </div>
+            <NetworkGroupsPicker
+              canManage={canManageNetwork}
+              name={shown.name}
+              organizationId={shown.id}
+              teamId={null}
+            />
+          </section>
+          <TeamList
+            canManageNetwork={canManageNetwork}
+            canManage={canManage}
+            directory={directory.data}
+            organizationId={shown.id}
+            people={people.data}
+            subsidiaryMemberIds={shown.memberIds}
+          />
+        </div>
       ) : directory.isError || people.isError ? (
         // A roster nobody could read must not show as an empty team.
         <Failed

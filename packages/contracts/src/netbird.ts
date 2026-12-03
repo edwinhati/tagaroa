@@ -21,9 +21,18 @@ export interface NetworkAccessStatus {
   failure: string | null;
 }
 
+/**
+ * An assignment that reaches one person. `throughTeamId` is their own unit below the
+ * assigned one that it reaches them through, or null when they are in the assigned
+ * unit itself or it is the subsidiary's.
+ */
+export interface NetworkGrant extends NetworkGroupAssignment {
+  throughTeamId: string | null;
+}
+
 /** One person's network access: their NetBird user, if linked, and the assignments that reach them. */
 export interface PersonNetworkAccess {
   netbirdUserId: string | null;
   blockedByTagaroa: boolean;
-  grants: NetworkGroupAssignment[];
+  grants: NetworkGrant[];
 }

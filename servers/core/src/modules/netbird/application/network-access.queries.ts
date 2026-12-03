@@ -10,7 +10,7 @@ import type {
   PersonNetworkAccess,
 } from "@repo/contracts/netbird";
 
-import { grantsFor } from "../domain/network-access";
+import { grantsFor, lineage } from "../domain/network-access";
 import {
   NETWORK_DIRECTORY,
   type NetworkDirectory,
@@ -58,9 +58,21 @@ export class NetworkAccessQueries {
     ]);
     const person = people.find((candidate) => candidate.id === userId);
     const link = links.find((candidate) => candidate.userId === userId);
+    // A unit's group reaches someone in a unit below it: name that unit, the why.
+    const through = (teamId: string | null) =>
+      teamId === null || person?.teamIds.includes(teamId)
+        ? null
+        : (person?.teamIds.find((own) =>
+            lineage(own, parents).includes(teamId),
+          ) ?? null);
     return {
       blockedByTagaroa: link?.blocked ?? false,
-      grants: person ? grantsFor(person, assignments, parents) : [],
+      grants: person
+        ? grantsFor(person, assignments, parents).map((grant) => ({
+            ...grant,
+            throughTeamId: through(grant.teamId),
+          }))
+        : [],
       netbirdUserId: link?.netbirdUserId ?? null,
     };
   }

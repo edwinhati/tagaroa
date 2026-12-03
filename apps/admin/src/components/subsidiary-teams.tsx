@@ -35,17 +35,21 @@ import {
   teamDomainBindingsQueryOptions,
 } from "../lib/business-access";
 import { type Directory } from "../lib/directory";
+import { refreshNetworkAccess } from "../lib/network-access";
 import { type Person, refreshPeople } from "../lib/people";
 import { Mark, Nothing, PANEL } from "./admin-surface";
+import { NetworkGroupsPicker, useNetworkConfigured } from "./network-access";
 
 export function TeamList({
   canManage,
+  canManageNetwork,
   directory,
   organizationId,
   people,
   subsidiaryMemberIds,
 }: {
   canManage: boolean;
+  canManageNetwork: boolean;
   directory?: Directory;
   organizationId: string;
   people: Person[];
@@ -70,6 +74,7 @@ export function TeamList({
       {teams.map((team) => (
         <TeamRow
           canManage={canManage}
+          canManageNetwork={canManageNetwork}
           key={team.id}
           memberIds={team.memberIds}
           name={team.name}
@@ -85,6 +90,7 @@ export function TeamList({
 
 function TeamRow({
   canManage,
+  canManageNetwork,
   memberIds,
   name,
   organizationId,
@@ -93,6 +99,7 @@ function TeamRow({
   teamId,
 }: {
   canManage: boolean;
+  canManageNetwork: boolean;
   memberIds: string[];
   name: string;
   organizationId: string;
@@ -103,6 +110,7 @@ function TeamRow({
   const queryClient = useQueryClient();
   const [adding, setAdding] = useState("");
   const bindings = useQuery(teamDomainBindingsQueryOptions);
+  const networkConfigured = useNetworkConfigured();
   const domainSlug =
     bindings.data?.find((binding) => binding.teamId === teamId)?.domainSlug ??
     null;
@@ -121,7 +129,12 @@ function TeamRow({
   const roster = people.filter((person) => memberIds.includes(person.id));
   const outsiders = people.filter((person) => !memberIds.includes(person.id));
 
-  const refresh = () => refreshPeople(queryClient);
+  // A roster change also changes who gets the unit's NetBird groups.
+  const refresh = () =>
+    Promise.all([
+      refreshPeople(queryClient),
+      refreshNetworkAccess(queryClient),
+    ]);
   // Core writes the roster, so an admin need not belong to the subsidiary.
   const rosterPath = `/api/auth-management/subsidiaries/${organizationId}/teams/${teamId}/members`;
 
@@ -228,6 +241,18 @@ function TeamRow({
           />
         )}
       </header>
+
+      {networkConfigured === true ? (
+        <div className="gap-3 px-4 py-2.5 flex flex-wrap items-center justify-between border-b border-border text-[12px] text-muted-foreground">
+          <span>NetBird groups, also for every unit below</span>
+          <NetworkGroupsPicker
+            canManage={canManageNetwork}
+            name={name}
+            organizationId={organizationId}
+            teamId={teamId}
+          />
+        </div>
+      ) : null}
 
       {roster.length > 0 ? (
         <ul className="divide-y divide-border">
