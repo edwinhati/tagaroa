@@ -7,6 +7,10 @@ Date: 2026-12-03
 Accepted. Builds on [ADR 0005](0005-org-unit-tree-from-hr.md): the unit tree that HR fills
 now also decides who is in which NetBird group.
 
+Amended under ISSUE-309, while building it: the sync polls every minute instead of
+running at once on every membership or suspension change plus every 5 minutes; a deleted
+account's NetBird user is blocked; NetBird's owner is left alone.
+
 ## Context
 
 NetBird, the company VPN, runs self-hosted on the OCI VM. People sign in to it with their
@@ -42,13 +46,17 @@ service user with the admin role, and a sync keeps NetBird's users in line with 
   so a user's devices follow their groups.
 - **Suspension blocks.** A suspended or offboarded account is blocked in NetBird, which is
   meant to cut off a device that is already connected. Restoring the account unblocks it.
-  Tagaroa never unblocks someone it did not block.
+  Tagaroa never unblocks someone it did not block. Deleting an account keeps its link
+  with no account, so its NetBird user is blocked, loses its managed groups and is never
+  linked to anyone else. NetBird's owner is never changed, since NetBird refuses to block
+  it: an owner who leaves is handled in NetBird by hand.
 - **People are linked once.** NetBird creates a user the first time someone signs in. The
   sync links that user to a Tagaroa account by verified email the first time it sees it,
   and stores the link (`netbird.account_link`). After that the link, not the email,
   identifies them, so a changed email cannot move access to someone else. Someone who
   has never signed in to NetBird is skipped until they have.
-- **When it runs.** A full pass runs every minute, and at once after a mapping changes.
+- **When it runs.** A full pass runs every minute, and after a mapping changes as soon as
+  the pass under way, if any, has finished.
   A pass reads NetBird's users and groups and writes only users that changed, so it is
   cheap enough to poll rather than have `auth` report every membership change. It also
   catches first sign-ins and hand edits in NetBird.

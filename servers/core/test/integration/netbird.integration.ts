@@ -20,6 +20,7 @@ setDefaultTimeout(60_000);
 const run = crypto.randomUUID().slice(0, 8);
 const id = (name: string) => `${name}-${run}`;
 const email = `ada-${run}@tagaroa.test`;
+const nbAda = `nb-ada-${run}`;
 
 interface FakeUser {
   id: string;
@@ -33,7 +34,7 @@ const users: FakeUser[] = [
   {
     auto_groups: ["g-hand"],
     email,
-    id: "nb-ada",
+    id: nbAda,
     is_blocked: false,
     is_service_user: false,
     role: "user",
@@ -115,6 +116,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await client`delete from auth."user" where id = ${id("ada")}`;
+  await client`delete from netbird.account_link where netbird_user_id = ${nbAda}`;
   await client`delete from auth.organization where id in (${id("org")}, ${id("other")})`;
   await client.close();
   await netbird.stop();
@@ -132,10 +134,10 @@ test("a first pass links by email and sets the groups the tree calls for", async
   expect(ada().auto_groups.sort()).toEqual(["g-all", "g-eng", "g-hand"]);
   expect(await repository.links()).toContainEqual({
     blocked: false,
-    netbirdUserId: "nb-ada",
+    netbirdUserId: nbAda,
     userId: id("ada"),
   });
-  expect(events).toContain("netbird.account.linked NetBird user nb-ada");
+  expect(events).toContain(`netbird.account.linked NetBird user ${nbAda}`);
   expect((await repository.status()).succeededAt).toBeInstanceOf(Date);
 });
 
@@ -164,4 +166,16 @@ test("an outage changes nothing and is shown as the last failure", async () => {
   // Back up: leaving the unit takes its group away, the subsidiary's stays.
   await sync.execute();
   expect(ada().auto_groups.sort()).toEqual(["g-all", "g-hand"]);
+});
+
+test("deleting the account blocks its NetBird user for good and strips managed groups", async () => {
+  await client`delete from auth."user" where id = ${id("ada")}`;
+  await sync.execute();
+
+  expect(ada()).toMatchObject({ auto_groups: ["g-hand"], is_blocked: true });
+  expect(await repository.links()).toContainEqual({
+    blocked: true,
+    netbirdUserId: nbAda,
+    userId: null,
+  });
 });

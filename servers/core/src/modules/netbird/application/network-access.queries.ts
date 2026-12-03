@@ -1,4 +1,8 @@
-import { Inject, Injectable } from "@nestjs/common";
+import {
+  Inject,
+  Injectable,
+  ServiceUnavailableException,
+} from "@nestjs/common";
 import type {
   NetworkAccessStatus,
   NetworkGroup,
@@ -15,6 +19,7 @@ import {
   NETWORK_ACCESS,
   type NetworkAccessRepository,
 } from "../domain/repositories/network-access.repository";
+import { NOT_CONFIGURED } from "./use-cases/assign-groups.use-case";
 
 /** What the admin console reads about network access. */
 @Injectable()
@@ -33,6 +38,8 @@ export class NetworkAccessQueries {
   }
 
   groups(): Promise<NetworkGroup[]> {
+    if (!this.directory.configured)
+      throw new ServiceUnavailableException(NOT_CONFIGURED);
     return this.directory.groups();
   }
 

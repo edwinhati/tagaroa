@@ -3,6 +3,7 @@ import {
   Inject,
   Injectable,
   NotFoundException,
+  ServiceUnavailableException,
 } from "@nestjs/common";
 
 import { conflictOnUniqueViolation } from "../../../../platform/database/unique-violation";
@@ -26,6 +27,7 @@ import {
 import { NETWORK_SYNC, type NetworkSync } from "../ports/network-sync.port";
 
 const FRESH = "Sign in again before changing network access.";
+export const NOT_CONFIGURED = "NetBird is not configured.";
 
 /**
  * A super-admin sets the NetBird groups a subsidiary or unit gives its members
@@ -59,6 +61,8 @@ export class AssignGroupsUseCase {
           ? "Unit not found in this subsidiary."
           : "Subsidiary not found.",
       );
+    if (!this.directory.configured)
+      throw new ServiceUnavailableException(NOT_CONFIGURED);
     const groups = new Map(
       (await this.directory.groups()).map((group) => [group.id, group.name]),
     );
