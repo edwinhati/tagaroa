@@ -16,11 +16,12 @@ module, described below.
 | `audit`          | `AuditTrail`. The only writer of `auth_audit_event`.                                                                                           |
 | `directory`      | The group as an admin sees it: positions, privileged access reviews, the dashboard and the personal-address read.                              |
 | `hr`             | Frappe HR records → accounts and units: joiners issued and placed, transfers moved, leavers offboarded.                                        |
+| `netbird`        | Subsidiaries and units → NetBird group membership, and suspension → a NetBird block (ADR 0006).                                                |
 | `notification`   | Wording, the queue, delivery, receipts and suppression, on three channels.                                                                     |
 
 ## Layers inside a module
 
-`access-control`, `directory`, `hr` and `notification` each hold the four directories below;
+`access-control`, `directory`, `hr`, `netbird` and `notification` each hold the four directories below;
 `audit` has no `presentation/`, because nothing reaches it over HTTP. The dependencies point
 one way only, inwards:
 
@@ -43,7 +44,7 @@ Three things about the shape are worth knowing before adding to it:
 
 - **A module exports tokens, not its classes.** `notification` exports
   `NOTIFICATION_SENDER`; `audit` exports `AUDIT_TRAIL`; `auth` exports `ACCOUNT_LIFECYCLE` and `ORG_STRUCTURE`;
-  `access-control` exports `ACCESS_CONTROL`. `directory` and `hr` export nothing. A caller depends on the interface,
+  `access-control` exports `ACCESS_CONTROL`. `directory`, `hr` and `netbird` export nothing. A caller depends on the interface,
   so the day a module becomes its own service an HTTP or queue client is bound to the same
   token and no caller changes. Reaching past a façade into another module's use cases,
   entities or tables is the thing this arrangement exists to prevent.
@@ -251,7 +252,7 @@ Every listing route answers with ADR-0002's **collection**: `data`, `meta` and `
 
 `schema.registry.ts` re-exports every module's Drizzle schema, and `drizzle.config.ts`
 points at it and lists each Postgres schema in `schemaFilter`: `access_control`, `auth`,
-`directory`, `hr`, `identity_operations` and `notification`. The Postgres schema name and the Nest module need not match: `audit` owns
+`directory`, `hr`, `identity_operations`, `netbird` and `notification`. The Postgres schema name and the Nest module need not match: `audit` owns
 `auth_audit_event`, which stays in the `directory` Postgres schema where it was created.
 
 `auth/operations.schema.ts` owns verified factor-recovery requests in the separate

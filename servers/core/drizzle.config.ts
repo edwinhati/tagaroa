@@ -13,6 +13,7 @@ export default defineConfig({
     "identity_operations",
     "directory",
     "hr",
+    "netbird",
     "notification",
   ],
 });

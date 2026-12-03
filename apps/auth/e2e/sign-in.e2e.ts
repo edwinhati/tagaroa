@@ -413,14 +413,16 @@ test(
 
     // Closed without saving them: setting up again would be refused, so the
     // codes must be there to replace.
+    // On a phone the closing sidebar is a dialog too, so name the one that matters.
+    const settings = page.locator("[data-account-settings]");
     await page.keyboard.press("Escape");
-    await expect(page.getByRole("dialog")).toBeHidden();
+    await expect(settings).toBeHidden();
     await openSecurity();
     await expect(
       page.getByRole("button", { name: "Recovery codes", exact: true }),
     ).toBeVisible();
     await page.keyboard.press("Escape");
-    await expect(page.getByRole("dialog")).toBeHidden();
+    await expect(settings).toBeHidden();
 
     // A refused sign-out leaves the session live: the door says so and offers
     // it again, instead of sending them back here as if nothing was asked.
