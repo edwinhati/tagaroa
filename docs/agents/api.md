@@ -104,6 +104,9 @@ async grantAssignment(
   yet) would look up its scope parameters first. A raw `@Query()` is not checked:
   `parseCollectionQuery` drops a NUL from its search and allowlists its filters, and the Meta
   webhook's `hub.*` values never reach Postgres.
+- JavaScript parses dates PostgreSQL refuses (year 0, or past 9999 in the form
+  `toISOString` gives it), and one that reaches a query is a 500. Parse a timestamp with
+  `timestampOf` (`requests/fields`), which takes years 1 to 9999 only.
 - Domain rules (a role cannot be assigned at that scope, a user is not a member) stay in the
   service. A schema checks shape; it does not replace those.
 - Keep Zod's key order meaningful: issues are reported in the order the keys are declared.

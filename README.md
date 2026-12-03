@@ -75,6 +75,9 @@ another program on one of those ports, such as a container tool, can end the run
 with `Timed out waiting 120000ms from config.webServer`: free that port and run it
 again. The suites use the same database as
 `test:integration`, and read the same `TEST_DATABASE_URL` and `POSTGRES_PORT`.
+They leave accounts and subsidiaries behind. Admin pages that read whole lists slow
+down as these pile up: with 7,000 accounts and 600 subsidiaries, three admin tests
+timed out on every run. If tests start to time out, drop and recreate the test database.
 
 `check:infra` only sees files git tracks: `git add` a new script or `*.test.sh` first,
 or it is skipped without a word.

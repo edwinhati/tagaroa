@@ -335,6 +335,12 @@ test("subsidiaries, teams, positions, scoped assignments and emergency access pe
     roleId: "system-domain-administrator",
     userId,
   };
+  // A date JavaScript reads and PostgreSQL has no text form for.
+  const farExpiry = await send("/api/access-control/assignments", "POST", {
+    ...input,
+    expiresAt: "+010000-01-01T00:00:00.000Z",
+  });
+  expect(farExpiry.status).toBe(400);
   const assignment = await send(
     "/api/access-control/assignments",
     "POST",

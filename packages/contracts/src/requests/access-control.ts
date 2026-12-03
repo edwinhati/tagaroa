@@ -12,6 +12,7 @@ import {
   evidenceText,
   objectBody,
   requiredText as required,
+  timestampOf,
 } from "@repo/contracts/requests/fields";
 import * as z from "zod";
 
@@ -21,14 +22,14 @@ const scope = z.enum(ACCESS_SCOPE_TYPES, {
 
 const EXPIRATION_MESSAGE = "Expiration must be an ISO date and time.";
 
-// Absent, null, or "" mean no expiry; anything else must parse as a date.
+// Absent, null, or "" mean no expiry; anything else must be a date Postgres holds.
 const expiration = z
   .unknown()
   .optional()
   .transform((value, ctx) => {
     if (value === null || value === undefined || value === "") return null;
-    const parsed = typeof value === "string" ? new Date(value) : undefined;
-    if (!parsed || Number.isNaN(parsed.getTime())) {
+    const parsed = timestampOf(value);
+    if (!parsed) {
       ctx.addIssue({ code: "custom", message: EXPIRATION_MESSAGE });
       return z.NEVER;
     }

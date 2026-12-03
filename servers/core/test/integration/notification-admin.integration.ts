@@ -41,7 +41,11 @@ test("template edits validate freshness and atomically reject concurrent overwri
     // JS reads millisecond precision; PostgreSQL defaults include microseconds.
     await client`update notification.template set updated_at = timestamp '2026-01-01 00:00:00.123456' where id = ${id}`;
     const path = `/api/notifications/templates/${id}`;
-    for (const expectedUpdatedAt of [undefined, "not-a-date"]) {
+    for (const expectedUpdatedAt of [
+      undefined,
+      "not-a-date",
+      "+010000-01-01T00:00:00.000Z",
+    ]) {
       const invalid = await request(path, {
         method: "PUT",
         headers: { cookie },

@@ -6,7 +6,7 @@ import { Progress, ProgressLabel } from "@repo/ui/components/progress";
 import { Skeleton } from "@repo/ui/components/skeleton";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, getRouteApi, Link } from "@tanstack/react-router";
-import { type ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 
 import { AccessReviewQueue } from "../../../components/access-review-queue";
 import {
@@ -19,7 +19,10 @@ import {
   PanelSkeleton,
   SurfaceSection,
 } from "../../../components/admin-surface";
-import { FactorRecoveryQueue } from "../../../components/identity-security-operations";
+import {
+  FactorRecoveryQueue,
+  RecoveryApproval,
+} from "../../../components/identity-security-operations";
 import { announce } from "../../../lib/api";
 import {
   type IdentityIssue,
@@ -27,6 +30,7 @@ import {
   reviewPrivilegedAccess,
 } from "../../../lib/directory";
 import { type VisibleAttentionKind } from "../../../lib/identity-operations";
+import { type RecoveryRequest } from "../../../lib/people";
 
 const isTeamGap = (
   issue: IdentityIssue,
@@ -43,6 +47,7 @@ function Reviews() {
   const canReview = mayRun(session?.user?.role, "review");
   const dashboard = useQuery(dashboardQueryOptions);
   const queryClient = useQueryClient();
+  const [approving, setApproving] = useState<RecoveryRequest | null>(null);
   const confirm = useMutation({
     mutationFn: reviewPrivilegedAccess,
     onError: announce.failed,
@@ -152,7 +157,7 @@ function Reviews() {
             canReview={canReview}
           />
 
-          <FactorRecoveryQueue />
+          <FactorRecoveryQueue onApprove={setApproving} />
 
           <ReviewIssues
             framed={false}
@@ -161,6 +166,12 @@ function Reviews() {
           />
         </div>
       )}
+      {approving ? (
+        <RecoveryApproval
+          request={approving}
+          onClose={() => setApproving(null)}
+        />
+      ) : null}
     </Page>
   );
 }
