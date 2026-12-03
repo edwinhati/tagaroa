@@ -11,9 +11,12 @@ import { type QueryClient, queryOptions } from "@tanstack/react-query";
 import { coreMutationDocument, coreReadDocument } from "./api";
 
 /** Network access (ADR 0006): NetBird groups given by subsidiaries and units. */
+export const NETWORK_QUERY_KEY = ["admin", "netbird"] as const;
 
 export const networkStatusQueryOptions = queryOptions({
-  queryKey: ["admin", "netbird", "status"],
+  queryKey: [...NETWORK_QUERY_KEY, "status"],
+  // A pass runs every minute; so does this read, so a stalled sync shows up.
+  refetchInterval: 60_000,
   queryFn: () =>
     coreReadDocument<Wire<NetworkAccessStatus>>(
       "/api/netbird/status",
@@ -22,7 +25,7 @@ export const networkStatusQueryOptions = queryOptions({
 });
 
 export const networkGroupsQueryOptions = queryOptions({
-  queryKey: ["admin", "netbird", "groups"],
+  queryKey: [...NETWORK_QUERY_KEY, "groups"],
   queryFn: () =>
     coreReadDocument<NetworkGroup[]>(
       "/api/netbird/groups",
@@ -31,7 +34,7 @@ export const networkGroupsQueryOptions = queryOptions({
 });
 
 export const networkAssignmentsQueryOptions = queryOptions({
-  queryKey: ["admin", "netbird", "assignments"],
+  queryKey: [...NETWORK_QUERY_KEY, "assignments"],
   queryFn: () =>
     coreReadDocument<NetworkGroupAssignment[]>(
       "/api/netbird/assignments",
@@ -41,7 +44,7 @@ export const networkAssignmentsQueryOptions = queryOptions({
 
 export const personNetworkAccessQueryOptions = (userId: string) =>
   queryOptions({
-    queryKey: ["admin", "netbird", "people", userId],
+    queryKey: [...NETWORK_QUERY_KEY, "people", userId],
     queryFn: () =>
       coreReadDocument<PersonNetworkAccess>(
         `/api/netbird/people/${encodeURIComponent(userId)}`,
@@ -67,10 +70,10 @@ export const assignNetworkGroups = (body: AssignGroupsBody) =>
   coreMutationDocument(
     "/api/netbird/assignments",
     "PUT",
-    body satisfies AssignGroupsBody,
+    body,
     "Could not change network access.",
   );
 
 /** Assignments, people's access and the last pass all change after a save. */
 export const refreshNetworkAccess = (queryClient: QueryClient) =>
-  queryClient.invalidateQueries({ queryKey: ["admin", "netbird"] });
+  queryClient.invalidateQueries({ queryKey: NETWORK_QUERY_KEY });
