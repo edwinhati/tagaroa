@@ -580,6 +580,38 @@ const impersonate = async (userId: string): Promise<string> => {
   return impersonationCookie(impersonated);
 };
 
+test("an impersonated session cannot leave a subsidiary or change one", async () => {
+  const targetId = await sessionUserId(await adminCookie("user", false));
+  const organizationId = `org-${crypto.randomUUID()}`;
+  const sql = app.get<Database>(DATABASE).$client;
+  await sql`
+    insert into auth.organization (id, name, slug, created_at)
+    values (${organizationId}, 'Impersonation', ${organizationId}, now())`;
+  await sql`
+    insert into auth.member (id, user_id, organization_id, role, created_at)
+    values (${crypto.randomUUID()}, ${targetId}, ${organizationId}, 'member', now())`;
+  const cookie = await impersonate(targetId);
+
+  // Leaving needs no admin role, so only the impersonation itself stops it.
+  for (const [path, body] of [
+    ["leave", { organizationId }],
+    ["update", { data: { name: "Renamed" }, organizationId }],
+  ] as const) {
+    const response = await request(`/api/auth/organization/${path}`, {
+      method: "POST",
+      headers: { cookie },
+      body: JSON.stringify(body),
+    });
+    expect([path, response.status]).toEqual([path, 403]);
+    expect((await response.json()).code).toBe("IMPERSONATED_SESSION");
+  }
+  expect(
+    await sql`
+      select 1 from auth.member
+      where organization_id = ${organizationId} and user_id = ${targetId}`,
+  ).toHaveLength(1);
+});
+
 test("an impersonated session can sign in as someone else", async () => {
   const employee = await issueAccount("issued-password-12");
   const targetId = await sessionUserId(await adminCookie("user", false));
@@ -985,4 +1017,44 @@ test("a lapsed timed suspension allows an access review, and suspending again re
   const [assignment] =
     await sql`select revoked_at from access_control.access_assignment where id = ${assignmentId}`;
   expect(assignment.revoked_at).not.toBeNull();
+});
+
+// Postgres refuses a NUL in text, so each of these answered 500 before.
+test("a NUL is a 400 on core's own routes and on Better Auth's", async () => {
+  const cookie = await adminCookie("super-admin");
+  const employee = await issueAccount("QaNulPassword123!");
+  const userId = await userIdOf(employee.email);
+  const send = (method: string, path: string, body?: unknown) =>
+    request(path, {
+      method,
+      headers: { cookie },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    });
+  for (const [method, path, body] of [
+    [
+      "POST",
+      "/api/auth-management/subsidiaries",
+      { name: "A\0b", slug: "nul" },
+    ],
+    [
+      "POST",
+      `/api/auth-management/users/${userId}/offboard`,
+      { reason: "Case QA-100 \0 reviewed" },
+    ],
+    ["GET", "/api/directory/users/%00/personal-email"],
+    ["GET", "/api/access-control/me?organizationId=a%00b"],
+    ["POST", "/api/auth/update-user", { name: "A\0b" }],
+    [
+      "POST",
+      "/api/auth/reset-password",
+      { newPassword: "QaNulPassword123!", token: "\0" },
+    ],
+    ["GET", "/api/auth/oauth2/authorize?client_id=%00&response_type=code"],
+  ] as const) {
+    const response = await send(method, path, body);
+    expect([path, response.status]).toEqual([path, 400]);
+  }
+  const [kept] = await app.get<Database>(DATABASE).$client`
+    select banned from auth."user" where id = ${userId}`;
+  expect(kept.banned).not.toBe(true);
 });

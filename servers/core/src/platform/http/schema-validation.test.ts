@@ -6,6 +6,7 @@ import {
   Controller,
   Get,
   Module,
+  Param,
   Post,
   Query,
   type INestApplication,
@@ -13,7 +14,7 @@ import {
 import { APP_PIPE, NestFactory } from "@nestjs/core";
 import * as z from "zod";
 
-import { parseWith, schemaValidation } from "./schema-validation";
+import { carriesNul, parseWith, schemaValidation } from "./schema-validation";
 
 const person = z.object({
   name: z.string({ error: "Name is required." }).min(1, "Name is required."),
@@ -28,6 +29,15 @@ const rejection = async (pending: Promise<unknown>) => {
   }
   throw new Error("Expected a rejection");
 };
+
+test("a NUL is found at any depth, and escaped text is not one", () => {
+  const depth = 100_000;
+  expect(
+    carriesNul(JSON.parse(`${"[".repeat(depth)}"\\u0000"${"]".repeat(depth)}`)),
+  ).toBe(true);
+  for (const value of ["\\u0000", "", 0, null, undefined, { a: ["b"] }])
+    expect(carriesNul(value)).toBe(false);
+});
 
 describe("parseWith", () => {
   test("returns the parsed value", async () => {
@@ -82,6 +92,11 @@ class PeopleController {
     return { data: Object.keys(body) };
   }
 
+  @Get(":id")
+  one(@Param("id") id: string) {
+    return { data: id };
+  }
+
   @Get()
   find(
     @Query({ schema: z.object({ limit: z.coerce.number().int() }) })
@@ -134,6 +149,22 @@ describe("schemaValidation over HTTP", () => {
       message: "Name is required.",
       statusCode: 400,
     });
+  });
+
+  // Postgres refuses a NUL, so one that got through would answer 500.
+  test("a NUL in a body, a key, a query or a route parameter is a 400", async () => {
+    for (const response of [
+      await post("", JSON.stringify({ age: 3, name: "a\0b" })),
+      await post("/loose", JSON.stringify({ nested: [{ "a\0": 1 }] })),
+      await fetch(`${url}?limit=%00`),
+      await fetch(`${url}/a%00b`),
+    ]) {
+      expect(response.status).toBe(400);
+      expect(await response.json()).toMatchObject({
+        message: "Text cannot contain a null character.",
+      });
+    }
+    expect((await fetch(`${url}/a%20b`)).status).toBe(200);
   });
 
   test("a valid body reaches the handler parsed", async () => {

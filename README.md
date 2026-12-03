@@ -65,6 +65,8 @@ after the other because both change the same seeded operator. With no
 those and firefox, one job per browser, and skips a suite the change cannot reach
 (`scripts/ci/qa-scope.sh`).
 `docs/agents/bun-playwright-testing.md` covers the browser setup.
+The exploration suites are separate and never run in CI: `bun run test:exploration`
+needs no model, `bun run explore` needs a local one (`docs/qa/exploration.md`).
 
 Both suites start their own servers on fixed ports: core on 18080, the door on
 13001, the workspace on 13002, admin on 13003 and engineering on 13010

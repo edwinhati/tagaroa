@@ -366,6 +366,19 @@ test("a transfer moves the person from where HR last placed them", async () => {
   });
 });
 
+test("someone HR takes out of a department stays in the subsidiary, in no unit", async () => {
+  const { moves, sync } = world();
+  await sync.execute(placed, today);
+
+  await sync.execute({ ...placed, department: null }, today);
+
+  expect(moves.at(-1)).toEqual({
+    from: { organizationId: "org-cloud", teamId: "unit-platform" },
+    to: { organizationId: "org-cloud", teamId: null },
+    userId: "user-1",
+  });
+});
+
 test("an unchanged placement is not applied again", async () => {
   const { moves, sync } = world();
   await sync.execute(placed, today);
