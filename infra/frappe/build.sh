@@ -61,11 +61,12 @@ printf '%s\n' "$GIT_TOKEN" | docker run --rm -i --entrypoint grep "tagaroa-frapp
   -rIlF --exclude-dir=node_modules --exclude-dir=env -f /dev/stdin /home/frappe/frappe-bench >&2 || scan=$?
 # Only 1 means grep read everything and found nothing.
 if [ "$scan" -ne 1 ]; then
-  docker image rm "tagaroa-frappe:$tag" >/dev/null || true
+  removed="removed tagaroa-frappe:$tag"
+  docker image rm "tagaroa-frappe:$tag" >/dev/null || removed="could not remove tagaroa-frappe:$tag, so delete it by hand"
   if [ "$scan" -eq 0 ]; then
-    echo "The token is in the files above; removed tagaroa-frappe:$tag. Revoke the token." >&2
+    echo "The token is in the files above; $removed. Revoke the token." >&2
   else
-    echo "Could not check the whole image for the token (status $scan); removed tagaroa-frappe:$tag. If files are listed above, the token is in them: revoke it." >&2
+    echo "Could not check the whole image for the token (status $scan); $removed. If files are listed above, the token is in them: revoke it." >&2
   fi
   exit 1
 fi

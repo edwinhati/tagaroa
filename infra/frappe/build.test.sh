@@ -48,13 +48,17 @@ for scan in 0 2 125; do
   check [ "$status" = 1 ]
   check grep -qxF 'docker image rm tagaroa-frappe:1.0' "$TRACE"
   check [ "$(grep -c '^Built' "$tmp/out")" = 0 ]
+  check grep -q '; removed tagaroa-frappe:1.0' "$tmp/out"
 done
 check grep -q 'Could not check the whole image for the token (status 125)' "$tmp/out"
 build 0
 check grep -q 'Revoke the token' "$tmp/out"
 
-# An image that cannot be removed is still reported, and still fails.
-FAIL_REMOVE=1 build 2
-check [ "$status" = 1 ]
-check grep -q 'Could not check the whole image' "$tmp/out"
+# An image that cannot be removed still fails, and is never reported as removed.
+for scan in 0 2; do
+  FAIL_REMOVE=1 build "$scan"
+  check [ "$status" = 1 ]
+  check grep -q 'could not remove tagaroa-frappe:1.0' "$tmp/out"
+  check [ "$(grep -c '; removed' "$tmp/out")" = 0 ]
+done
 echo "PASS: build"
