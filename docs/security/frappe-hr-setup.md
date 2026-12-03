@@ -63,7 +63,9 @@ HTTPS. Email delivery (`RESEND_*` and the notification worker) must be live: an 
 issued from HR has a temporary password nobody else ever sees, so an onboarding email that
 is not sent leaves an administrator to reissue it.
 
-On start the service reconciles every employee once, then hourly.
+On start the service reconciles every employee once, then hourly. A pass reads the whole
+list, then reads an employee again before issuing, offboarding or moving them, so the API
+user needs to read single Employee records as well as the list.
 
 ## 4. Companies and departments
 

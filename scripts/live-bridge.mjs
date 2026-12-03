@@ -361,6 +361,9 @@ function startTerminal(label) {
     return;
   }
   spawnSync(tmux, ["set-option", "-t", exact(name), "status", "off"]);
+  // The session outlives its agent: `paneState` then reads that it exited, and
+  // the next action starts it again in the same pane.
+  spawnSync(tmux, ["set-option", "-t", exact(name), "remain-on-exit", "on"]);
   const child = spawn(
     ttyd,
     [

@@ -93,7 +93,8 @@ Three things about the shape are worth knowing before adding to it:
   relieving date of one who has left, and which subsidiary and unit an active one is in. A privileged account is never adopted or offboarded by
   the sync; a super-admin handles it by hand. Frappe reaches the service through a signed
   webhook (`POST /api/hr/webhooks/frappe`) and a periodic reconciler catches what a webhook
-  missed. Inert until the four `FRAPPE_*` settings are set. See ADR 0004 and ADR 0005.
+  missed. The reconciler lists every record first, so one that would change anything is read
+  again on its turn: HR may have corrected it since. Inert until the four `FRAPPE_*` settings are set. See ADR 0004 and ADR 0005.
 - **Employee link** (`hr.employee_account`) — which account belongs to which HR record, by
   Frappe's employee id rather than by address. One record, one account, both ways. It also
   holds where HR last placed them, which is all a transfer leaves.
@@ -163,7 +164,8 @@ Three things about the shape are worth knowing before adding to it:
   are excluded and remain at their signature boundary.
 - **Audit trail** (`AuditTrail`) — who did what to whose access. It has a module of its own
   because it has three writers, `auth`, `access-control` and `directory`, and none should
-  hold another's table. Callers hand over the fact; the id and the timestamp are the trail's.
+  hold another's table. Callers hand over the fact; the id and the timestamp are the trail's. A person who leaves a
+  subsidiary is recorded as losing it (`user.subsidiary.removed`), as someone removed is.
 - **Wording** — a `notification.template` row. Versioned and published rather than edited in
   place, so correcting a typo never rewrites what someone already received. Only a draft is
   edited, discarded or published; publishing retires the live version in the same transaction.

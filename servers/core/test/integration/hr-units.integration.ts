@@ -74,6 +74,8 @@ const frappe = Bun.serve({
     const path = new URL(request.url).pathname;
     if (path === "/api/resource/Employee")
       return Response.json({ data: listed ? [employee] : [] });
+    if (path === `/api/resource/Employee/${employee.name}/`)
+      return Response.json({ data: employee });
     if (path === "/api/resource/Department")
       return Response.json({ data: departments });
     return new Response(null, { status: 404 });
