@@ -37,15 +37,18 @@ import {
 import { type Directory } from "../lib/directory";
 import { type Person, refreshPeople } from "../lib/people";
 import { Mark, Nothing, PANEL } from "./admin-surface";
+import { NetworkGroupsPicker, useNetworkConfigured } from "./network-access";
 
 export function TeamList({
   canManage,
+  canManageNetwork,
   directory,
   organizationId,
   people,
   subsidiaryMemberIds,
 }: {
   canManage: boolean;
+  canManageNetwork: boolean;
   directory?: Directory;
   organizationId: string;
   people: Person[];
@@ -70,6 +73,7 @@ export function TeamList({
       {teams.map((team) => (
         <TeamRow
           canManage={canManage}
+          canManageNetwork={canManageNetwork}
           key={team.id}
           memberIds={team.memberIds}
           name={team.name}
@@ -85,6 +89,7 @@ export function TeamList({
 
 function TeamRow({
   canManage,
+  canManageNetwork,
   memberIds,
   name,
   organizationId,
@@ -93,6 +98,7 @@ function TeamRow({
   teamId,
 }: {
   canManage: boolean;
+  canManageNetwork: boolean;
   memberIds: string[];
   name: string;
   organizationId: string;
@@ -103,6 +109,7 @@ function TeamRow({
   const queryClient = useQueryClient();
   const [adding, setAdding] = useState("");
   const bindings = useQuery(teamDomainBindingsQueryOptions);
+  const networkConfigured = useNetworkConfigured();
   const domainSlug =
     bindings.data?.find((binding) => binding.teamId === teamId)?.domainSlug ??
     null;
@@ -228,6 +235,18 @@ function TeamRow({
           />
         )}
       </header>
+
+      {networkConfigured ? (
+        <div className="gap-3 px-4 py-2.5 flex flex-wrap items-center justify-between border-b border-border text-[12px] text-muted-foreground">
+          <span>NetBird groups, also for every unit below</span>
+          <NetworkGroupsPicker
+            canManage={canManageNetwork}
+            name={name}
+            organizationId={organizationId}
+            teamId={teamId}
+          />
+        </div>
+      ) : null}
 
       {roster.length > 0 ? (
         <ul className="divide-y divide-border">
