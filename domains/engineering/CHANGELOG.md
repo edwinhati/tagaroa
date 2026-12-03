@@ -1,5 +1,17 @@
 # @domains/engineering
 
+## 0.1.5
+
+### Patch Changes
+
+- dc8e2c5: ISSUE-314: With no connection, saving a display name or removing a passkey now fails at once and says so. Before, it waited without a word and could not be canceled.
+- 3211a5d: ISSUE-310: A timed suspension that has run out no longer counts as a suspension: the person can be offboarded, by HR or by hand, recover their factors and be reviewed. Suspending them again revokes the access granted since. The theme switch works when the browser blocks storage.
+- 6b27ed8: ISSUE-309: Subsidiaries lets a super-admin choose NetBird groups for a subsidiary and for each unit, shows when NetBird last synced, and warns when the sync is failing or has stalled. A person's Access tab shows which NetBird groups reach them and why. Until core has its NetBird settings, unit rows stay hidden and the rest says the sync is off.
+- 7e30f7a: ISSUE-309: The NetBird sync links every NetBird user with a person's verified email to their account, not only when exactly one has it. NetBird keeps a separate user for each way someone signs in (a NetBird password, or their Tagaroa account), so people with both were never linked; now a suspension blocks all of them. Core's read of a person's network access lists all their linked NetBird users, and each audited NetBird change names the NetBird user it changed.
+- 9b43cc1: ISSUE-309: NetBird groups can be assigned to a subsidiary or unit, and core keeps every linked person's NetBird groups and block in step with their memberships, suspension and deletion (ADR 0006). Off until `NETBIRD_URL` and `NETBIRD_API_TOKEN` are set. The activity log names the new events; the other apps only rebuild with the shared contracts.
+- b3d9c26: ISSUE-311: Adding a passkey with no connection now says so, instead of showing the browser's own error text.
+- e7fdf57: ISSUE-307: Account settings shows two-factor as set up as soon as the code is verified. Before, closing the recovery codes unsaved left "Set up", which was then refused until the page was reloaded. A sign-out that fails now says so and offers it again, instead of going back to the app as if nothing had been asked.
+
 ## 0.1.4
 
 ### Patch Changes
