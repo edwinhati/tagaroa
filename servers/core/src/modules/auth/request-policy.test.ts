@@ -18,6 +18,8 @@ test("reads a bearer header exactly as Better Auth's bearer plugin does", () => 
   expect(bearerToken("Bearer abc.sig")).toBe("abc.sig");
   expect(bearerToken("bearer   abc.sig  ")).toBe("abc.sig");
   expect(bearerToken("Bearer abc.s%2Bg%3D")).toBe("abc.s+g=");
+  // A stray % is not an escape: the token is read as written, not a 500.
+  expect(bearerToken("Bearer abc.s%g")).toBe("abc.s%g");
   // The dot is looked for before decoding, as the plugin does.
   expect(bearerToken("Bearer abc%2Esig")).toBe("");
   // Spellings the plugin ignores leave the cookie's session in charge.

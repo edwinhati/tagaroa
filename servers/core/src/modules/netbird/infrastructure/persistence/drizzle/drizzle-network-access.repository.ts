@@ -137,18 +137,25 @@ export class DrizzleNetworkAccessRepository implements NetworkAccessRepository {
         .select({ teamId: teamMember.teamId, userId: teamMember.userId })
         .from(teamMember),
     ]);
-    return people.map((person) => ({
-      email: person.email,
-      emailVerified: person.emailVerified,
-      id: person.id,
-      organizationIds: memberships
-        .filter((row) => row.userId === person.id)
-        .map((row) => row.organizationId),
-      suspended: isSuspended(person),
-      teamIds: units
-        .filter((row) => row.userId === person.id)
-        .map((row) => row.teamId),
-    }));
+    // One pass over the memberships: the sync job reads everyone each minute, and
+    // scanning them again for each person grows with the square of the company.
+    const read = new Map<string, Person>(
+      people.map((person) => [
+        person.id,
+        {
+          email: person.email,
+          emailVerified: person.emailVerified,
+          id: person.id,
+          organizationIds: [],
+          suspended: isSuspended(person),
+          teamIds: [],
+        },
+      ]),
+    );
+    for (const row of memberships)
+      read.get(row.userId)?.organizationIds.push(row.organizationId);
+    for (const row of units) read.get(row.userId)?.teamIds.push(row.teamId);
+    return [...read.values()];
   }
 
   async parents(): Promise<Map<string, string | null>> {

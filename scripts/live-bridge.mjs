@@ -589,18 +589,20 @@ async function command(parts, cwd, signal, mirror = false) {
     let head = "";
     let stdout = "";
     let stderr = "";
-    const take = (data) => {
-      const text = data.toString();
+    // A character can arrive split over two chunks; this joins it again.
+    child.stdout.setEncoding("utf8");
+    child.stderr.setEncoding("utf8");
+    child.stdout.on("data", (text) => {
       if (mirror) appendOutput(text);
-      return text;
-    };
-    child.stdout.on("data", (data) => {
-      const text = take(data);
       if (head.length < 4096) head += text;
-      stdout = (stdout + text).slice(-64_000);
+      stdout += text;
+      // Only an agent's chatter is cut: what Live prints is parsed as JSON, and
+      // an event has no size limit.
+      if (mirror) stdout = stdout.slice(-64_000);
     });
-    child.stderr.on("data", (data) => {
-      stderr = (stderr + take(data)).slice(-16_000);
+    child.stderr.on("data", (text) => {
+      if (mirror) appendOutput(text);
+      stderr = (stderr + text).slice(-16_000);
     });
     child.on("error", reject);
     child.on("close", (code) => resolvePromise({ code, head, stdout, stderr }));

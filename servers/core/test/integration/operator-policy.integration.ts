@@ -966,6 +966,41 @@ test("direct organization writes need an identity administrator with MFA", async
   expect(stored.name).toBe("Direct writes");
 });
 
+test("nobody is given a role above member straight through Better Auth's add-member", async () => {
+  const cookie = await adminCookie("super-admin");
+  const send = (path: string, body: unknown) =>
+    request(path, {
+      method: "POST",
+      headers: { cookie },
+      body: JSON.stringify(body),
+    });
+  const created = await send("/api/auth-management/subsidiaries", {
+    name: "Direct members",
+    slug: `members-${crypto.randomUUID()}`,
+  });
+  expect(created.status).toBe(201);
+  const organizationId = (await created.json()).data.id;
+  const userId = await userIdOf(
+    (await issueAccount("QaDirectMember123!")).email,
+  );
+  // Better Auth serves add-member to the server alone. Were an upgrade to serve
+  // it over HTTP, a role above member must still be refused.
+  for (const role of ["owner", "admin", ["member", "owner"], undefined])
+    expect(
+      (
+        await send("/api/auth/organization/add-member", {
+          organizationId,
+          role,
+          userId,
+        })
+      ).status,
+      String(role),
+    ).toBeOneOf([403, 404]);
+  const rows = await app.get<Database>(DATABASE)
+    .$client`select id from auth.member where organization_id = ${organizationId} and user_id = ${userId}`;
+  expect(rows).toHaveLength(0);
+});
+
 test("a lapsed timed suspension allows an access review, and suspending again revokes new grants", async () => {
   const cookie = await adminCookie("super-admin");
   const reviewer = await adminCookie("access-reviewer");

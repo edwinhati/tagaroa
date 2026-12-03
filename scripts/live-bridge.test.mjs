@@ -245,6 +245,87 @@ if (existsSync(next)) {
   }
 });
 
+test("an event longer than the output the bridge keeps is handed over whole, as is one whose characters arrive split", async () => {
+  const root = mkdtempSync(join(tmpdir(), "live-bridge-long-"));
+  const app = join(root, "apps/demo");
+  const bin = join(root, "bin");
+  const live = join(root, ".agents/skills/impeccable/scripts");
+  const next = join(root, "next");
+  for (const directory of [
+    join(root, "scripts"),
+    join(app, ".impeccable/live"),
+    bin,
+    live,
+  ])
+    mkdirSync(directory, { recursive: true });
+  copyFileSync(
+    join(scripts, "live-bridge.mjs"),
+    join(root, "scripts/live-bridge.mjs"),
+  );
+  writeFileSync(
+    join(app, "package.json"),
+    JSON.stringify({ scripts: { dev: "node ../../scripts/with-live.mjs" } }),
+  );
+  writeFileSync(
+    join(app, ".impeccable/live/server.json"),
+    JSON.stringify({ pid: process.pid }),
+  );
+  // A freehand annotation: Live puts no limit on its stroke points. The é is
+  // written one byte at a time, so it arrives in two chunks.
+  writeFileSync(
+    join(live, "live-poll.mjs"),
+    `import { existsSync, readFileSync, rmSync } from "node:fs";
+const next = ${JSON.stringify(next)};
+for (let i = 0; i < 20 && !existsSync(next); i += 1)
+  await new Promise((done) => setTimeout(done, 50));
+if (existsSync(next)) {
+  const event = readFileSync(next);
+  rmSync(next);
+  const cut = event.indexOf(0xc3) + 1;
+  process.stdout.write(event.subarray(0, cut));
+  await new Promise((done) => setTimeout(done, 200));
+  process.stdout.write(event.subarray(cut));
+} else console.log(JSON.stringify({ type: "timeout" }));
+`,
+  );
+  writeFileSync(
+    join(live, "live-status.mjs"),
+    `console.log(JSON.stringify({ liveServer: { pendingEvents: [] } }));\n`,
+  );
+  writeFileSync(join(bin, "claude"), `#!${process.execPath}\n`);
+  chmodSync(join(bin, "claude"), 0o755);
+
+  const { child, listening } = startBridge(
+    join(root, "scripts/live-bridge.mjs"),
+    { IMPECCABLE_BRIDGE_TTYD: "0", PATH: `${bin}:${process.env.PATH}` },
+  );
+  try {
+    const base = await listening;
+    await fetch(`${base}/api/connect`, {
+      method: "POST",
+      body: JSON.stringify({ app: "apps/demo", agent: "claude" }),
+    });
+    const points = Array.from({ length: 4500 }, (_, i) => [i + 0.5, i + 0.25]);
+    const event = { type: "accept", id: "é", strokes: [{ points }] };
+    assert.ok(JSON.stringify(event).length > 64_000);
+    writeFileSync(next, JSON.stringify(event));
+    let history = [];
+    for (let i = 0; i < 100; i += 1) {
+      const { state } = await (await fetch(`${base}/api/status`)).json();
+      history = state.history.map((item) => item.message);
+      if (history.some((message) => message.startsWith("Finished"))) break;
+      await wait(50);
+    }
+    assert.ok(
+      history.includes("Finished accept é"),
+      `history: ${history.join(" | ")}`,
+    );
+  } finally {
+    await stop(child);
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test("a terminal that dies during an action fails it and keeps the connection", async () => {
   const root = mkdtempSync(join(tmpdir(), "live-bridge-lost-"));
   const app = join(root, "apps/demo");
