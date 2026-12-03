@@ -58,7 +58,7 @@ class SchemaValidationPipe extends StandardSchemaValidationPipe {
     value: T,
     metadata: ArgumentMetadata,
   ): Promise<T> {
-    // A raw `@Query()` is a collection's, which drops a NUL from its search.
+    // A raw `@Query()` never reaches Postgres with a NUL (docs/agents/api.md).
     if (
       (metadata.schema || metadata.type === "param") &&
       metadata.type !== "custom" &&
@@ -72,8 +72,8 @@ class SchemaValidationPipe extends StandardSchemaValidationPipe {
 /**
  * Nest's own pipe for `@Body({ schema })`, `@Query({ schema })` and
  * `@Param(name, { schema })`, with this service's 400. Bound once as
- * `APP_PIPE` in `AppModule`: a parameter that declares no schema passes
- * through untouched, and one that does is never reached unparsed. It also
+ * `APP_PIPE` in `AppModule`: a parameter that declares no schema is not
+ * parsed, and one that does is never reached unparsed. It also
  * strips `__proto__`, `prototype` and `constructor` keys before parsing, and
  * refuses a NUL in any route parameter or parsed value.
  *

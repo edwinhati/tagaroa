@@ -1053,6 +1053,10 @@ test("a NUL is a 400 on core's own routes and on Better Auth's", async () => {
   ] as const) {
     const response = await send(method, path, body);
     expect([path, response.status]).toEqual([path, 400]);
+    // Any other 400 would not show that the NUL was what got refused.
+    expect((await response.json()).message).toBe(
+      "Text cannot contain a null character.",
+    );
   }
   const [kept] = await app.get<Database>(DATABASE).$client`
     select banned from auth."user" where id = ${userId}`;
