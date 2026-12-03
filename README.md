@@ -103,7 +103,16 @@ Run it from `servers/core`: the root script goes through Turborepo, which passes
 `TEST_DATABASE_URL` on but drops `POSTGRES_PORT`. Create `tagaroa_test` (owned
 by `tagaroa`) in that container once beforehand. Keep `POSTGRES_PORT` set on
 every later `docker compose up` too, or compose recreates the container on 5432,
-where it cannot start beside the machine's Postgres.
+where it cannot start beside the machine's Postgres. The browser suites run
+`docker compose up` as well, so set both variables for them too:
+
+```sh
+POSTGRES_PORT=55450 \
+TEST_DATABASE_URL=postgresql://tagaroa:tagaroa@127.0.0.1:55450/tagaroa_test \
+bun run test:e2e -- --project=chromium
+```
+
+Unlike `test:integration`, the root `test:e2e` passes both on.
 
 To run one file, give its path with a leading `./`:
 `bun test ./test/integration/notification-admin.integration.ts` (with the same

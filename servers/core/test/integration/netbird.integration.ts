@@ -49,6 +49,7 @@ const users: FakeUser[] = [
   },
 ];
 let down = false;
+let refuseUpdates = false;
 const netbird = Bun.serve({
   port: 0,
   async fetch(request) {
@@ -67,6 +68,7 @@ const netbird = Bun.serve({
       return Response.json(users.filter((u) => !u.is_service_user));
     const user = users.find((u) => path === `/api/users/${u.id}`);
     if (user && request.method === "PUT") {
+      if (refuseUpdates) return new Response(null, { status: 503 });
       const body = (await request.json()) as Partial<FakeUser>;
       Object.assign(user, {
         auto_groups: body.auto_groups,
@@ -150,6 +152,24 @@ test("suspension blocks, and restoring unblocks", async () => {
   await client`update auth."user" set banned = false where id = ${id("ada")}`;
   await sync.execute();
   expect(ada().is_blocked).toBe(false);
+});
+
+test("an unblock NetBird refused is tried again, and a hand block after it stays", async () => {
+  await client`update auth."user" set banned = true where id = ${id("ada")}`;
+  await sync.execute();
+  await client`update auth."user" set banned = false where id = ${id("ada")}`;
+  refuseUpdates = true;
+  await expect(sync.execute()).rejects.toThrow("refused to update 1 user");
+  refuseUpdates = false;
+  expect(ada().is_blocked).toBe(true);
+
+  await sync.execute();
+  expect(ada().is_blocked).toBe(false);
+
+  ada().is_blocked = true;
+  await sync.execute();
+  expect(ada().is_blocked).toBe(true);
+  ada().is_blocked = false;
 });
 
 test("a timed suspension that ran out does not block", async () => {

@@ -39,12 +39,18 @@ const SAME_SIGN_IN_MS = 10_000;
 
 /**
  * Who did something nobody signed in to do. A null actor is either a system of
- * record acting — which always names itself in the detail — or an operator
- * whose account was since deleted, which the foreign key also nulls.
+ * record acting — which always names itself in the detail — or a job whose
+ * events no one else records, or an operator whose account was since deleted,
+ * which the foreign key also nulls.
  */
 const SYSTEM_ACTORS = ["Frappe HR"] as const;
+const SYSTEM_EVENTS = new Map([
+  ["netbird.account.linked", "NetBird sync"],
+  ["netbird.user.updated", "NetBird sync"],
+]);
 
-const unattributed = (detail: string | null): string =>
+const unattributed = ({ detail, type }: TrailEntry): string =>
+  SYSTEM_EVENTS.get(type) ??
   SYSTEM_ACTORS.find((system) => detail?.includes(system)) ??
   "Deleted operator";
 
@@ -83,9 +89,7 @@ export const timeline = (
   };
 
   return events.map((event) => ({
-    actor:
-      (event.actorId && emailOf.get(event.actorId)) ??
-      unattributed(event.detail),
+    actor: (event.actorId && emailOf.get(event.actorId)) ?? unattributed(event),
     at: event.createdAt,
     detail: event.detail ?? signInAddress(event),
     id: event.id,
