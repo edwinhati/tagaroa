@@ -1,4 +1,8 @@
-import { canManageTarget, roleCan } from "@repo/contracts/identity";
+import {
+  canManageTarget,
+  isSuspended,
+  roleCan,
+} from "@repo/contracts/identity";
 import { authClient } from "@repo/shell/auth-client";
 import { WORKSPACE_URL } from "@repo/shell/urls";
 import {
@@ -106,7 +110,7 @@ export function usePersonAdmin(person: Person) {
   // privileged account. Reviewers are read-only; helpdesk can reset a standard
   // account and revoke its sessions, but cannot edit or suspend it.
   const targetIsManageable = canManageTarget(role, person.role);
-  const suspended = Boolean(person.banned);
+  const suspended = isSuspended(person);
   const canSuspend =
     roleCan(role, "user", "ban") && targetIsManageable && !isSelf;
   const allowed: Record<PersonAction, boolean> = {

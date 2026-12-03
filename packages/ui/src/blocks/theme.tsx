@@ -1,7 +1,6 @@
 import { Button } from "@repo/ui/components/button";
 import {
   createContext,
-  useCallback,
   useContext,
   useEffect,
   useMemo,
@@ -42,7 +41,11 @@ export function useTheme(): ThemeContextValue {
   return context;
 }
 
+/** A choice storage refused to keep. It holds for this page. */
+let unsaved: Theme | null = null;
+
 function readStored(): Theme {
+  if (unsaved) return unsaved;
   try {
     const stored = localStorage.getItem(THEME_STORAGE_KEY);
     return stored === "light" || stored === "dark" ? stored : "system";
@@ -87,7 +90,7 @@ export function subscribe(listener: () => void) {
   };
 }
 
-function snapshot(): string {
+export function snapshot(): string {
   const stored = readStored();
   if (stored !== "system") return `${stored} ${stored}`;
   return window.matchMedia(DARK_QUERY).matches ? "system dark" : "system light";
@@ -116,25 +119,27 @@ function applyClass(resolved: Resolved) {
   requestAnimationFrame(() => freeze.remove());
 }
 
+export function setTheme(next: Theme) {
+  try {
+    if (next === "system") localStorage.removeItem(THEME_STORAGE_KEY);
+    else localStorage.setItem(THEME_STORAGE_KEY, next);
+    unsaved = null;
+  } catch {
+    // A blocked storage API is not a reason to refuse the theme change.
+    unsaved = next;
+  }
+  emit();
+}
+
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const state = useSyncExternalStore(subscribe, snapshot, serverSnapshot);
   const [theme, resolved] = state.split(" ") as [Theme, Resolved];
 
   useEffect(() => applyClass(resolved), [resolved]);
 
-  const setTheme = useCallback((next: Theme) => {
-    try {
-      if (next === "system") localStorage.removeItem(THEME_STORAGE_KEY);
-      else localStorage.setItem(THEME_STORAGE_KEY, next);
-    } catch {
-      // A blocked storage API is not a reason to refuse the theme change.
-    }
-    emit();
-  }, []);
-
   const value = useMemo(
     () => ({ theme, resolved, setTheme }),
-    [theme, resolved, setTheme],
+    [theme, resolved],
   );
 
   return <ThemeContext value={value}>{children}</ThemeContext>;

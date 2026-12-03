@@ -11,6 +11,7 @@ import {
   canManageTarget,
   type FactorRecoveryRequest,
   isSuperAdmin,
+  isSuspended,
   mayRun,
 } from "@repo/contracts/identity";
 import {
@@ -170,7 +171,7 @@ export class IdentityOperationsService {
         .where(eq(user.id, userId))
         .for("update");
       if (!target) throw new NotFoundException("Person not found.");
-      if (target.banned)
+      if (isSuspended(target))
         throw new ConflictException(
           "Restore the account through the suspension process before factor recovery.",
         );

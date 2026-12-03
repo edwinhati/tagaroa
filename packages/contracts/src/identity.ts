@@ -196,6 +196,23 @@ export const roleLabel = (id: string): string =>
 export const primaryRoleLabel = (column: string | null | undefined): string =>
   roleLabel(primaryRole(column));
 
+/**
+ * Whether an account is kept out right now. Better Auth leaves `banned` true
+ * after a timed ban lapses and clears it only at the next sign-in, so the column
+ * alone calls someone suspended who can sign in.
+ */
+export const isSuspended = (
+  account: {
+    banned?: boolean | null;
+    banExpires?: Date | string | null;
+  },
+  now: Date = new Date(),
+): boolean =>
+  account.banned === true &&
+  !(
+    account.banExpires && new Date(account.banExpires).getTime() < now.getTime()
+  );
+
 /** Only a super-admin may act on another privileged account. */
 export const canManageTarget = (
   actorRole: string | null | undefined,

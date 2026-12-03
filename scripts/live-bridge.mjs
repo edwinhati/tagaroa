@@ -662,10 +662,14 @@ function enqueue(connection, task) {
   const run = (connection.tail ?? Promise.resolve()).then(async () => {
     if (!connection.stop) await task();
   });
-  connection.tail = run.then(
-    () => {},
-    () => {},
-  );
+  // Cleared once nothing is left to wait for, so `tail` says whether a new
+  // event really queues.
+  const tail = run
+    .catch(() => {})
+    .then(() => {
+      if (connection.tail === tail) connection.tail = null;
+    });
+  connection.tail = tail;
   return run;
 }
 

@@ -8,6 +8,7 @@ export const daysBefore = (days: number): Date =>
 
 export const person = (overrides: Partial<PersonProps> = {}): Person =>
   Person.restore({
+    banExpires: null,
     banned: false,
     createdAt: NOW,
     email: "ada@example.com",

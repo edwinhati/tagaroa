@@ -31,7 +31,7 @@ The Development workflow (Build → Test, plus Migrations, which refuses an edit
 
 ## Frontend apps
 
-Every app under `apps/` runs its dev server through the shared wrapper, so
+Every front end under `apps/` and `domains/` runs its dev server through the shared wrapper, so
 impeccable live is attached in plain `bun dev`:
 
 ```json
@@ -68,7 +68,8 @@ connection, even one that fails before `ttyd` is listening. It outlives the agen
 running in it, so an exited agent can be reported and started again. Name its tmux session
 exactly (`exact()`, `=<name>:`): a bare `-t` falls back to any session whose name
 starts the same, which is another bridge's. Its tests that need `ttyd`
-and `tmux` skip without them.
+and `tmux` skip without them, and fail in a sandbox that blocks tmux's socket: run
+those outside it.
 
 UI implementation routes through skills: `animate` for new motion,
 `fixing-motion-performance` for janky motion, `better-accessibility` for keyboard, focus and

@@ -6,6 +6,7 @@ import {
   hasAnyRole,
   isPrivilegedRole,
   isSuperAdmin,
+  isSuspended,
   mayRun,
   primaryRole,
   primaryRoleLabel,
@@ -64,6 +65,21 @@ test("requires break-glass authority to act on privileged accounts", () => {
   expect(canManageTarget("admin", "helpdesk")).toBe(false);
   expect(canManageTarget("super-admin", "admin")).toBe(true);
   expect(canManageTarget("super-admin", "super-admin")).toBe(true);
+});
+
+test("a timed ban keeps someone out only until it lapses", () => {
+  const now = new Date("2026-03-12T09:30:00.000Z");
+  const at = (ms: number) => new Date(now.getTime() + ms);
+  expect(isSuspended({ banned: null }, now)).toBe(false);
+  expect(isSuspended({ banExpires: at(1000), banned: false }, now)).toBe(false);
+  expect(isSuspended({ banExpires: null, banned: true }, now)).toBe(true);
+  expect(isSuspended({ banExpires: at(1), banned: true }, now)).toBe(true);
+  // Better Auth lets them back in once the date is past, not on it.
+  expect(isSuspended({ banExpires: now, banned: true }, now)).toBe(true);
+  expect(isSuspended({ banExpires: at(-1), banned: true }, now)).toBe(false);
+  expect(
+    isSuspended({ banExpires: at(-1).toISOString(), banned: true }, now),
+  ).toBe(false);
 });
 
 test("shows the most senior role a person holds", () => {
