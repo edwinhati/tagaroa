@@ -57,7 +57,9 @@ export class NetworkAccessQueries {
       this.repository.parents(),
     ]);
     const person = people.find((candidate) => candidate.id === userId);
-    const link = links.find((candidate) => candidate.userId === userId);
+    const personLinks = links.filter(
+      (candidate) => candidate.userId === userId,
+    );
     // A unit's group reaches someone in a unit below it: name that unit, the why.
     const through = (teamId: string | null) =>
       teamId === null || person?.teamIds.includes(teamId)
@@ -66,14 +68,14 @@ export class NetworkAccessQueries {
             lineage(own, parents).includes(teamId),
           ) ?? null);
     return {
-      blockedByTagaroa: link?.blocked ?? false,
+      blockedByTagaroa: personLinks.some((link) => link.blocked),
       grants: person
         ? grantsFor(person, assignments, parents).map((grant) => ({
             ...grant,
             throughTeamId: through(grant.teamId),
           }))
         : [],
-      netbirdUserId: link?.netbirdUserId ?? null,
+      netbirdUserIds: personLinks.map((link) => link.netbirdUserId),
     };
   }
 }

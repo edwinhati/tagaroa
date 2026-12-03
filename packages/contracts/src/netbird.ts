@@ -30,9 +30,12 @@ export interface NetworkGrant extends NetworkGroupAssignment {
   throughTeamId: string | null;
 }
 
-/** One person's network access: their NetBird user, if linked, and the assignments that reach them. */
+/**
+ * One person's network access: their linked NetBird users (one per way they sign in to
+ * NetBird, none until they first do) and the assignments that reach them.
+ */
 export interface PersonNetworkAccess {
-  netbirdUserId: string | null;
+  netbirdUserIds: string[];
   blockedByTagaroa: boolean;
   grants: NetworkGrant[];
 }

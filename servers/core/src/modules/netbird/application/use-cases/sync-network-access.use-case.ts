@@ -93,7 +93,7 @@ export class SyncNetworkAccessUseCase {
       } catch (error) {
         refused += 1;
         this.logger.warn(
-          `${userId}: ${error instanceof Error ? error.message : String(error)}`,
+          `NetBird user ${before.id} (${userId ?? "deleted account"}): ${error instanceof Error ? error.message : String(error)}`,
         );
         continue;
       }
@@ -113,7 +113,8 @@ export class SyncNetworkAccessUseCase {
       await this.audit.record({
         actorId: null,
         detail: [
-          ...(userId === null ? [`NetBird user ${before.id}:`] : []),
+          // A person may have several NetBird users: always say which one.
+          `NetBird user ${before.id}:`,
           ...added.map((id) => `+${name.get(id) ?? id} (via ${via(id)})`),
           ...removed.map(
             (id) =>

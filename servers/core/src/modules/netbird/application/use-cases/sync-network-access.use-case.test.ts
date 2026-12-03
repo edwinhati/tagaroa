@@ -95,7 +95,7 @@ describe("SyncNetworkAccessUseCase", () => {
       [
         {
           actorId: null,
-          detail: "blocked (suspended)",
+          detail: "NetBird user nb-ada: blocked (suspended)",
           targetUserId: "ada",
           type: "netbird.user.updated",
         },

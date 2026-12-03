@@ -161,12 +161,22 @@ describe("planNetworkAccess", () => {
     expect(
       plan({ links: [], people: [person({ emailVerified: false })] }),
     ).toEqual({ changes: [], links: [] });
-    expect(
-      plan({
-        links: [],
-        users: [netbird(), netbird({ id: "nb2", email: "ADA@acme.example" })],
-      }).links,
-    ).toEqual([]);
+  });
+
+  test("links and governs every NetBird user with the person's email", () => {
+    const both = plan({
+      links: [],
+      people: [person({ suspended: true })],
+      users: [netbird(), netbird({ id: "nb2", email: "ADA@acme.example" })],
+    });
+    expect(both.links).toEqual([
+      { ...linked, blocked: true },
+      { ...linked, blocked: true, netbirdUserId: "nb2" },
+    ]);
+    expect(both.changes.map((change) => change.after.blocked)).toEqual([
+      true,
+      true,
+    ]);
   });
 
   test("a stored link wins over a changed email", () => {
