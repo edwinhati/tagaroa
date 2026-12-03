@@ -43,6 +43,7 @@ const netbird = (over: Partial<NetworkUser> = {}): NetworkUser => ({
 });
 const linked: AccountLink = {
   blocked: false,
+  granted: ["g-all", "g-eng", "g-platform"],
   netbirdUserId: "nb1",
   userId: "u1",
 };
@@ -115,6 +116,39 @@ describe("planNetworkAccess", () => {
     expect(links).toEqual([]);
   });
 
+  test("takes away a group it gave once nothing assigns it, and forgets it after", () => {
+    const unassigned = { assignments: assignments.slice(0, 1) };
+    const held = plan({
+      ...unassigned,
+      users: [netbird({ groups: ["g-all", "g-eng", "g-hand", "g-platform"] })],
+    });
+    expect(held.changes[0]!.after.groups.sort()).toEqual(["g-all", "g-hand"]);
+    // Kept until NetBird no longer has it, so a refused update is tried again.
+    expect(held.links).toEqual([]);
+
+    const gone = plan({
+      ...unassigned,
+      users: [netbird({ groups: ["g-all", "g-hand"] })],
+    });
+    expect(gone.changes).toEqual([]);
+    expect(gone.links).toEqual([{ ...linked, granted: ["g-all"] }]);
+
+    // Added by hand afterwards, it is nobody's but the hand's.
+    expect(
+      plan({
+        ...unassigned,
+        links: [{ ...linked, granted: ["g-all"] }],
+        users: [netbird({ groups: ["g-all", "g-eng"] })],
+      }),
+    ).toEqual({ changes: [], links: [] });
+  });
+
+  test("records what it gave before sending it", () => {
+    expect(
+      plan({ links: [{ ...linked, granted: [] }] }).links[0]!.granted.sort(),
+    ).toEqual(["g-all", "g-eng", "g-platform"]);
+  });
+
   test("skips a group deleted in NetBird", () => {
     const { changes } = plan({
       groups: groups.filter((g) => g.id !== "g-eng"),
@@ -173,7 +207,7 @@ describe("planNetworkAccess", () => {
   });
 
   test("a deleted account's NetBird user is blocked, stripped and never relinked", () => {
-    const deleted = { ...linked, userId: null };
+    const deleted = { ...linked, granted: ["g-all"], userId: null };
     const { changes, links } = plan({
       links: [deleted],
       users: [netbird({ groups: ["g-all", "g-hand"] })],
@@ -187,7 +221,7 @@ describe("planNetworkAccess", () => {
     // The same email on a new account does not take over that NetBird user.
     expect(
       plan({ links: [deleted], people: [person({ id: "u2" })] }).links,
-    ).toEqual([{ ...deleted, blocked: true }]);
+    ).toEqual([{ ...deleted, blocked: true, granted: [] }]);
   });
 
   test("NetBird's owner is never changed", () => {

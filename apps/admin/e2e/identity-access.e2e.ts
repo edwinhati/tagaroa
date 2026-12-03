@@ -775,6 +775,54 @@ test("remaining identity role and position workflows persist through reload", as
   expect(browserErrors).toEqual([]);
 });
 
+test("a position whose manager left the subsidiary can still be saved", async ({
+  page,
+}) => {
+  const sql = new SQL(databaseUrl);
+  const id = `qa-position-${crypto.randomUUID()}`;
+  const [original] =
+    await sql`select id, role from auth."user" where email = ${operator.email}`;
+  try {
+    await sql`update auth."user" set role = 'super-admin' where email = ${operator.email}`;
+    await sql`insert into auth.organization (id, name, slug, created_at) values (${id}, 'QA position', ${id}, now())`;
+    await sql`insert into auth."user" (id, name, email, email_verified, created_at, updated_at) values (${id}, 'QA position person', ${`${id}@tagaroa.test`}, true, now(), now())`;
+    await sql`insert into auth.member (id, user_id, organization_id, role, created_at) values (${id}, ${id}, ${id}, 'member', now())`;
+    // The operator is the recorded manager, and not a member of the subsidiary.
+    await sql`insert into directory.person_position (id, user_id, organization_id, scope_key, title, manager_user_id) values (${id}, ${id}, ${id}, ${id}, 'QA planner', ${original.id})`;
+
+    const position = page.getByRole("dialog", { name: "Position & reporting" });
+    const edit = async () => {
+      await page.goto(`/identity-access/people/${id}`);
+      await page
+        .getByRole("listitem")
+        .filter({ hasText: "QA planner" })
+        .getByRole("button", { name: "Edit", exact: true })
+        .click();
+    };
+    await edit();
+    await expect(position.getByLabel(/^Reports to/)).toHaveValue("");
+    await position
+      .getByLabel("Title", { exact: true })
+      .fill("QA planner, lead");
+    await position.getByRole("button", { name: "Save position" }).click();
+    await expect(position).toHaveCount(0);
+    expect(
+      (
+        await sql`select title, manager_user_id from directory.person_position where id = ${id}`
+      )[0],
+    ).toEqual({ title: "QA planner, lead", manager_user_id: null });
+
+    await sql`delete from auth.member where id = ${id}`;
+    await edit();
+    await expect(position.getByLabel("Scope")).toHaveValue(id);
+  } finally {
+    await sql`delete from auth."user" where id = ${id}`;
+    await sql`delete from auth.organization where id = ${id}`;
+    await sql`update auth."user" set role = ${original.role} where email = ${operator.email}`;
+    await sql.close();
+  }
+});
+
 test("remaining emergency access is visible and can be ended from another tab", async ({
   page,
   context,

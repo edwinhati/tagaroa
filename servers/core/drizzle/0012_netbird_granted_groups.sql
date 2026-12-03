@@ -1,0 +1,1 @@
+ALTER TABLE "netbird"."account_link" ADD COLUMN "granted" text[] DEFAULT '{}' NOT NULL;
