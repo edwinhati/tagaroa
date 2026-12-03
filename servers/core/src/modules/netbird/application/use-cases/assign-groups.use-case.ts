@@ -5,6 +5,7 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 
+import { conflictOnUniqueViolation } from "../../../../platform/database/unique-violation";
 import {
   AUDIT_TRAIL,
   type AuditTrail,
@@ -65,10 +66,14 @@ export class AssignGroupsUseCase {
     if (unknown.length > 0)
       throw new BadRequestException("Choose groups that exist in NetBird.");
 
-    await this.repository.replaceAssignments(
-      input.organizationId,
-      input.teamId,
-      input.groupIds,
+    await conflictOnUniqueViolation(
+      () =>
+        this.repository.replaceAssignments(
+          input.organizationId,
+          input.teamId,
+          input.groupIds,
+        ),
+      "Network access changed at the same time. Try again.",
     );
     await this.audit.record({
       actorId: actor.id,

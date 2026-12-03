@@ -8,7 +8,7 @@ export interface GroupAssignment {
 }
 
 /** A Tagaroa account and where it sits. */
-export interface Member {
+export interface Person {
   id: string;
   email: string;
   emailVerified: boolean;
@@ -17,17 +17,24 @@ export interface Member {
   teamIds: string[];
 }
 
-/** Which NetBird user an account is, and whether Tagaroa blocked them. */
+/**
+ * Which NetBird user an account is, and whether Tagaroa blocked them. `userId` is null
+ * once the account is deleted: the link stays, so that NetBird user is blocked, keeps
+ * no managed group and is never linked to another account.
+ */
 export interface AccountLink {
-  userId: string;
+  userId: string | null;
   netbirdUserId: string;
   blocked: boolean;
 }
 
 export interface Change {
-  userId: string;
+  /** Null for a deleted account. */
+  userId: string | null;
   before: NetworkUser;
   after: NetworkUser;
+  /** The assignments that give the person each of their managed groups: the why. */
+  grants: GroupAssignment[];
 }
 
 export interface Plan {
@@ -49,23 +56,22 @@ const lineage = (teamId: string, parents: Map<string, string | null>) => {
   return seen;
 };
 
-/** The groups a member's memberships call for (ADR 0006): reaching down, never up. */
-export const wantedGroups = (
-  member: Member,
+/**
+ * The assignments a person's memberships reach (ADR 0006): their subsidiaries' and
+ * their units', and those of every unit above their units. Never a unit below.
+ */
+export const grantsFor = (
+  person: Person,
   assignments: GroupAssignment[],
   parents: Map<string, string | null>,
-): Set<string> => {
+): GroupAssignment[] => {
   const reach = new Set(
-    member.teamIds.flatMap((teamId) => lineage(teamId, parents)),
+    person.teamIds.flatMap((teamId) => lineage(teamId, parents)),
   );
-  return new Set(
-    assignments
-      .filter((assignment) =>
-        assignment.teamId === null
-          ? member.organizationIds.includes(assignment.organizationId)
-          : reach.has(assignment.teamId),
-      )
-      .map((assignment) => assignment.groupId),
+  return assignments.filter((assignment) =>
+    assignment.teamId === null
+      ? person.organizationIds.includes(assignment.organizationId)
+      : reach.has(assignment.teamId),
   );
 };
 
@@ -74,14 +80,16 @@ const sameGroups = (a: string[], b: string[]) =>
 
 /**
  * What one pass changes in NetBird. Only managed groups (those assigned anywhere) are
- * set; every other group a user has is kept. A suspended member is blocked, and
- * unblocked once restored only if Tagaroa was the one that blocked them.
+ * set; every other group a user has is kept. A suspended person is blocked, and
+ * unblocked once restored only if Tagaroa was the one that blocked them. A deleted
+ * account's NetBird user is blocked for good and loses its managed groups. NetBird's
+ * owner is never changed: NetBird refuses to block it.
  */
 export const planNetworkAccess = (input: {
   assignments: GroupAssignment[];
   groups: NetworkGroup[];
   links: AccountLink[];
-  members: Member[];
+  people: Person[];
   parents: Map<string, string | null>;
   users: NetworkUser[];
 }): Plan => {
@@ -89,30 +97,30 @@ export const planNetworkAccess = (input: {
   // A group deleted in NetBird is skipped, or NetBird would refuse the whole update.
   const assignments = input.assignments.filter((a) => existing.has(a.groupId));
   const managed = new Set(assignments.map((a) => a.groupId));
-  const members = new Map(input.members.map((m) => [m.id, m]));
+  const people = new Map(input.people.map((p) => [p.id, p]));
   const users = new Map(input.users.map((u) => [u.id, u]));
 
   // First sight of a NetBird user: link it by verified email, and only when exactly
   // one NetBird user and one unlinked account share that email.
   const linkedUsers = new Set(input.links.map((link) => link.netbirdUserId));
-  const linkedMembers = new Set(input.links.map((link) => link.userId));
+  const linkedPeople = new Set(input.links.map((link) => link.userId));
   const byEmail = new Map<string, NetworkUser[]>();
   for (const user of input.users) {
     const email = user.email?.toLowerCase();
     if (email) byEmail.set(email, [...(byEmail.get(email) ?? []), user]);
   }
   const fresh: AccountLink[] = [];
-  for (const member of input.members) {
-    const matches = byEmail.get(member.email.toLowerCase()) ?? [];
+  for (const person of input.people) {
+    const matches = byEmail.get(person.email.toLowerCase()) ?? [];
     const user = matches[0];
     if (
       matches.length === 1 &&
       user &&
-      member.emailVerified &&
-      !linkedMembers.has(member.id) &&
+      person.emailVerified &&
+      !linkedPeople.has(person.id) &&
       !linkedUsers.has(user.id)
     )
-      fresh.push({ blocked: false, netbirdUserId: user.id, userId: member.id });
+      fresh.push({ blocked: false, netbirdUserId: user.id, userId: person.id });
   }
 
   const links: AccountLink[] = [];
@@ -122,18 +130,20 @@ export const planNetworkAccess = (input: {
     ...fresh.map((link) => ({ isNew: true, link })),
   ];
   for (const { isNew, link } of all) {
-    const member = members.get(link.userId);
     const before = users.get(link.netbirdUserId);
-    if (!member || !before) continue;
+    if (!before || before.role === "owner") continue;
+    const person = link.userId === null ? undefined : people.get(link.userId);
+    // A link always has its account, unless the account was deleted (`userId` null).
+    if (link.userId !== null && !person) continue;
 
-    const wanted = wantedGroups(member, assignments, input.parents);
+    const grants = person ? grantsFor(person, assignments, input.parents) : [];
     const groups = [
       ...before.groups.filter((id) => !managed.has(id)),
-      ...wanted,
+      ...new Set(grants.map((grant) => grant.groupId)),
     ];
     let blocked = before.blocked;
     let blockedByUs = link.blocked;
-    if (member.suspended) {
+    if (!person || person.suspended) {
       blockedByUs ||= !before.blocked;
       blocked = true;
     } else if (link.blocked) {
@@ -147,7 +157,8 @@ export const planNetworkAccess = (input: {
       changes.push({
         after: { ...before, blocked, groups },
         before,
-        userId: member.id,
+        grants,
+        userId: link.userId,
       });
   }
   return { changes, links };

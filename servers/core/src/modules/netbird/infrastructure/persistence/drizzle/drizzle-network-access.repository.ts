@@ -17,7 +17,7 @@ import {
 import type {
   AccountLink,
   GroupAssignment,
-  Member,
+  Person,
 } from "../../../domain/network-access";
 import type {
   NetworkAccessRepository,
@@ -103,11 +103,11 @@ export class DrizzleNetworkAccessRepository implements NetworkAccessRepository {
         .values(link)
         .onConflictDoUpdate({
           set: { blocked: link.blocked },
-          target: accountLink.userId,
+          target: accountLink.netbirdUserId,
         });
   }
 
-  async members(): Promise<Member[]> {
+  async people(): Promise<Person[]> {
     const [people, memberships, units] = await Promise.all([
       this.database
         .select({

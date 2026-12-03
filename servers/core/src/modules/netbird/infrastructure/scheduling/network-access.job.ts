@@ -33,8 +33,9 @@ export class NetworkAccessJob extends IntervalJob implements NetworkSync {
     super();
   }
 
+  /** After the pass under way, if any: that one may have read the old assignments. */
   now(): void {
-    void this.tick();
+    void this.idle().then(() => this.tick());
   }
 
   protected schedule() {

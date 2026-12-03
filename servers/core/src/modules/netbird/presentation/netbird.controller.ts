@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Put } from "@nestjs/common";
+import { Body, Controller, Get, Param, Put } from "@nestjs/common";
 import { IDENTITY_OPERATIONS } from "@repo/contracts/identity";
 import {
   assignGroupsBody,
@@ -34,6 +34,12 @@ export class NetBirdController {
   @Roles([...IDENTITY_OPERATIONS.operate])
   async assignments() {
     return { data: await this.queries.assignments() };
+  }
+
+  @Get("people/:userId")
+  @Roles([...IDENTITY_OPERATIONS.operate])
+  async person(@Param("userId") userId: string) {
+    return { data: await this.queries.person(userId) };
   }
 
   @Put("assignments")

@@ -1,4 +1,4 @@
-import type { AccountLink, GroupAssignment, Member } from "../network-access";
+import type { AccountLink, GroupAssignment, Person } from "../network-access";
 
 export const NETWORK_ACCESS = Symbol("NETWORK_ACCESS");
 
@@ -20,7 +20,7 @@ export interface NetworkAccessRepository {
   scopeExists(organizationId: string, teamId: string | null): Promise<boolean>;
   links(): Promise<AccountLink[]>;
   saveLinks(links: AccountLink[]): Promise<void>;
-  members(): Promise<Member[]>;
+  people(): Promise<Person[]>;
   /** Every unit's parent, or null at the top. */
   parents(): Promise<Map<string, string | null>>;
   status(): Promise<SyncStatus>;

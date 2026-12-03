@@ -1,5 +1,12 @@
 import { Inject, Injectable } from "@nestjs/common";
+import type {
+  NetworkAccessStatus,
+  NetworkGroup,
+  NetworkGroupAssignment,
+  PersonNetworkAccess,
+} from "@repo/contracts/netbird";
 
+import { grantsFor } from "../domain/network-access";
 import {
   NETWORK_DIRECTORY,
   type NetworkDirectory,
@@ -18,18 +25,36 @@ export class NetworkAccessQueries {
     private readonly repository: NetworkAccessRepository,
   ) {}
 
-  async status() {
+  async status(): Promise<NetworkAccessStatus> {
     return {
       configured: this.directory.configured,
       ...(await this.repository.status()),
     };
   }
 
-  groups() {
+  groups(): Promise<NetworkGroup[]> {
     return this.directory.groups();
   }
 
-  assignments() {
+  assignments(): Promise<NetworkGroupAssignment[]> {
     return this.repository.assignments();
+  }
+
+  /** Which assignments reach this person and why, from Tagaroa's side alone. */
+  async person(userId: string): Promise<PersonNetworkAccess> {
+    // ponytail: reads everyone to find one person; a per-person query if this gets hot.
+    const [assignments, links, people, parents] = await Promise.all([
+      this.repository.assignments(),
+      this.repository.links(),
+      this.repository.people(),
+      this.repository.parents(),
+    ]);
+    const person = people.find((candidate) => candidate.id === userId);
+    const link = links.find((candidate) => candidate.userId === userId);
+    return {
+      blockedByTagaroa: link?.blocked ?? false,
+      grants: person ? grantsFor(person, assignments, parents) : [],
+      netbirdUserId: link?.netbirdUserId ?? null,
+    };
   }
 }

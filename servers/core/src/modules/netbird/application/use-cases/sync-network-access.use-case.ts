@@ -58,34 +58,36 @@ export class SyncNetworkAccessUseCase {
       this.directory.groups(),
       this.directory.users(),
     ]);
-    const [assignments, links, members, parents] = await Promise.all([
+    const [assignments, links, people, parents] = await Promise.all([
       this.repository.assignments(),
       this.repository.links(),
-      this.repository.members(),
+      this.repository.people(),
       this.repository.parents(),
     ]);
     const plan = planNetworkAccess({
       assignments,
       groups,
       links,
-      members,
       parents,
+      people,
       users,
     });
 
     await this.repository.saveLinks(plan.links);
-    const known = new Set(links.map((link) => link.userId));
-    for (const link of plan.links.filter((link) => !known.has(link.userId)))
+    const known = new Set(links.map((link) => link.netbirdUserId));
+    for (const link of plan.links.filter(
+      (link) => !known.has(link.netbirdUserId),
+    ))
       await this.audit.record({
         actorId: null,
         detail: `NetBird user ${link.netbirdUserId}`,
-        targetUserId: link.userId,
+        targetUserId: link.userId ?? undefined,
         type: "netbird.account.linked",
       });
 
     const name = new Map(groups.map((group) => [group.id, group.name]));
     let refused = 0;
-    for (const { after, before, userId } of plan.changes) {
+    for (const { after, before, grants, userId } of plan.changes) {
       try {
         await this.directory.update(after);
       } catch (error) {
@@ -97,16 +99,31 @@ export class SyncNetworkAccessUseCase {
       }
       const added = after.groups.filter((id) => !before.groups.includes(id));
       const removed = before.groups.filter((id) => !after.groups.includes(id));
+      // The why: which subsidiary or unit gives each added group.
+      const via = (id: string) =>
+        grants
+          .filter((grant) => grant.groupId === id)
+          .map((grant) =>
+            grant.teamId
+              ? `unit ${grant.teamId}`
+              : `subsidiary ${grant.organizationId}`,
+          )
+          .join(", ");
+      const why = userId === null ? "account deleted" : "suspended";
       await this.audit.record({
         actorId: null,
         detail: [
-          ...added.map((id) => `+${name.get(id) ?? id}`),
-          ...removed.map((id) => `-${name.get(id) ?? id}`),
+          ...(userId === null ? [`NetBird user ${before.id}:`] : []),
+          ...added.map((id) => `+${name.get(id) ?? id} (via ${via(id)})`),
+          ...removed.map(
+            (id) =>
+              `-${name.get(id) ?? id} (${userId === null ? why : "no longer reached"})`,
+          ),
           ...(after.blocked === before.blocked
             ? []
-            : [after.blocked ? "blocked" : "unblocked"]),
+            : [after.blocked ? `blocked (${why})` : "unblocked (restored)"]),
         ].join(" "),
-        targetUserId: userId,
+        targetUserId: userId ?? undefined,
         type: "netbird.user.updated",
       });
     }
