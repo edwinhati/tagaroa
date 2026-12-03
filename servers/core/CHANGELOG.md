@@ -8,6 +8,7 @@
 - ea9df6e: ISSUE-317: Resetting a password still shows the new password when the person's personal address cannot be read, and the activity filter finds an event by the action it shows.
 - 4fa2307: ISSUE-319: A message the provider accepted is no longer recorded as undeliverable when saving that fails. A request to `/api/auth-management` that does not declare its length is no longer refused.
 - f3a0f4c: ISSUE-320: The NetBird sync stays quick as the company grows: it no longer searches every membership again for each person.
+- b6b033f: ISSUE-322: Three limits now hold past 100 rows: the three-session cap, "End other sessions", and leaving a subsidiary's units. An operator's "Active sessions" list shows live sessions only.
 
 ## 0.4.0
 
