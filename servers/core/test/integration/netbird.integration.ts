@@ -21,6 +21,8 @@ const run = crypto.randomUUID().slice(0, 8);
 const id = (name: string) => `${name}-${run}`;
 const email = `ada-${run}@tagaroa.test`;
 const nbAda = `nb-ada-${run}`;
+// Ada also signs in to NetBird with a NetBird password: a second user, same email.
+const nbAdaLocal = `nb-ada-local-${run}`;
 
 interface FakeUser {
   id: string;
@@ -35,6 +37,14 @@ const users: FakeUser[] = [
     auto_groups: ["g-hand"],
     email,
     id: nbAda,
+    is_blocked: false,
+    is_service_user: false,
+    role: "user",
+  },
+  {
+    auto_groups: [],
+    email,
+    id: nbAdaLocal,
     is_blocked: false,
     is_service_user: false,
     role: "user",
@@ -83,6 +93,7 @@ let repository: DrizzleNetworkAccessRepository;
 let sync: SyncNetworkAccessUseCase;
 const events: string[] = [];
 const ada = () => users[0]!;
+const adaLocal = () => users[1]!;
 
 beforeAll(async () => {
   await prepareTestDatabase();
@@ -116,7 +127,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await client`delete from auth."user" where id = ${id("ada")}`;
-  await client`delete from netbird.account_link where netbird_user_id = ${nbAda}`;
+  await client`delete from netbird.account_link where netbird_user_id in (${nbAda}, ${nbAdaLocal})`;
   await client`delete from auth.organization where id in (${id("org")}, ${id("other")})`;
   await client.close();
   await netbird.stop();
@@ -138,6 +149,13 @@ test("a first pass links by email and sets the groups the tree calls for", async
     userId: id("ada"),
   });
   expect(events).toContain(`netbird.account.linked NetBird user ${nbAda}`);
+  // Two NetBird users, one account: both are linked and both get the groups.
+  expect(await repository.links()).toContainEqual({
+    blocked: false,
+    netbirdUserId: nbAdaLocal,
+    userId: id("ada"),
+  });
+  expect(adaLocal().auto_groups.sort()).toEqual(["g-all", "g-eng"]);
   expect((await repository.status()).succeededAt).toBeInstanceOf(Date);
 });
 
@@ -145,10 +163,12 @@ test("suspension blocks, and restoring unblocks", async () => {
   await client`update auth."user" set banned = true where id = ${id("ada")}`;
   await sync.execute();
   expect(ada().is_blocked).toBe(true);
+  expect(adaLocal().is_blocked).toBe(true);
 
   await client`update auth."user" set banned = false where id = ${id("ada")}`;
   await sync.execute();
   expect(ada().is_blocked).toBe(false);
+  expect(adaLocal().is_blocked).toBe(false);
 });
 
 test("an outage changes nothing and is shown as the last failure", async () => {
@@ -173,6 +193,7 @@ test("deleting the account blocks its NetBird user for good and strips managed g
   await sync.execute();
 
   expect(ada()).toMatchObject({ auto_groups: ["g-hand"], is_blocked: true });
+  expect(adaLocal()).toMatchObject({ auto_groups: [], is_blocked: true });
   expect(await repository.links()).toContainEqual({
     blocked: true,
     netbirdUserId: nbAda,
