@@ -8,7 +8,7 @@ behind all three. A Bun + Turborepo monorepo.
 
 | Workspace                                             | What it is                                                                                                            | Local port               |
 | ----------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- | ------------------------ |
-| `servers/core`                                        | NestJS on Bun under `/api`: Better Auth, access control, directory, audit, HR sync, notifications                     | 8080                     |
+| `servers/core`                                        | NestJS on Bun under `/api`: Better Auth, access control, directory, audit, HR sync, NetBird sync, notifications       | 8080                     |
 | `apps/auth`                                           | The door: sign-in, second factor, temporary-password change, re-authentication. Accounts are issued, never registered | 3001                     |
 | `apps/workspace`                                      | The shell, and the microfrontends proxy's default application                                                         | 3000 (proxy), 3002 (app) |
 | `apps/admin`                                          | The back office: people, identity safety, subsidiaries, business access, notifications                                | 3003                     |

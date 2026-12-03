@@ -88,8 +88,8 @@ finish the setup wizard.
 
 ## Connecting to Tagaroa
 
-1. **Access.** Add the site to the private ingress and NetBird the way
-   [Artifact Keeper](../oci/artifact-keeper/README.md#access) is: a Pangolin resource on site
+1. **Access.** Add the site to the private ingress and NetBird the way Artifact Keeper is
+   (its notes left this repo with `infra/oci`, in ISSUE-140): a Pangolin resource on site
    "PVE Home" on the "Private ingress only" policy, pointing at `${HTTP_BIND}:${HTTP_PORT}`, an
    address from `add-private-app.py`, a NetBird resource and a DNS zone for `SITE`. The core
    service on the OCI VM calls `FRAPPE_URL` too, so that path must let it through.

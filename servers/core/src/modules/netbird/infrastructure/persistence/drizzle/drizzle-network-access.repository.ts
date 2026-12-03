@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 
 import { Inject, Injectable } from "@nestjs/common";
+import { isSuspended } from "@repo/contracts/identity";
 import { and, eq, isNull } from "drizzle-orm";
 
 import {
@@ -45,6 +46,13 @@ export class DrizzleNetworkAccessRepository implements NetworkAccessRepository {
     groupIds: string[],
   ): Promise<void> {
     await this.database.transaction(async (tx) => {
+      // Two replaces take turns: each deletes only the rows it can see, so run side
+      // by side the scope would end up with both choices.
+      await tx
+        .select({ id: organization.id })
+        .from(organization)
+        .where(eq(organization.id, organizationId))
+        .for("no key update");
       await tx
         .delete(groupAssignment)
         .where(
@@ -90,6 +98,7 @@ export class DrizzleNetworkAccessRepository implements NetworkAccessRepository {
     return this.database
       .select({
         blocked: accountLink.blocked,
+        granted: accountLink.granted,
         netbirdUserId: accountLink.netbirdUserId,
         userId: accountLink.userId,
       })
@@ -102,7 +111,7 @@ export class DrizzleNetworkAccessRepository implements NetworkAccessRepository {
         .insert(accountLink)
         .values(link)
         .onConflictDoUpdate({
-          set: { blocked: link.blocked },
+          set: { blocked: link.blocked, granted: link.granted },
           target: accountLink.netbirdUserId,
         });
   }
@@ -111,6 +120,7 @@ export class DrizzleNetworkAccessRepository implements NetworkAccessRepository {
     const [people, memberships, units] = await Promise.all([
       this.database
         .select({
+          banExpires: user.banExpires,
           banned: user.banned,
           email: user.email,
           emailVerified: user.emailVerified,
@@ -134,7 +144,7 @@ export class DrizzleNetworkAccessRepository implements NetworkAccessRepository {
       organizationIds: memberships
         .filter((row) => row.userId === person.id)
         .map((row) => row.organizationId),
-      suspended: person.banned === true,
+      suspended: isSuspended(person),
       teamIds: units
         .filter((row) => row.userId === person.id)
         .map((row) => row.teamId),

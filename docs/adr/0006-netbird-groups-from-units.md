@@ -9,7 +9,8 @@ now also decides who is in which NetBird group.
 
 Amended under ISSUE-309, while building it: the sync polls every minute instead of
 running at once on every membership or suspension change plus every 5 minutes; a deleted
-account's NetBird user is blocked; NetBird's owner is left alone.
+account's NetBird user is blocked; NetBird's owner is left alone; a group Tagaroa gave is
+taken away when it stops being assigned anywhere.
 
 ## Context
 
@@ -41,9 +42,11 @@ service user with the admin role, and a sync keeps NetBird's users in line with 
   labels decide nothing here.
 - **Tagaroa owns only the groups it assigns.** A group mapped anywhere is a managed group.
   The sync sets each person's managed groups to exactly what their memberships call for,
-  removing a managed group added by hand in NetBird. It leaves every unmapped group alone,
-  so groups kept by hand keep working. `groups_propagation_enabled` must be on in NetBird,
-  so a user's devices follow their groups.
+  removing a managed group added by hand in NetBird. Each link records the groups Tagaroa
+  gave that person, so removing a group's last mapping takes it from everyone Tagaroa gave
+  it to. It leaves every other unmapped group alone, so groups kept by hand keep working.
+  `groups_propagation_enabled` must be on in NetBird, so a user's devices follow their
+  groups.
 - **Suspension blocks.** A suspended or offboarded account is blocked in NetBird, which is
   meant to cut off a device that is already connected. Restoring the account unblocks it.
   Tagaroa never unblocks someone it did not block. Deleting an account keeps its link
@@ -78,7 +81,8 @@ service user with the admin role, and a sync keeps NetBird's users in line with 
   may. Changing which group a unit gets changes it for everyone below that unit.
 - Tagaroa becomes the source of truth for managed groups. A managed group added by hand in
   NetBird is removed at the next pass. To keep a hand-managed exception, use a group that
-  is not mapped.
+  is not mapped. A group handed back to manual care must be added again by hand after its
+  last mapping is removed.
 - If NetBird cannot be reached, nothing changes there and the next pass retries. A failed
   call never counts as "no groups", so an outage never strips access. Until NetBird
   answers, a suspension is not enforced there, so the admin console shows when the last

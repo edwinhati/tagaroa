@@ -134,6 +134,7 @@ test("a first pass links by email and sets the groups the tree calls for", async
   expect(ada().auto_groups.sort()).toEqual(["g-all", "g-eng", "g-hand"]);
   expect(await repository.links()).toContainEqual({
     blocked: false,
+    granted: ["g-all", "g-eng"],
     netbirdUserId: nbAda,
     userId: id("ada"),
   });
@@ -149,6 +150,47 @@ test("suspension blocks, and restoring unblocks", async () => {
   await client`update auth."user" set banned = false where id = ${id("ada")}`;
   await sync.execute();
   expect(ada().is_blocked).toBe(false);
+});
+
+test("a timed suspension that ran out does not block", async () => {
+  await client`update auth."user" set banned = true, ban_expires = now() - interval '1 day' where id = ${id("ada")}`;
+  await sync.execute();
+  expect(ada().is_blocked).toBe(false);
+  await client`update auth."user" set banned = false, ban_expires = null where id = ${id("ada")}`;
+});
+
+test("a group taken off its last unit, or whose unit is deleted, leaves its members", async () => {
+  await repository.replaceAssignments(id("org"), id("eng"), ["g-platform"]);
+  await sync.execute();
+  expect(ada().auto_groups.sort()).toEqual(["g-all", "g-hand", "g-platform"]);
+
+  await client`insert into auth.team (id, organization_id, name, kind, created_at) values (${id("gone")}, ${id("org")}, 'Gone', 'team', now())`;
+  await client`insert into auth.team_member (id, user_id, team_id) values (${id("gone-tm")}, ${id("ada")}, ${id("gone")})`;
+  await repository.replaceAssignments(id("org"), id("eng"), []);
+  await repository.replaceAssignments(id("org"), id("gone"), ["g-eng"]);
+  await sync.execute();
+  expect(ada().auto_groups.sort()).toEqual(["g-all", "g-eng", "g-hand"]);
+
+  await client`delete from auth.team where id = ${id("gone")}`;
+  await sync.execute();
+  expect(ada().auto_groups.sort()).toEqual(["g-all", "g-hand"]);
+
+  await repository.replaceAssignments(id("org"), id("eng"), ["g-eng"]);
+  await sync.execute();
+});
+
+test("two replaces at once leave one choice, not both", async () => {
+  for (let round = 0; round < 10; round += 1) {
+    await Promise.all([
+      repository.replaceAssignments(id("other"), null, ["g-eng"]),
+      repository.replaceAssignments(id("other"), null, ["g-platform"]),
+    ]);
+    const left = (await repository.assignments()).filter(
+      (each) => each.organizationId === id("other"),
+    );
+    expect(left).toHaveLength(1);
+  }
+  await repository.replaceAssignments(id("other"), null, []);
 });
 
 test("an outage changes nothing and is shown as the last failure", async () => {
@@ -175,6 +217,7 @@ test("deleting the account blocks its NetBird user for good and strips managed g
   expect(ada()).toMatchObject({ auto_groups: ["g-hand"], is_blocked: true });
   expect(await repository.links()).toContainEqual({
     blocked: true,
+    granted: ["g-all"],
     netbirdUserId: nbAda,
     userId: null,
   });

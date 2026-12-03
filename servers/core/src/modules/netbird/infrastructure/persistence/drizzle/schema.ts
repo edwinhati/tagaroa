@@ -40,7 +40,8 @@ export const groupAssignment = netbirdSchema.table(
  * Which NetBird user an account is, linked once by verified email. `blocked` is
  * whether Tagaroa blocked them, so it never unblocks someone blocked by hand.
  * Deleting the account keeps the row with no account, so that NetBird user stays
- * blocked and is never linked to anyone else.
+ * blocked and is never linked to anyone else. `granted` is the groups Tagaroa gave
+ * them, so one no longer assigned anywhere can still be taken away.
  */
 export const accountLink = netbirdSchema.table("account_link", {
   netbirdUserId: text("netbird_user_id").primaryKey(),
@@ -48,6 +49,7 @@ export const accountLink = netbirdSchema.table("account_link", {
     .unique()
     .references(() => user.id, { onDelete: "set null" }),
   blocked: boolean("blocked").notNull().default(false),
+  granted: text("granted").array().notNull().default([]),
   linkedAt: timestamp("linked_at").notNull().defaultNow(),
 });
 

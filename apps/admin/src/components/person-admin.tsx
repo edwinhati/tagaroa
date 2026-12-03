@@ -44,6 +44,7 @@ import { announce, write } from "../lib/api";
 import {
   type Directory,
   directoryQueryOptions,
+  offeredManager,
   removePosition,
   savePosition,
 } from "../lib/directory";
@@ -392,8 +393,12 @@ export function PositionDialog({
   const [managerUserId, setManagerUserId] = useState(
     existing?.managerUserId ?? "",
   );
-  const availableSubsidiaries = subsidiaries.filter((subsidiary) =>
-    subsidiary.memberIds.includes(person.id),
+  // The one being edited stays in the list after the person leaves it: without
+  // its option the select reads "Group" while Remove acts on the subsidiary.
+  const availableSubsidiaries = subsidiaries.filter(
+    (subsidiary) =>
+      subsidiary.memberIds.includes(person.id) ||
+      subsidiary.id === initialOrganizationId,
   );
   const availableManagers = people.filter(
     (candidate) =>
@@ -403,12 +408,13 @@ export function PositionDialog({
           .find((subsidiary) => subsidiary.id === resolvedOrganizationId)
           ?.memberIds.includes(candidate.id)),
   );
+  const shownManagerUserId = offeredManager(managerUserId, availableManagers);
   const refresh = () =>
     queryClient.invalidateQueries({ queryKey: directoryQueryOptions.queryKey });
   const save = useMutation({
     mutationFn: () =>
       savePosition({
-        managerUserId: managerUserId || null,
+        managerUserId: shownManagerUserId || null,
         organizationId: resolvedOrganizationId,
         title,
         userId: person.id,
@@ -489,7 +495,7 @@ export function PositionDialog({
             </span>
             <NativeSelect
               className="w-full"
-              value={managerUserId}
+              value={shownManagerUserId}
               onChange={(event) => setManagerUserId(event.target.value)}
             >
               <NativeSelectOption value="">
