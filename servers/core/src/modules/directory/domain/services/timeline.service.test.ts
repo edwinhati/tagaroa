@@ -128,6 +128,28 @@ describe("timeline", () => {
     expect(removed).toMatchObject({ actor: "Deleted operator" });
   });
 
+  test("the NetBird sync's own acts are the sync's, an operator's are not", () => {
+    const actorOf = (type: string) =>
+      timeline(
+        [
+          {
+            actorId: null,
+            createdAt: NOW,
+            detail: "+Engineering VPN (via unit eng)",
+            id: "e1",
+            targetUserId: "u2",
+            type,
+          },
+        ],
+        [],
+        people,
+      )[0]!.actor;
+    expect(actorOf("netbird.account.linked")).toBe("NetBird sync");
+    expect(actorOf("netbird.user.updated")).toBe("NetBird sync");
+    // A person chose these groups; only their account is gone.
+    expect(actorOf("netbird.groups.assigned")).toBe("Deleted operator");
+  });
+
   test("an event naming nobody and saying nothing has no target", () => {
     const [entry] = timeline(
       [

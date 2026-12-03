@@ -40,13 +40,17 @@ export interface Change {
   after: NetworkUser;
   /** The assignments that give the person each of their managed groups: the why. */
   grants: GroupAssignment[];
+  /** When this lifts a block Tagaroa made: the link to save once NetBird took it. */
+  lifted: AccountLink | null;
 }
 
 export interface Plan {
   /**
    * Links to save, before any change is sent: new ones, and ones whose `blocked` or
    * `granted` changed. Saved first, a block whose request then fails is still lifted
-   * later, and a group whose removal then fails is still taken away later.
+   * later, and a group whose removal then fails is still taken away later. Lifting a
+   * block is the reverse (`Change.lifted`): forgotten first, an unblock whose request
+   * then fails would pass for a block made by hand and never be lifted.
    */
   links: AccountLink[];
   changes: Change[];
@@ -168,7 +172,7 @@ export const planNetworkAccess = (input: {
       blocked = true;
     } else if (link.blocked) {
       blocked = false;
-      blockedByUs = false;
+      blockedByUs = before.blocked;
     }
 
     if (
@@ -182,6 +186,8 @@ export const planNetworkAccess = (input: {
         after: { ...before, blocked, groups },
         before,
         grants,
+        lifted:
+          blockedByUs && !blocked ? { ...link, blocked: false, granted } : null,
         userId: link.userId,
       });
   }

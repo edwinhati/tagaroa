@@ -48,7 +48,11 @@ function Subsidiaries() {
       actions={
         <div className="gap-2 flex">
           {canCreateSubsidiary ? <CreateSubsidiary /> : null}
-          {canManage && shown ? <CreateTeam organizationId={shown.id} /> : null}
+          {canManage && shown ? (
+            // Keyed by subsidiary: react-query hands a waiting save the newest
+            // props, so one made offline would reach the subsidiary opened next.
+            <CreateTeam key={shown.id} organizationId={shown.id} />
+          ) : null}
         </div>
       }
       breadcrumb={
@@ -98,6 +102,7 @@ function Subsidiaries() {
               </p>
             </div>
             <NetworkGroupsPicker
+              key={shown.id}
               canManage={canManageNetwork}
               name={shown.name}
               organizationId={shown.id}
