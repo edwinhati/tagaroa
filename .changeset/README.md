@@ -29,7 +29,7 @@ that imports it. The Development workflow's Build job enforces this on pull requ
 (`bun run check:changesets <base>`, `scripts/ci/check-changesets.sh`): a change to
 what core or an app is built from, directly, through a shared package or through
 `infra/web`, needs a changeset naming it, and a changeset that names a `@repo/*`
-package fails. Tests, Markdown and changes outside any workspace are not checked;
+package fails. A moved file counts in both its old and new place. Tests, Markdown and changes outside any workspace are not checked;
 if a root dependency bump or a CI change should reach an app, name it yourself. Dependabot's pull requests skip the check and ride with the
 next changeset.
 

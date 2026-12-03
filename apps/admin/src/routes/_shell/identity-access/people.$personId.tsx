@@ -104,7 +104,15 @@ function PersonWorkspace({
     );
   }
 
-  return <PersonWorkspaceContent person={person.data} search={search} />;
+  // Keyed by person: react-query hands a waiting request the newest props, so one
+  // made offline would reach the person opened next.
+  return (
+    <PersonWorkspaceContent
+      key={person.data.id}
+      person={person.data}
+      search={search}
+    />
+  );
 }
 
 /** The acts kept one step away at the foot of the page. */

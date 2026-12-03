@@ -40,7 +40,8 @@ while IFS= read -r file; do
   # The workspace with the longest path that contains this file, if any.
   name=$(awk -F'\t' -v f="$file" 'index(f, $1 "/") == 1 && length($1) > best { best = length($1); name = $2 } END { print name }' <<< "$workspaces")
   [[ -z $name ]] || direct+=("--filter=...$name")
-done < <(git diff --name-only "$base" HEAD)
+# --no-renames: a file moved out of a workspace still counts where it was.
+done < <(git diff --no-renames --name-only "$base" HEAD)
 if ((${#direct[@]})); then
   read -ra more <<< "$(turbo ls "${direct[@]}" --output=json | jq -r '[.packages.items[].name] | join(" ")')"
   reached+=(${more[@]+"${more[@]}"})

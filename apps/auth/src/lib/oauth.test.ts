@@ -4,11 +4,16 @@ import type { SessionState } from "@repo/shell/session-state";
 import { QueryClient } from "@tanstack/react-query";
 
 import * as authClientModule from "./auth-client";
-import { finishOAuth, signedOAuthQuery, signOutHere } from "./oauth";
+import {
+  finishOAuth,
+  signedOAuthQuery,
+  signOutHere,
+  signOutReturn,
+} from "./oauth";
 import { sessionQueryOptions } from "./session";
 
-describe("finishOAuth", () => {
-  const calls: { body: unknown; path: string }[] = [];
+describe("the door's calls for another app", () => {
+  const calls: { body: unknown; path: string; query?: unknown }[] = [];
   let result: { data?: unknown; error?: unknown } = {};
   // Better Auth's client is a proxy `spyOn` cannot patch, so the module is.
   // Module mocks outlive this file, so the real exports stay and come back.
@@ -16,8 +21,15 @@ describe("finishOAuth", () => {
   void mock.module("./auth-client", () => ({
     ...actual,
     authClient: {
-      $fetch: async (path: string, init: { body: unknown }) => {
-        calls.push({ body: init.body, path });
+      $fetch: async (
+        path: string,
+        init: { body: unknown; query?: unknown },
+      ) => {
+        calls.push({
+          body: init.body,
+          path,
+          ...(init.query ? { query: init.query } : {}),
+        });
         return result;
       },
     },
@@ -61,6 +73,29 @@ describe("finishOAuth", () => {
     expect(await finishOAuth("client_id=netbird&sig=abc")).toBe(
       "Client is disabled",
     );
+  });
+
+  test("a sealed sign-out request answers the app to return to", async () => {
+    const app = { name: "NetBird", url: "https://app.test/" };
+    answer({ data: app });
+
+    // Sent as it came: core holds the seal, so the door never reads it.
+    expect(await signOutReturn("sealed&x=1")).toEqual(app);
+    expect(calls).toEqual([
+      {
+        body: undefined,
+        path: "/sign-out/return",
+        query: { request: "sealed&x=1" },
+      },
+    ]);
+  });
+
+  test("an expired or forged sign-out request offers no way back", async () => {
+    answer({ error: { message: "Invalid request", status: 400 } });
+    expect(await signOutReturn("forged")).toBeUndefined();
+
+    answer({ data: null });
+    expect(await signOutReturn("empty")).toBeUndefined();
   });
 });
 

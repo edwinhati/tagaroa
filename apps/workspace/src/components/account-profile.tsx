@@ -92,6 +92,8 @@ function DisplayNameRow({ name }: { name: string }) {
   const isSaving = useIsMutating({ mutationKey }) > 0;
   const save = useMutation({
     mutationKey,
+    // Offline, react-query would hold the save and the form could not close.
+    networkMode: "always",
     mutationFn: async (value: string) => {
       await authCall(
         () => authClient.updateUser({ name: value.trim() }),

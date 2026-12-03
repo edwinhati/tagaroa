@@ -898,6 +898,17 @@ test(
       await page
         .getByRole("button", { name: "Remove QA virtual device" })
         .click();
+      // Offline, react-query would hold the request and the dialog with it.
+      await page.route("**/passkey/delete-passkey", (route) => route.abort());
+      await page.evaluate(() => window.dispatchEvent(new Event("offline")));
+      await page
+        .getByRole("button", { name: "Remove passkey", exact: true })
+        .click();
+      await expect(page.getByRole("alertdialog")).toContainText(
+        "Could not remove the passkey. Try again.",
+      );
+      await page.evaluate(() => window.dispatchEvent(new Event("online")));
+      await page.unroute("**/passkey/delete-passkey");
       await page
         .getByRole("button", { name: "Remove passkey", exact: true })
         .click();

@@ -56,6 +56,8 @@ export function EmergencyAccessDialog({
     (item) => item.key === permission,
   );
   const activate = useMutation({
+    // Offline, react-query would hold the request and send what the form says later.
+    networkMode: "always",
     mutationFn: () =>
       activateEmergencyAccess({
         organizationId,

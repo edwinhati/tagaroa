@@ -28,6 +28,24 @@ async function filterAccounts(page: Page, email: string) {
 }
 
 /**
+ * Submits a dialog offline: react-query would hold the request, and a dialog that
+ * waits for its request could then never close. It must fail at once instead.
+ */
+async function submitOffline(page: Page, url: string, submit: string) {
+  await page.route(url, (route) => route.abort());
+  await page.evaluate(() => window.dispatchEvent(new Event("offline")));
+  const button = page
+    .locator('[data-slot="dialog-content"]')
+    .getByRole("button", { name: submit, exact: true });
+  const failed = page.waitForEvent("requestfailed");
+  await button.click();
+  await failed;
+  await expect(button).toBeEnabled();
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await page.unroute(url);
+}
+
+/**
  * Buttons fade opacity (tagaroa.css) and dialogs fade in. Axe measuring either
  * mid-fade, such as Next enabling as a table's count arrives, reports the
  * blended colour as a contrast failure, so let finite animations finish first.
@@ -291,11 +309,14 @@ test("account settings edit the display name, refuse admin-managed fields and re
     await expect(input).toHaveAttribute("aria-invalid", "true");
 
     await page.route("**/api/auth/update-user", (route) => route.abort());
+    // Offline too, where react-query would hold the save instead of failing it.
+    await page.evaluate(() => window.dispatchEvent(new Event("offline")));
     await input.fill(renamed);
     await dialog.getByRole("button", { name: "Save" }).click();
     await expect(dialog.getByRole("alert")).toHaveText(
       "Your name was not saved. Check your connection and try again.",
     );
+    await page.evaluate(() => window.dispatchEvent(new Event("online")));
     await page.unroute("**/api/auth/update-user");
     await input.fill(`${renamed} pending`);
     let releaseSave!: () => void;
@@ -1199,6 +1220,94 @@ test("a team submitted offline reaches its own subsidiary, not the one opened ne
   }
 });
 
+test("a request made offline reaches its own person, not the one opened next", async ({
+  page,
+}) => {
+  const ids: string[] = [];
+  for (let person = 0; person < 2; person += 1) {
+    const email = `qa-offline-${crypto.randomUUID()}@tagaroa.test`;
+    const created = await page.request.post(
+      `${coreOrigin}/api/auth/admin/create-user`,
+      {
+        data: {
+          data: { personalEmail: `personal.${email}` },
+          email,
+          name: `QA offline ${person}`,
+          password: "OfflineWorkflowPassword123!",
+        },
+        headers: { origin: adminOrigin },
+      },
+    );
+    expect(created.ok()).toBe(true);
+    ids.push((await created.json()).user.id);
+  }
+  const open = (id: string | undefined) =>
+    page.evaluate((path) => {
+      history.pushState({}, "", path);
+      dispatchEvent(new PopStateEvent("popstate"));
+    }, `/identity-access/people/${id}`);
+  const shown = (person: number) =>
+    expect(
+      page.getByRole("heading", { name: `QA offline ${person}` }),
+    ).toBeVisible();
+
+  // Both are in the cache, so the second replaces the first with no loading step.
+  await page.goto(`/identity-access/people/${ids[1]}`);
+  await shown(1);
+  await open(ids[0]);
+  await shown(0);
+  await page
+    .getByRole("button", { name: "Revoke all sessions", exact: true })
+    .click();
+  // Only the browser's own signal: see the team test above.
+  await page.evaluate(() => window.dispatchEvent(new Event("offline")));
+  await page
+    .getByRole("alertdialog")
+    .getByRole("button", { name: "Revoke all sessions", exact: true })
+    .click();
+  await open(ids[1]);
+  await shown(1);
+
+  const sent = page.waitForRequest((request) =>
+    request.url().endsWith("/api/auth/admin/revoke-user-sessions"),
+  );
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  expect((await sent).postDataJSON()).toEqual({ userId: ids[0] });
+});
+
+test("an identity role submitted offline goes to the person it was submitted for", async ({
+  page,
+}) => {
+  const sql = new SQL(databaseUrl);
+  const [original] =
+    await sql`select role from auth."user" where email = ${operator.email}`;
+  try {
+    await sql`update auth."user" set role = 'super-admin' where email = ${operator.email}`;
+    await page.goto("/identity-access/privileged-access");
+    await page
+      .getByRole("button", { name: "Assign identity role", exact: true })
+      .click();
+    const dialog = page.getByRole("dialog");
+    const person = dialog.getByLabel("Person");
+    await person.selectOption({ index: 1 });
+    const submitted = await person.inputValue();
+    await dialog.getByLabel("Identity role").selectOption({ index: 1 });
+    await page.route("**/admin/update-user", (route) => route.abort());
+    await page.evaluate(() => window.dispatchEvent(new Event("offline")));
+    const sent = page.waitForRequest("**/admin/update-user");
+    await dialog
+      .getByRole("button", { name: "Assign identity role", exact: true })
+      .click();
+    await person.selectOption({ index: 2 });
+    expect(await person.inputValue()).not.toBe(submitted);
+    await page.evaluate(() => window.dispatchEvent(new Event("online")));
+    expect((await sent).postDataJSON().userId).toBe(submitted);
+  } finally {
+    await sql`update auth."user" set role = ${original.role} where email = ${operator.email}`;
+    await sql.close();
+  }
+});
+
 test("membership, scoped assignment, emergency access, impersonation and deletion work through the UI", async ({
   page,
 }) => {
@@ -1821,6 +1930,7 @@ test("an administrator issues, edits, suspends, restores and reissues an account
     .getByLabel("Personal email", { exact: true })
     .fill(`personal-${email}`);
   await page.getByLabel("Name", { exact: true }).fill("QA lifecycle person");
+  await submitOffline(page, "**/admin/create-user", "Issue account");
   await page
     .getByRole("button", { name: "Issue account", exact: true })
     .click();
@@ -1896,6 +2006,11 @@ test("an administrator issues, edits, suspends, restores and reissues an account
     await page
       .getByRole("menuitem", { name: "Issue new password", exact: true })
       .click();
+    await submitOffline(
+      page,
+      "**/admin/set-user-password",
+      "Issue new password",
+    );
     await page
       .getByRole("button", { name: "Issue new password", exact: true })
       .click();
@@ -2068,6 +2183,11 @@ test("business reviews, independent factor recovery and offboarding work through
     await dialog
       .getByRole("textbox", { name: "Review evidence" })
       .fill("Manager verified responsibility in case UI-123");
+    await submitOffline(
+      reviewerPage,
+      "**/access-control/reviews**",
+      "Record review",
+    );
     await dialog
       .getByRole("button", { name: "Record review", exact: true })
       .click();
@@ -2086,6 +2206,7 @@ test("business reviews, independent factor recovery and offboarding work through
       .getByRole("textbox", { name: "Identity verification evidence" })
       .fill("Verified callback and manager confirmation in UI-REC-123");
     await dialog.getByRole("checkbox").check();
+    await submitOffline(page, "**/factor-recovery", "Request recovery");
     await dialog
       .getByRole("button", { name: "Request recovery", exact: true })
       .click();
@@ -2104,6 +2225,11 @@ test("business reviews, independent factor recovery and offboarding work through
       .getByRole("textbox", { name: "Independent verification evidence" })
       .fill("Independent HR callback verified; case UI-REC-123");
     await dialog.getByRole("checkbox").check();
+    await submitOffline(
+      reviewerPage,
+      "**/recoveries/*/approve",
+      "Approve and replace factors",
+    );
     await dialog
       .getByRole("button", { name: "Approve and replace factors", exact: true })
       .click();
@@ -2123,6 +2249,7 @@ test("business reviews, independent factor recovery and offboarding work through
     await dialog
       .getByRole("textbox", { name: "Reason and case reference" })
       .fill("HR authorized departure; case UI-OFF-123");
+    await submitOffline(page, "**/offboard", "Offboard employee");
     await dialog
       .getByRole("button", { name: "Offboard employee", exact: true })
       .click();

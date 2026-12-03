@@ -22,7 +22,8 @@ everything() { echo "Running every suite: $1" >&2; emit true true true; }
 base=${1:-}
 [[ -n $base ]] || everything "no base to compare against"
 base_sha=$(git rev-parse --verify --quiet "$base^{commit}") || everything "$base is not in the checkout"
-changed=$(git diff --name-only "$base_sha" HEAD) || everything "git diff failed"
+# --no-renames: a file moved out of a workspace still counts where it was.
+changed=$(git diff --no-renames --name-only "$base_sha" HEAD) || everything "git diff failed"
 [[ -n $changed ]] || everything "no changed files"
 
 # Paths no suite reads. infra/docker is NOT here: the tests start its Postgres.

@@ -315,6 +315,8 @@ function ResetPasswordContent({
   });
   const reset = useMutation({
     mutationKey: reissueKey(person.id),
+    // Offline, react-query would hold the request and the dialog could not close.
+    networkMode: "always",
     mutationFn: async () => {
       const password = createTemporaryPassword();
       const reissue = await write(

@@ -62,7 +62,8 @@ bun run test:e2e -- --project=chromium   # the auth then admin browser suites
 `test:e2e` runs `apps/auth`'s Playwright suite and then `apps/admin`'s, one
 after the other because both change the same seeded operator. With no
 `--project` it runs chromium, webkit and mobile-chromium; the pull request runs
-those and firefox, one job per browser.
+those and firefox, one job per browser, and skips a suite the change cannot reach
+(`scripts/ci/qa-scope.sh`).
 `docs/agents/bun-playwright-testing.md` covers the browser setup.
 
 Both suites start their own servers on fixed ports: core on 18080, the door on

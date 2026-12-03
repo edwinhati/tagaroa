@@ -69,6 +69,15 @@ AFFECTED="@domains/engineering" scope "integration=false e2e_auth=true e2e_admin
 AFFECTED="@repo/ui @servers/core" scope "$all" "$base"
 AFFECTED="@repo/email" scope "$none" "$base"
 
+# A file moved out of a workspace still counts where it was.
+change packages/shell/src/moved.ts
+moved_from=$(git rev-parse HEAD)
+mkdir -p docs
+git mv packages/shell/src/moved.ts docs/moved.ts
+git commit -qm move
+AFFECTED="@servers/core" scope "$all" "$moved_from"
+change apps/admin/src/a.ts docs/x.md
+
 # Turbo failing, or naming nothing for a workspace change: everything.
 TURBO_FAILS=1 AFFECTED="@apps/admin" scope "$all" "$base"
 AFFECTED="" scope "$all" "$base"
