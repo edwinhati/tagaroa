@@ -210,6 +210,34 @@ export function AccountSecurityPanel({
 
 const PASSKEYS_QUERY_KEY = ["account", "passkeys"];
 
+/**
+ * Throws a sentence for every way adding can fail. The client rejects when its
+ * first request gets no answer. A second one lost after the device prompt, and a
+ * browser without passkeys, are both `UNKNOWN_ERROR` in the browser's own words.
+ */
+export async function addPasskey(
+  name: string,
+  register = authClient.passkey.addPasskey,
+): Promise<void> {
+  const { error } = await register({ name }).catch(() => {
+    throw new Error(
+      "Could not add the passkey. Check your connection and try again.",
+    );
+  });
+  if (!error) return;
+  const code = "code" in error ? error.code : undefined;
+  throw new AuthCallError(
+    code === "ERROR_CEREMONY_ABORTED" ||
+      code === "ERROR_PASSTHROUGH_SEE_CAUSE_PROPERTY"
+      ? "Passkey setup was canceled or timed out. Try again and complete your device’s prompt."
+      : code === "UNKNOWN_ERROR"
+        ? "Could not add the passkey. Check your connection and that this browser supports passkeys, then try again."
+        : error.message ||
+          "Could not add the passkey. Complete the device prompt and try again.",
+    code,
+  );
+}
+
 function PasskeysSection() {
   const queryClient = useQueryClient();
   const [name, setName] = useState("");
@@ -229,22 +257,9 @@ function PasskeysSection() {
   });
 
   const add = useMutation({
-    mutationFn: async () => {
-      const { error } = await authClient.passkey.addPasskey({
-        name: name.trim() || "My passkey",
-      });
-      if (error) {
-        const code = "code" in error ? error.code : undefined;
-        throw new AuthCallError(
-          code === "ERROR_CEREMONY_ABORTED" ||
-            code === "ERROR_PASSTHROUGH_SEE_CAUSE_PROPERTY"
-            ? "Passkey setup was canceled or timed out. Try again and complete your device’s prompt."
-            : error.message ||
-                "Could not add the passkey. Complete the device prompt and try again.",
-          code,
-        );
-      }
-    },
+    mutationFn: () => addPasskey(name.trim() || "My passkey"),
+    // Offline, react-query would hold the request and say nothing.
+    networkMode: "always",
     onMutate: () => setPasskeyMessage(""),
     onSuccess: () => {
       setName("");

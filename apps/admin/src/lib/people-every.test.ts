@@ -110,3 +110,12 @@ test("a page that fails fails the whole read rather than answering part of the g
   await expect(readEveryone()).rejects.toThrow("Database unavailable");
   expect(offsets()).toEqual([0, 100]);
 });
+
+test("no answer says what could not be read, not the browser's words", async () => {
+  stub(() => {
+    throw new TypeError("Failed to fetch");
+  });
+  await expect(readEveryone()).rejects.toThrow(
+    "Could not read the group's accounts.",
+  );
+});

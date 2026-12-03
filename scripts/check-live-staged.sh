@@ -8,9 +8,9 @@
 # Checked against each file's staged *content*, not the diff, so one already
 # committed dirty is caught on its next touch too. Only the injected paths are
 # looked at — with-live.mjs and the ignore rules name the same symbols on
-# purpose.
+# purpose. --no-renames: a moved route counts as added, so it is checked too.
 offenders=$(
-  git diff --cached --name-only --diff-filter=ACM |
+  git diff --cached --no-renames --name-only --diff-filter=ACM |
     grep -E '/src/(routes/__root\.tsx|components/ImpeccableLiveRoot\.tsx)$' |
     while IFS= read -r file; do
       git show ":$file" |

@@ -24,7 +24,9 @@ rules (issues, changesets, CI, dependencies).
 
 ## Run it locally
 
-Bun is pinned in `package.json` (`engines.bun`); Node 24.15 or later is also needed.
+Bun is pinned in `package.json` (`engines.bun`); Node 24.15 or later is also needed,
+and so is [hk](https://hk.jdx.dev) 2.8.0 or later (`brew install hk`): `bun install`
+runs `hk install`, and fails without it (`docs/agents/git-hooks.md`).
 
 ```sh
 bun install
@@ -52,7 +54,7 @@ impeccable live when it is installed; `dev:plain` runs Vite without it.
 bun run lint && bun run format && bun run check-types
 bun run boundaries && bun run knip
 bun run test && bun run build
-bun run check:infra        # when infra, scripts or workflows change
+bun run check:infra        # when infra, scripts or workflows change; needs shellcheck and actionlint
 bun run test:integration   # needs the local Postgres
 bun run test:e2e -- --project=chromium   # the auth then admin browser suites
 ```

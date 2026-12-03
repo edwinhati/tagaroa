@@ -262,7 +262,10 @@ function tmuxOk(args) {
   };
 }
 
+// `terminal` is null once ttyd has gone, which can happen while a turn runs.
+// The pane went with it.
 function paneState() {
+  if (!terminal) return { dead: true, command: "" };
   const result = tmuxOk([
     "display-message",
     "-p",
@@ -275,6 +278,7 @@ function paneState() {
 }
 
 function capturePane() {
+  if (!terminal) return "";
   return tmuxOk(["capture-pane", "-p", "-t", exact(terminal.name), "-S", "-"])
     .stdout;
 }
