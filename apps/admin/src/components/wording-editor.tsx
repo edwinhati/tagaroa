@@ -28,7 +28,7 @@ import {
 import { Input } from "@repo/ui/components/input";
 import { Skeleton } from "@repo/ui/components/skeleton";
 import { Textarea } from "@repo/ui/components/textarea";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 
 import { announce } from "../lib/api";
@@ -45,6 +45,7 @@ import { CodeEditor } from "./code-editor";
 import { ChannelName, MONO } from "./notification-status";
 
 const CHANNELS = NOTIFICATION_CHANNELS;
+const SAVE_KEY = ["admin", "save-wording"];
 
 /**
  * Writing a message, with the thing it will become beside it.
@@ -66,7 +67,12 @@ export function WordingEditor({
   const [dirty, setDirty] = useState(false);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
 
+  const queryClient = useQueryClient();
+
   const requestClose = () => {
+    // Closed mid-save, "discard" would not stop the draft being stored, and the
+    // save landing later would close whichever template was opened next.
+    if (queryClient.isMutating({ mutationKey: SAVE_KEY })) return;
     if (dirty) setConfirmDiscard(true);
     else onClose();
   };
@@ -151,6 +157,7 @@ function Form({
     .filter(Boolean);
 
   const save = useMutation({
+    mutationKey: SAVE_KEY,
     mutationFn: async (form: FormData) => {
       const draft: TemplateDraft = {
         body,

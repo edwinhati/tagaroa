@@ -245,6 +245,99 @@ if (existsSync(next)) {
   }
 });
 
+test("a terminal that dies during an action fails it and keeps the connection", async () => {
+  const root = mkdtempSync(join(tmpdir(), "live-bridge-lost-"));
+  const app = join(root, "apps/demo");
+  const bin = join(root, "bin");
+  const live = join(root, ".agents/skills/impeccable/scripts");
+  const next = join(root, "next");
+  const gone = join(root, "gone");
+  for (const directory of [
+    join(root, "scripts"),
+    join(app, ".impeccable/live"),
+    bin,
+    live,
+  ])
+    mkdirSync(directory, { recursive: true });
+  copyFileSync(
+    join(scripts, "live-bridge.mjs"),
+    join(root, "scripts/live-bridge.mjs"),
+  );
+  writeFileSync(
+    join(app, "package.json"),
+    JSON.stringify({ scripts: { dev: "node ../../scripts/with-live.mjs" } }),
+  );
+  writeFileSync(
+    join(app, ".impeccable/live/server.json"),
+    JSON.stringify({ pid: process.pid }),
+  );
+  writeFileSync(
+    join(live, "live-poll.mjs"),
+    `import { existsSync, rmSync } from "node:fs";
+const next = ${JSON.stringify(next)};
+if (process.argv.includes("--reply")) process.exit(0);
+await new Promise((done) => setTimeout(done, 100));
+if (existsSync(next)) {
+  rmSync(next);
+  console.log(JSON.stringify({ type: "steer", id: "lost" }));
+} else console.log(JSON.stringify({ type: "timeout" }));
+`,
+  );
+  writeFileSync(
+    join(live, "live-status.mjs"),
+    `console.log(JSON.stringify({ liveServer: { pendingEvents: [{ id: "lost" }] } }));\n`,
+  );
+  const fake = (name, code) => {
+    writeFileSync(join(bin, name), `#!${process.execPath}\n${code}`);
+    chmodSync(join(bin, name), 0o755);
+  };
+  fake("claude", "");
+  // A pane that always says its agent is running.
+  fake(
+    "tmux",
+    `if (process.argv[2] === "display-message") console.log("0 claude");`,
+  );
+  fake(
+    "ttyd",
+    `console.error("Listening on port: 9");
+setInterval(() => require("node:fs").existsSync(${JSON.stringify(gone)}) && process.exit(1), 50);`,
+  );
+
+  const { child, listening } = startBridge(
+    join(root, "scripts/live-bridge.mjs"),
+    { IMPECCABLE_BRIDGE_TTYD: "1", PATH: `${bin}:${process.env.PATH}` },
+  );
+  try {
+    const base = await listening;
+    const until = async (check) => {
+      for (let i = 0; i < 100; i += 1) {
+        const { state } = await (await fetch(`${base}/api/status`)).json();
+        if (check(state)) return state;
+        await wait(50);
+      }
+      throw new Error(`The bridge never got there (${check})`);
+    };
+    await fetch(`${base}/api/connect`, {
+      method: "POST",
+      body: JSON.stringify({ app: "apps/demo", agent: "claude" }),
+    });
+    await until((s) => s.terminal && s.listening.length);
+    writeFileSync(next, "");
+    await until((s) => s.phase === "working");
+    // Long enough for the turn to be waiting on the agent.
+    await wait(600);
+    writeFileSync(gone, "");
+    const failed = await until((s) => s.error);
+    assert.match(failed.error, /didn't finish steer: The agent exited/);
+    assert.equal(failed.terminal, null);
+    assert.equal(failed.phase, "waiting");
+    assert.equal(failed.agent, "claude");
+  } finally {
+    await stop(child);
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test(
   "bridge keeps one agent session and survives the browser leaving Live",
   { skip: !existsSync(skill) && "impeccable skill not installed" },

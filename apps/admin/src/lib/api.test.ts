@@ -85,6 +85,49 @@ describe("coreReadDocument", () => {
   });
 });
 
+describe("a request with no answer", () => {
+  const lostFetch = () =>
+    spyOn(globalThis, "fetch").mockImplementation(
+      Object.assign(() => Promise.reject(new TypeError("Failed to fetch")), {
+        preconnect: globalThis.fetch.preconnect,
+      }),
+    );
+
+  test("fails with the caller's sentence, not the browser's words", async () => {
+    const fetcher = lostFetch();
+    try {
+      for (const call of [
+        coreReadDocument("/api/x", "Could not read x."),
+        coreMutationDocument("/api/x", "POST", {}, "Could not read x."),
+        write(
+          () => Promise.reject(new TypeError("Failed to fetch")),
+          "Could not read x.",
+        ),
+      ]) {
+        const error = await call.catch((caught: unknown) => caught);
+        expect(error).toBeInstanceOf(AdminApiError);
+        expect(error).toMatchObject({
+          message: "Could not read x.",
+          status: 0,
+        });
+      }
+    } finally {
+      fetcher.mockRestore();
+    }
+  });
+
+  test("a read the page gave up on stays an abort", async () => {
+    const fetcher = lostFetch();
+    try {
+      await expect(
+        coreReadDocument("/api/x", "Could not read x.", AbortSignal.abort()),
+      ).rejects.toThrow("Failed to fetch");
+    } finally {
+      fetcher.mockRestore();
+    }
+  });
+});
+
 describe("coreReadCollection", () => {
   test("follows next links to the end and counts what it gathered", async () => {
     const fetcher = stubPages({

@@ -12,6 +12,7 @@ import { toast } from "@repo/ui/components/toast";
  * better-auth resolves with `{ data, error }` rather than rejecting, so a failed
  * write looks exactly like a successful one to react-query. Every mutation on
  * this surface goes through here, or it will report success it did not have.
+ * It rejects only when no answer came, in the browser's own words.
  */
 export async function write<T>(
   call: () => Promise<{
@@ -20,7 +21,9 @@ export async function write<T>(
   }>,
   failure: string,
 ): Promise<T | undefined> {
-  const { data, error } = await call();
+  const { data, error } = await call().catch(() => {
+    throw new AdminApiError(failure, undefined, 0);
+  });
   if (error)
     throw new AdminApiError(
       error.message || failure,
@@ -44,7 +47,8 @@ export class AdminApiError extends Error {
 type Method = "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
 
 /**
- * One request to the core service. A refusal is an `AdminApiError` carrying
+ * One request to the core service. No answer is the caller's sentence, as
+ * status 0, unless the caller gave up on it. A refusal is an `AdminApiError` carrying
  * the server's code and status: a write says what the server said, a read says
  * what could not be loaded.
  */
@@ -67,6 +71,9 @@ async function core<T>(
     credentials: "include",
     method,
     signal,
+  }).catch((error: unknown) => {
+    if (signal?.aborted) throw error;
+    throw new AdminApiError(failure, undefined, 0);
   });
   const said: unknown =
     response.status === 204 ? null : await response.json().catch(() => null);

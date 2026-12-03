@@ -97,7 +97,9 @@ async function read<T>(
   pick: (data: unknown) => T,
   failure: string,
 ): Promise<T> {
-  const { data, error } = await call();
+  const { data, error } = await call().catch(() => {
+    throw new Error(failure);
+  });
   if (error) throw new Error(error.message || failure);
   return pick(data ?? null);
 }
