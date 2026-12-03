@@ -259,10 +259,15 @@ export const createAuth = (repository: AuthRepository, config: AuthConfig) => {
 
     // A session token is a credential. An operator needs a session's id, device
     // and age to review or revoke it, never the secret that signs in as it.
+    // Better Auth lists expired sessions too, which nobody is signed in with.
     if (ctx.path === "/admin/list-user-sessions") {
-      const sessions = asObject(ctx.context.returned)?.sessions;
-      if (Array.isArray(sessions)) {
-        for (const session of sessions) delete asObject(session)?.token;
+      const listed = asObject(ctx.context.returned);
+      if (listed && Array.isArray(listed.sessions)) {
+        listed.sessions = listed.sessions.filter(
+          (session: { expiresAt: Date }) => session.expiresAt > new Date(),
+        );
+        for (const session of listed.sessions as unknown[])
+          delete asObject(session)?.token;
       }
     }
 
@@ -354,7 +359,9 @@ export const createAuth = (repository: AuthRepository, config: AuthConfig) => {
             // fourth device ends the one they touched longest ago.
             if (newSession && !newSession.session.impersonatedBy) {
               const excess = excessSessionTokens(
-                await internalAdapter.listSessions(newSession.user.id),
+                await internalAdapter.listSessions(newSession.user.id, {
+                  onlyActiveSessions: true,
+                }),
               );
               if (excess.length > 0)
                 await internalAdapter.deleteSessions(excess);
@@ -400,6 +407,10 @@ export const createAuth = (repository: AuthRepository, config: AuthConfig) => {
         defaultCookieAttributes: { secure: true },
       }),
       database: {
+        // Better Auth reads 100 rows, in no order, wherever it states no limit:
+        // the sessions it ends, the units it takes someone out of. A row it never
+        // read is access nobody ended. A number for the reason `membershipLimit` is.
+        defaultFindManyLimit: Number.MAX_SAFE_INTEGER,
         generateId: () => crypto.randomUUID(),
         joins: repository.supportsJoins,
       },

@@ -363,6 +363,57 @@ test("ending other sessions preserves the current session and expired sessions a
   ).toBeNull();
 });
 
+// Better Auth reads 100 rows, in no order, wherever it states no limit, and a
+// person's expired sessions stay in the table.
+const seedExpiredSessions = async (userId: string) => {
+  const prefix = crypto.randomUUID();
+  await app.get<Database>(DATABASE).$client`
+    insert into auth.session (id, user_id, token, expires_at, created_at, updated_at)
+    select ${prefix} || '-' || n, ${userId}, ${prefix} || '-token-' || n,
+      now() - interval '1 day', now() - interval '8 days', now() - interval '8 days'
+    from generate_series(1, 150) as n`;
+};
+
+const liveSessions = async (userId: string): Promise<number> =>
+  (
+    await app.get<Database>(DATABASE).$client`
+      select count(*)::int as count from auth.session
+      where user_id = ${userId} and expires_at > now()`
+  )[0].count;
+
+test("the session cap holds for a person with over 100 expired sessions", async () => {
+  const issued = await issueAccount("issued-password-12");
+  const userId = await userIdOf(issued.email);
+  await seedExpiredSessions(userId);
+  for (let attempt = 0; attempt < 5; attempt += 1)
+    expect((await signIn(issued.email, issued.password)).status).toBe(200);
+  expect(await liveSessions(userId)).toBe(3);
+});
+
+test("only live sessions are listed, and ended, past 100 expired ones", async () => {
+  const issued = await issueAccount("issued-password-12");
+  const userId = await userIdOf(issued.email);
+  await seedExpiredSessions(userId);
+  await signIn(issued.email, issued.password);
+  const current = sessionCookie(await signIn(issued.email, issued.password))!;
+
+  const listed = await request("/api/auth/admin/list-user-sessions", {
+    method: "POST",
+    headers: { cookie: await adminCookie() },
+    body: JSON.stringify({ userId }),
+  });
+  expect(listed.status).toBe(200);
+  expect((await listed.json()).sessions).toHaveLength(2);
+
+  const ended = await request("/api/auth/revoke-other-sessions", {
+    method: "POST",
+    headers: { cookie: current },
+    body: "{}",
+  });
+  expect(ended.status).toBe(200);
+  expect(await liveSessions(userId)).toBe(1);
+});
+
 // The refusal the workspace's account settings turns into "Sign in again".
 test("listing sessions and adding a passkey need a sign-in under 15 minutes old", async () => {
   const issued = await issueAccount("issued-password-12");

@@ -286,3 +286,19 @@ export const placeholdersIn = (text: string): string[] => [
     ),
   ),
 ];
+
+/**
+ * A day under the volume chart, from its date alone. Recharts measures a label
+ * with one index and draws it with another, counted over the labels it kept, so
+ * text that depends on the index can be wrong or wider than the space left for it.
+ */
+export const dayTick = (series: Overview["series"], day: string): string => {
+  if (day === series.at(-1)?.day) return "Today";
+  // `YYYY-MM-DD`, a UTC day: its month is named on the first day and the 1st.
+  const named = day === series[0]?.day || day.endsWith("-01");
+  return new Date(`${day}T00:00:00Z`).toLocaleDateString(undefined, {
+    day: "numeric",
+    timeZone: "UTC",
+    ...(named ? { month: "short" } : {}),
+  });
+};
