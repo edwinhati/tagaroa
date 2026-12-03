@@ -171,7 +171,9 @@ function Volume({ series }: { series: Overview["series"] }) {
           <XAxis
             axisLine={false}
             dataKey="day"
-            tickFormatter={(day: string, index) => dayTick(series, day, index)}
+            // The first day names the month and the last is "Today": keep both.
+            interval="preserveStartEnd"
+            tickFormatter={(day: string) => dayTick(series, day)}
             tickLine={false}
             tickMargin={10}
           />
