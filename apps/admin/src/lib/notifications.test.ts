@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 
 import {
+  dayTick,
   type Overview,
   overviewSummary,
   placeholdersIn,
@@ -119,4 +120,27 @@ test("the overview's sentence covers a working day, a quiet one and an empty for
   expect(summary({}, [{ failed: 2, sent: 0 }])).toBe(
     "Nothing has been sent in the last 14 days.",
   );
+});
+
+test("a chart label names the first day's month, each 1st, and Today", () => {
+  const series = [
+    "2026-11-29",
+    "2026-11-30",
+    "2026-12-01",
+    "2026-12-02",
+    "2026-12-03",
+  ].map((day) => ({ day, failed: 0, sent: 1 }));
+  const label = (day: string, month?: "short") =>
+    new Date(`${day}T00:00:00Z`).toLocaleDateString(undefined, {
+      day: "numeric",
+      month,
+      timeZone: "UTC",
+    });
+  expect(series.map(({ day }) => dayTick(series, day))).toEqual([
+    label("2026-11-29", "short"),
+    label("2026-11-30"),
+    label("2026-12-01", "short"),
+    label("2026-12-02"),
+    "Today",
+  ]);
 });
