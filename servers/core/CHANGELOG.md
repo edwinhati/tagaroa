@@ -1,5 +1,13 @@
 # @servers/core
 
+## 0.4.1
+
+### Patch Changes
+
+- 416d895: ISSUE-316: Text with a null character is refused with a clear error instead of failing as a server error.
+- ea9df6e: ISSUE-317: Resetting a password still shows the new password when the person's personal address cannot be read, and the activity filter finds an event by the action it shows.
+- 4fa2307: ISSUE-319: A message the provider accepted is no longer recorded as undeliverable when saving that fails. A request to `/api/auth-management` that does not declare its length is no longer refused.
+
 ## 0.4.0
 
 ### Minor Changes
