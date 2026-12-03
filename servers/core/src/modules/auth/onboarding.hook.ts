@@ -38,6 +38,8 @@ export interface OnboardingOutcome {
   reason?: string;
 }
 
+const NOT_QUEUED = "The notification could not be queued";
+
 /** Someone who has never signed in has no display name worth using. */
 const addressed = (name: unknown, email: string): string =>
   typeof name === "string" && name.trim().length > 0 ? name.trim() : email;
@@ -158,15 +160,30 @@ export class OnboardingHook {
     const userId = asObject(context.body)?.userId;
     if (typeof userId !== "string") return;
 
-    const [account] = await this.database
-      .select({
-        email: user.email,
-        name: user.name,
-        personalEmail: user.personalEmail,
-      })
-      .from(user)
-      .where(eq(user.id, userId))
-      .limit(1);
+    let account: Parameters<typeof resetNotification>[1];
+    try {
+      [account] = await this.database
+        .select({
+          email: user.email,
+          name: user.name,
+          personalEmail: user.personalEmail,
+        })
+        .from(user)
+        .where(eq(user.id, userId))
+        .limit(1);
+    } catch {
+      // The password is already set: failing here would answer with an error and
+      // take the only copy of it from the admin.
+      this.logger.error(
+        `Could not address account.password-reset to ${userId}`,
+      );
+      this.report(returned, {
+        destination: null,
+        queued: false,
+        reason: NOT_QUEUED,
+      });
+      return;
+    }
 
     // No idempotency key: a password may be reissued as often as someone
     // locks themselves out, and each one is a message they need.
@@ -244,9 +261,8 @@ export class OnboardingHook {
         : { destination: send.to, queued: true };
     } catch {
       // Queue errors may echo the payload, including its temporary password.
-      const reason = "The notification could not be queued";
       this.logger.error(`Could not enqueue ${key} for ${send.to}`);
-      return { destination: send.to, queued: false, reason };
+      return { destination: send.to, queued: false, reason: NOT_QUEUED };
     }
   }
 }

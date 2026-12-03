@@ -106,3 +106,9 @@ const eventActions: Record<string, string> = {
 
 export const eventAction = (event: AuthEvent): string =>
   eventActions[event.type] ?? event.type.replaceAll(".", " ");
+
+/** Whether the activity filter keeps the event: the words its row shows count too. */
+export const matchesEvent = (event: AuthEvent, query: string): boolean =>
+  `${eventAction(event)} ${event.type} ${event.actor} ${event.target ?? ""} ${event.detail ?? ""}`
+    .toLowerCase()
+    .includes(query.trim().toLowerCase());

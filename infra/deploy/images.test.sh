@@ -97,6 +97,19 @@ for (const url of ["http://auth/","http://admin/identity-access/work-queue","htt
   if (problems.length) throw new Error(url+": "+problems.join(", ")+"\n"+csp);
   console.log("PASS headers "+url);
 }'
+# A built file is cached for good; a missing one is a 404 no browser may keep.
+docker exec "$id-core" bun -e '
+for (const base of ["http://auth","http://admin","http://workspace","http://engineering/engineering"]) {
+  const shell = await (await fetch(base + "/")).text();
+  const asset = shell.match(/\/assets\/[\w.-]+\.js/)?.[0];
+  if (!asset) throw new Error(base + ": the shell names no asset");
+  for (const [path, status, kept] of [[asset, 200, true], ["/assets/missing-00000000.js", 404, false]]) {
+    const r = await fetch(base + path);
+    const cache = r.headers.get("cache-control") ?? "";
+    if (r.status !== status || /immutable|max-age/.test(cache) !== kept) throw new Error(base + path + ": " + r.status + " " + cache);
+  }
+  console.log("PASS asset caching " + base);
+}'
 # Sign in the way the door does (API host, auth. origin), then read the session as app. does.
 password=$(sed -n 's/^Temporary password.*: //p' "$tmp/bootstrap")
 docker exec -e PASSWORD="$password" "$id-core" bun -e '

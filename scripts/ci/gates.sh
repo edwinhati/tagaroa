@@ -37,6 +37,8 @@ case ${1:-} in
     ;;
   migrations)
     from=${2:?} to=${3:?} failed=0
+    # Not a process substitution: its failure is lost, and reads as "no changes".
+    changes=$(git diff --name-status --no-renames "$from" "$to" -- servers/core/drizzle/)
     while IFS=$'\t' read -r status file; do
       [[ $file == *.sql ]] || continue
       name=${file##*/}
@@ -57,15 +59,17 @@ case ${1:-} in
       else
         echo "$name: adds only"
       fi
-    done < <(git diff --name-status --no-renames "$from" "$to" -- servers/core/drizzle/)
+    done <<< "$changes"
     exit "$failed"
     ;;
   config)
     from=${2:?} to=${3:?} keys=${4:?} failed=0
+    added=$(git diff -U0 "$from" "$to" -- servers/core/.env.example | sed -nE 's/^\+([A-Z][A-Z0-9_]*)=.*/\1/p' | sort -u)
     while read -r key; do
+      [[ -n $key ]] || continue
       if grep -qxF "$key" "$keys"; then echo "$key: on prod"
       else echo "::error::$key is new in servers/core/.env.example and missing from prod's .env. Add it in Infisical (project Tagaroa, env prod); the VM's agent writes it into .env within 5 minutes. Then re-run."; failed=1; fi
-    done < <(git diff -U0 "$from" "$to" -- servers/core/.env.example | sed -nE 's/^\+([A-Z][A-Z0-9_]*)=.*/\1/p' | sort -u)
+    done <<< "$added"
     exit "$failed"
     ;;
   *) echo 'usage: gates.sh migrations|config|range …' >&2; exit 2 ;;

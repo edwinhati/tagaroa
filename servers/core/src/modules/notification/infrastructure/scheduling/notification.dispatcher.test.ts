@@ -64,3 +64,19 @@ test("shutdown with no pass under way returns at once", async () => {
   const { dispatcher } = setup();
   await expect(dispatcher.onModuleDestroy()).resolves.toBeUndefined();
 });
+
+// `NOTIFICATION_WORKER=0` hands the queue to another process: a pass here too
+// would send from a deployment told not to.
+test("a disabled worker never starts a pass, and an enabled one does", async () => {
+  for (const worker of [false, true]) {
+    const drainQueue = { execute: mock(async () => {}) };
+    const dispatcher = new NotificationDispatcher(
+      drainQueue as unknown as DrainQueueUseCase,
+      { batchSize: 20, maxAttempts: 5, pollMilliseconds: 1, worker },
+    );
+    dispatcher.onApplicationBootstrap();
+    await Bun.sleep(30);
+    await dispatcher.onModuleDestroy();
+    expect(drainQueue.execute.mock.calls.length > 0).toBe(worker);
+  }
+});

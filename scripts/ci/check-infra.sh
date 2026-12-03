@@ -35,14 +35,16 @@ else
   echo "actionlint is not installed"; failed+=(actionlint)
 fi
 
+tests=$(git ls-files '*.test.sh') || failed+=("listing *.test.sh")
 while IFS= read -r test; do
+  [[ -n $test ]] || continue
   [[ $needs_images == *" $test "* ]] && continue
   section "$test"
   case $(head -n 1 "$test") in
     *bash*) bash "$test" ;;
     *) sh "$test" ;;
   esac || failed+=("$test")
-done < <(git ls-files '*.test.sh')
+done <<< "$tests"
 
 for test in scripts/with-live.test.mjs scripts/live-bridge.test.mjs scripts/ci/check-migrations.test.mjs; do
   section "$test"
