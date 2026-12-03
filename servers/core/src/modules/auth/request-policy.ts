@@ -18,6 +18,7 @@ import {
 } from "better-auth/api";
 import { setRequestCookie } from "better-auth/cookies";
 
+import { carriesNul, NUL_REFUSED } from "../../platform/http/schema-validation";
 import {
   isFresh,
   isRead,
@@ -187,6 +188,15 @@ export const validateTextFields = (path: string, body: unknown): void => {
       message: `${field} must be text.`,
     });
   }
+};
+
+/** Better Auth stores and looks up what it is sent, and Postgres refuses a NUL. */
+export const refuseNul = (...values: unknown[]): void => {
+  if (!carriesNul(values)) return;
+  throw new APIError("BAD_REQUEST", {
+    code: "INVALID_REQUEST_VALUE",
+    message: NUL_REFUSED,
+  });
 };
 
 export const expiredTemporaryPassword = () =>
@@ -591,6 +601,7 @@ export const validateProfileUpdate = (
 };
 
 export const validateAdminWrite = createAuthMiddleware(async (ctx) => {
+  refuseNul(ctx.body, ctx.query, ctx.params);
   validateTextFields(ctx.path, ctx.body);
   validateTemporaryPassword(ctx.path, ctx.body);
   validatePersonalEmail(ctx.path, ctx.body);

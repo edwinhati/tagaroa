@@ -84,7 +84,7 @@ async grantAssignment(
 
 - The decorator only attaches the schema. Nest's `StandardSchemaValidationPipe`, bound once as
   `APP_PIPE` in `AppModule` (`schemaValidation`, `platform/http/schema-validation.ts`), does the
-  parsing. A parameter with no schema passes through untouched. A module that mounts a controller
+  parsing. A parameter with no schema is not parsed. A module that mounts a controller
   without `AppModule` (a test, a second entrypoint) must bind `schemaValidation` the same way, or
   its handlers receive the raw value (see `directory.controller.test.ts`).
 - The schema holds the field rules and their sentences, and its output is the type the service
@@ -96,6 +96,14 @@ async grantAssignment(
 - A failure is a 400 with `message` (the first issue) and `details: [{ field, message }]` for a
   form that wants to show errors beside inputs.
 - Before parsing, the pipe strips `__proto__`, `prototype` and `constructor` keys at any depth.
+- Postgres text holds no NUL (`\0`), so the pipe answers one with a 400, at any depth, in anything a
+  schema parses and in every route parameter, schema or not. `validateAdminWrite` in
+  `request-policy.ts` does the same for the body, query and parameters of Better Auth's own routes.
+  Neither looks inside an encoded value: a NUL in an OAuth `Basic` header or JWT still reaches the
+  client lookup and answers 500. Guards run before the pipe, so a `@RequiresPermission` route (none
+  yet) would look up its scope parameters first. A raw `@Query()` is not checked:
+  `parseCollectionQuery` drops a NUL from its search and allowlists its filters, and the Meta
+  webhook's `hub.*` values never reach Postgres.
 - Domain rules (a role cannot be assigned at that scope, a user is not a member) stay in the
   service. A schema checks shape; it does not replace those.
 - Keep Zod's key order meaningful: issues are reported in the order the keys are declared.

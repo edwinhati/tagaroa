@@ -30,7 +30,8 @@ describe("jsonb", () => {
   // Postgres never sends non-JSON text for jsonb, so this is a string value Bun
   // already parsed; it must come back as it is rather than throw.
   test("returns an already-parsed string that is not JSON as it is", () => {
-    expect(table.payload.mapFromDriverValue("not json")).toBe("not json");
+    for (const value of ["not json", "{not json", "[not json"])
+      expect(table.payload.mapFromDriverValue(value)).toBe(value);
   });
 
   test("keeps an already-parsed string that reads as a JSON scalar a string", () => {

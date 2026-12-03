@@ -296,3 +296,24 @@ test("an empty optional variable counts as unset and takes its default", () => {
       .NOTIFICATION_WORKER,
   ).toBe(false);
 });
+
+test("NetBird is all or nothing, with HTTPS in production", () => {
+  const netbird = {
+    NETBIRD_API_TOKEN: "token",
+    NETBIRD_URL: "https://netbird.company.example",
+  };
+  expect(validateEnv({ ...production, ...netbird }).NETBIRD_URL).toBe(
+    "https://netbird.company.example",
+  );
+  for (const missing of ["NETBIRD_API_TOKEN", "NETBIRD_URL"])
+    expect(() =>
+      validateEnv({ ...production, ...netbird, [missing]: undefined }),
+    ).toThrow("must be set together");
+  expect(() =>
+    validateEnv({
+      ...production,
+      ...netbird,
+      NETBIRD_URL: "http://netbird.company.example",
+    }),
+  ).toThrow("NETBIRD_URL must use HTTPS in production");
+});

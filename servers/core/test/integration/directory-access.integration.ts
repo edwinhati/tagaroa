@@ -483,6 +483,18 @@ test("subsidiaries, teams, positions, scoped assignments and emergency access pe
   expect((await (await send(own, "GET")).json()).data.permissions).toContain(
     "domain:administer",
   );
+  // Emergency access to one team reaches neither its subsidiary nor a sibling.
+  for (const scope of ["", `&teamId=${siblingId}`])
+    expect(
+      (
+        await (
+          await send(
+            `/api/access-control/me?organizationId=${organizationId}${scope}`,
+            "GET",
+          )
+        ).json()
+      ).data.permissions,
+    ).toEqual([]);
   const sql = app.get<Database>(DATABASE).$client;
   const auditEvents = await sql`
     select type from directory.auth_audit_event where actor_id = ${userId}
@@ -973,4 +985,41 @@ test("an assignment's expiry, the read endpoints and a team's domain answer from
       403,
     );
   }
+});
+
+test("a team's domain is bound, changed and taken away", async () => {
+  const cookie = await adminCookie("super-admin");
+  const userId = await sessionUserId(cookie);
+  const id = crypto.randomUUID();
+  const sql = app.get<Database>(DATABASE).$client;
+  await sql`insert into auth.organization (id, name, slug, created_at) values (${id}, 'Domain', ${id}, now())`;
+  await sql`insert into auth.team (id, name, organization_id, created_at) values (${id}, 'Team', ${id}, now())`;
+  await sql`insert into auth.member (id, user_id, organization_id, role, created_at) values (${id}, ${userId}, ${id}, 'member', now())`;
+  await sql`insert into auth.team_member (id, team_id, user_id) values (${id}, ${id}, ${userId})`;
+  const bind = (domainSlug: unknown, teamId: string = id) =>
+    request(`/api/access-control/teams/${teamId}/domain`, {
+      method: "PUT",
+      headers: { cookie },
+      body: JSON.stringify({ domainSlug }),
+    });
+  const mine = async () =>
+    (
+      (
+        await (
+          await request("/api/access-control/domains", { headers: { cookie } })
+        ).json()
+      ).data as { domainSlug: string; teamId: string }[]
+    )
+      .filter((team) => team.teamId === id)
+      .map((team) => team.domainSlug);
+
+  expect((await bind("unknown")).status).toBe(400);
+  expect((await bind("finance", `missing-${id}`)).status).toBe(404);
+  expect(await mine()).toEqual([]);
+  expect((await bind("engineering")).status).toBe(200);
+  expect(await mine()).toEqual(["engineering"]);
+  expect((await bind("finance")).status).toBe(200);
+  expect(await mine()).toEqual(["finance"]);
+  expect((await bind(null)).status).toBe(200);
+  expect(await mine()).toEqual([]);
 });
