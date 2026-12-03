@@ -1,0 +1,80 @@
+# 6. Subsidiaries and units decide NetBird group membership
+
+Date: 2026-12-03
+
+## Status
+
+Accepted. Builds on [ADR 0005](0005-org-unit-tree-from-hr.md): the unit tree that HR fills
+now also decides who is in which NetBird group.
+
+## Context
+
+NetBird, the company VPN, runs self-hosted on the OCI VM. People sign in to it with their
+Tagaroa account: NetBird's built-in Dex sends them to Tagaroa's sign-in page, and Tagaroa
+returns only their email and name. Group membership, which NetBird's policies use to decide
+who reaches what, is kept by hand in the NetBird dashboard. A transfer in HR moves someone's
+unit in Tagaroa but not their NetBird groups. Suspending or offboarding someone revokes
+NetBird's sign-in tokens, but a device that is already connected may stay on the network
+until NetBird's own login expiry.
+
+NetBird can read groups from a claim in the sign-in token (`jwt_groups_enabled`), but it
+applies them only when the person signs in again, so taking someone out of a group would
+wait for their next sign-in. Its management API sets a user's groups (`auto_groups`) and
+blocks a user (`is_blocked`) immediately.
+
+## Decision
+
+**Tagaroa drives NetBird through its management API.** Core holds a token for a NetBird
+service user with the admin role, and a sync keeps NetBird's users in line with Tagaroa.
+
+- **Network access.** A super-admin assigns an existing NetBird group to a subsidiary or a
+  unit. This mapping is the only new concept. Tagaroa never creates, renames or deletes a
+  NetBird group, and lists NetBird's groups to choose from.
+- **It reaches down.** A group assigned to a subsidiary goes to every member of that
+  subsidiary. A group assigned to a unit goes to the members of that unit and of every unit
+  below it, like other access assigned on a unit. A member of a parent unit does not get a
+  group assigned to a unit below it. Only memberships count: business grants, roles and
+  labels decide nothing here.
+- **Tagaroa owns only the groups it assigns.** A group mapped anywhere is a managed group.
+  The sync sets each person's managed groups to exactly what their memberships call for,
+  removing a managed group added by hand in NetBird. It leaves every unmapped group alone,
+  so groups kept by hand keep working. `groups_propagation_enabled` must be on in NetBird,
+  so a user's devices follow their groups.
+- **Suspension blocks.** A suspended or offboarded account is blocked in NetBird, which is
+  meant to cut off a device that is already connected. Restoring the account unblocks it.
+  Tagaroa never unblocks someone it did not block.
+- **People are linked once.** NetBird creates a user the first time someone signs in. The
+  sync links that user to a Tagaroa account by verified email the first time it sees it,
+  and stores the link (`netbird.account_link`). After that the link, not the email,
+  identifies them, so a changed email cannot move access to someone else. Someone who
+  has never signed in to NetBird is skipped until they have.
+- **When it runs.** Changing a mapping, a membership, or an account's suspension syncs the
+  people it touches at once. A full pass also runs every 5 minutes, which catches first
+  sign-ins and hand edits in NetBird.
+- **Audit.** Every mapping change is audited with its operator. Every change the sync makes
+  in NetBird is audited with no actor, the person, the group and why.
+- **Out of scope.** Policies, networks, resources, routers, posture checks, setup keys and
+  peers stay in the NetBird dashboard. They configure the network rather than decide who
+  is in it.
+
+## Consequences
+
+- An HR transfer now changes network access too, at the same moment as the unit
+  membership. A wrong department in Frappe also takes away the old unit's NetBird groups
+  until it is corrected.
+- After first signing in to NetBird, a person has only NetBird's default groups until the
+  next pass, which takes up to 5 minutes.
+- Anyone who edits mappings decides network access across the group, so only super-admins
+  may. Changing which group a unit gets changes it for everyone below that unit.
+- Tagaroa becomes the source of truth for managed groups. A managed group added by hand in
+  NetBird is removed at the next pass. To keep a hand-managed exception, use a group that
+  is not mapped.
+- If NetBird cannot be reached, nothing changes there and the next pass retries. A failed
+  call never counts as "no groups", so an outage never strips access. Until NetBird
+  answers, a suspension is not enforced there, so the admin console shows when the last
+  pass succeeded.
+- The service user's token expires after at most 365 days. Core reports a refused token
+  as a failed pass, and an operator replaces the token before it expires.
+- Before building, check two things on the running NetBird: that blocking a user
+  disconnects their connected devices, and how users who sign in through Dex appear in
+  the API (their id and email).
