@@ -174,7 +174,7 @@ export class SyncEmployeeUseCase {
       (await this.links.subsidiaries()).get(employee.company);
     if (!organizationId) return null;
     const teamId = employee.department
-      ? await this.links.unitFor(employee.department)
+      ? await this.links.unitFor(employee.department, organizationId)
       : null;
     const from = await this.links.placement(employee.name);
     return from?.organizationId === organizationId && from.teamId === teamId

@@ -79,6 +79,9 @@ shallower than three levels still fits.
 - Renaming a Department's id in Frappe looks like a new department: the sync creates a new
   unit and moves everyone to it, which revokes grants on the old one. Change
   `hr.department_unit` to the new id first.
+- A department's unit is the one linked to it in the subsidiary its company syncs into
+  now. A company moved to another subsidiary gets new units there and its people move to
+  them; the old subsidiary's units stay, unlinked.
 - Moving someone to a company that is not synced changes nothing here, so a missing mapping
   never strips a whole company. An administrator removes their old memberships.
 - The sync places someone once per change in HR. Memberships an administrator removes by

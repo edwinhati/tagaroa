@@ -46,7 +46,10 @@ export class SyncDepartmentsUseCase {
     const units = new Map<string, string>();
     for (const department of departments) {
       try {
-        let id = await this.links.unitFor(department.name);
+        let id = await this.links.unitFor(
+          department.name,
+          department.organizationId,
+        );
         if (!id) {
           id = await this.org.saveUnit({
             id: null,

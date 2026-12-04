@@ -73,10 +73,12 @@ const world = (records: Employee[] = [ada]) => {
     recordPass: async () => {},
     status: async () => ({ failedAt: null, failure: null, succeededAt: null }),
     subsidiaries: async () => new Map([["Tagaroa Cloud", "org-cloud"]]),
-    unitFor: async (department) =>
-      ({ "Platform - TC": "unit-platform", "Sales - TC": "unit-sales" })[
-        department
-      ] ?? null,
+    unitFor: async (department, organizationId) =>
+      organizationId === "org-cloud"
+        ? ({ "Platform - TC": "unit-platform", "Sales - TC": "unit-sales" }[
+            department
+          ] ?? null)
+        : null,
   };
   const org: OrgStructure = {
     place: async (userId, to, from) => void moves.push({ from, to, userId }),

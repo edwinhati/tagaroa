@@ -189,3 +189,40 @@ test("a unit that moves in Frappe is moved and audited once", async () => {
     .where(like(authAuditEvent.detail, `${sales} from %`));
   expect(events.filter(({ type }) => type === "team.updated")).toHaveLength(1);
 });
+
+test("a company moved to another subsidiary gets its units there and its people placed in them", async () => {
+  const other = `${org}-moved`;
+  await db.insert(organization).values({
+    createdAt: new Date(),
+    id: other,
+    name: `${company} moved`,
+    slug: other,
+  });
+  try {
+    const before = (await unit(dept("Sales")))!.id;
+    await db
+      .update(companySubsidiary)
+      .set({ organizationId: other })
+      .where(eq(companySubsidiary.company, company));
+
+    await reconcile();
+
+    const sales = await db
+      .select({ id: team.id, organizationId: team.organizationId })
+      .from(departmentUnit)
+      .innerJoin(team, eq(team.id, departmentUnit.teamId))
+      .where(eq(departmentUnit.department, dept("Sales")));
+    expect(sales).toHaveLength(1);
+    expect(sales[0]).toMatchObject({ organizationId: other });
+    expect(sales[0]!.id).not.toBe(before);
+    const id = await userId();
+    expect(await unitsOf(id)).toEqual([sales[0]!.id]);
+    const [link] = await db
+      .select()
+      .from(employeeAccount)
+      .where(eq(employeeAccount.employee, employee.name));
+    expect(link).toMatchObject({ organizationId: other, teamId: sales[0]!.id });
+  } finally {
+    await db.delete(organization).where(eq(organization.id, other));
+  }
+});
