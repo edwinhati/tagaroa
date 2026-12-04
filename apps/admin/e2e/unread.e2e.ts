@@ -164,15 +164,16 @@ for (const { where, path, read } of [
         window.dispatchEvent(new Event("visibilitychange"));
       });
     await comeBack();
+    await expect.poll(() => reads).toBeGreaterThan(0);
     await issue.click();
     const password = dialog.getByText(/^[A-Za-z0-9_-]{22}$/);
     await expect(password).toBeVisible();
-    // The read already running fails for good.
-    await expect.poll(() => reads, AFTER_RETRIES).toBe(4);
+    // The read already running was stopped, and coming back starts no other.
+    const before = reads;
     await comeBack();
-    // Long enough for a read to have started.
-    await page.waitForTimeout(500);
-    expect(reads).toBe(4);
+    // Longer than the read would have taken to try again and fail for good.
+    await page.waitForTimeout(8_000);
+    expect(reads).toBe(before);
     await expect(password).toBeVisible();
 
     await page.unroute(read);

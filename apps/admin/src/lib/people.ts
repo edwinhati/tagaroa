@@ -388,16 +388,33 @@ const reissueOnScreen = {
 
 /**
  * The reissue dialog sits inside the page's read of the person. While its password
- * is on screen that read must not start by itself, where an answer without the
- * person would take the dialog down, and one that fails must not replace the page.
+ * is on screen that read must not run, whatever asks for it, since an answer without
+ * the person would take the dialog down, and one that fails must not replace the
+ * page. A page with nothing to show yet holds no dialog, so it still reads.
  */
 export function useReissueHold() {
   const held = useMutationState({ filters: reissueOnScreen }).length > 0;
   return {
     held,
-    reads: { refetchOnReconnect: !held, refetchOnWindowFocus: !held },
+    reads: {
+      enabled: ({ state }: { state: { data: unknown } }) =>
+        !held || state.data === undefined,
+    },
   };
 }
+
+/**
+ * Stops the page's read already running as a password is replaced: holding reads
+ * starts no new one, but would still take this one's answer.
+ */
+export const stopPageReads = (queryClient: QueryClient, userId: string) =>
+  Promise.all([
+    queryClient.cancelQueries({ queryKey: ["admin", "people", "page"] }),
+    queryClient.cancelQueries({
+      exact: true,
+      queryKey: personQueryOptions(userId).queryKey,
+    }),
+  ]);
 
 /**
  * After a change to accounts: every read that lists or counts people, and the

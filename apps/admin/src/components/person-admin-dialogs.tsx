@@ -31,6 +31,7 @@ import {
   personalEmailQueryOptions,
   refreshPeople,
   reissueKey,
+  stopPageReads,
 } from "../lib/people";
 import {
   AccountRoleField,
@@ -306,6 +307,7 @@ function ResetPasswordContent({
   open: boolean;
   person: Person;
 }) {
+  const queryClient = useQueryClient();
   // Shown before the act, not after: an admin about to strand somebody should
   // see where the message is going while they can still stop.
   const destination = useQuery({
@@ -353,6 +355,7 @@ function ResetPasswordContent({
         sessionsRevoked,
       };
     },
+    onMutate: () => stopPageReads(queryClient, person.id),
     onError: announce.failed,
     onSuccess: () => {
       announce.done(`Issued a new password to ${person.email}`);

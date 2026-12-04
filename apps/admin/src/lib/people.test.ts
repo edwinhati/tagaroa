@@ -3,6 +3,7 @@ import { describe, expect, test } from "bun:test";
 import {
   focusManager,
   MutationObserver,
+  onlineManager,
   QueryClient,
   QueryClientProvider,
   QueryObserver,
@@ -22,6 +23,7 @@ import {
   reissueKey,
   refreshPeople,
   standingOf,
+  stopPageReads,
   useReissueHold,
   validatePeopleSearch,
 } from "./people";
@@ -258,17 +260,11 @@ describe("useReissueHold", () => {
     await Bun.sleep(0);
     answer("shown-once");
     await done;
-    expect(hold(client)).toEqual({
-      held: true,
-      reads: { refetchOnReconnect: false, refetchOnWindowFocus: false },
-    });
+    expect(hold(client).held).toBe(true);
 
     close();
     await Bun.sleep(10);
-    expect(hold(client)).toEqual({
-      held: false,
-      reads: { refetchOnReconnect: true, refetchOnWindowFocus: true },
-    });
+    expect(hold(client).held).toBe(false);
   });
 
   test("a refused reissue holds nothing, nor does any other change", async () => {
@@ -288,7 +284,7 @@ describe("useReissueHold", () => {
     expect(hold(client).held).toBe(false);
   });
 
-  test("coming back to the tab reads the page again only once dismissed", async () => {
+  test("the page is read again only once the password is dismissed", async () => {
     const client = new QueryClient();
     client.mount();
     const { close, observer } = reissue(client, async () => "shown-once");
@@ -314,18 +310,69 @@ describe("useReissueHold", () => {
     };
     try {
       await comeBack();
+      onlineManager.setOnline(false);
+      onlineManager.setOnline(true);
+      // As another change on the page, finishing late, asks for it.
+      await refreshPeople(client);
       expect(reads).toBe(0);
       expect(page.getCurrentResult().isError).toBe(false);
 
       close();
       await Bun.sleep(10);
       page.setOptions(options());
-      await comeBack();
+      await Bun.sleep(10);
       expect(reads).toBe(1);
     } finally {
       leave();
       client.unmount();
       focusManager.setFocused(undefined);
     }
+  });
+
+  test("a page with nothing to show yet is still read", async () => {
+    const client = new QueryClient();
+    const { close, observer } = reissue(client, async () => "shown-once");
+    await observer.mutate();
+    const page = new QueryObserver(client, {
+      queryFn: async () => "person",
+      queryKey: ["admin", "people", "user-2"],
+      ...hold(client).reads,
+    });
+    const leave = page.subscribe(() => {});
+    await Bun.sleep(10);
+    expect(page.getCurrentResult().data).toBe("person");
+    leave();
+    close();
+  });
+
+  test("a read already running does not replace the page, and no other is stopped", async () => {
+    const client = new QueryClient();
+    const queryKeys = [
+      ["admin", "people", "user-1"],
+      ["admin", "people", "page", {}],
+      ["admin", "people", "user-1", "sessions"],
+    ];
+    const answers: (() => void)[] = [];
+    const reads = queryKeys.map((queryKey) => {
+      client.setQueryData(queryKey, "before");
+      return client
+        .fetchQuery({
+          queryFn: () =>
+            new Promise<string>((resolve) => {
+              answers.push(() => resolve("after"));
+            }),
+          queryKey,
+        })
+        .catch(() => {});
+    });
+    await Bun.sleep(0);
+    await stopPageReads(client, "user-1");
+    for (const answer of answers) answer();
+    await Promise.all(reads);
+    expect(queryKeys.map((queryKey) => client.getQueryData(queryKey))).toEqual([
+      "before",
+      "before",
+      "after",
+    ]);
   });
 });

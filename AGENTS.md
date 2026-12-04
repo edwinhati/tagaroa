@@ -83,8 +83,9 @@ record it belongs to.
 A password shown once must outlive the reads around it. Put its dialog outside what
 the page reads (`RecoveryApproval`), or, where the dialog sits inside the read of the
 person, spread `useReissueHold().reads` into that query and keep the page on screen
-while `held` (`apps/admin/src/lib/people.ts`). Otherwise coming back to the tab reads the
-page again, and a read that fails takes the only copy of the password with it.
+while `held`, and stop a read already running with `stopPageReads` in the mutation's
+`onMutate` (`apps/admin/src/lib/people.ts`). Otherwise the page is read again, and a read
+that fails, or no longer has the person, takes the only copy of the password with it.
 
 A server-paged table in `apps/admin` reads its URL with `useCollectionSearch` and calls
 `useLastPage` with its query and total pages. Otherwise a page past the end shows the
