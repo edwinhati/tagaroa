@@ -166,3 +166,17 @@ test("a unit stays where it is while its parent's unit cannot be read", async ()
     warn.mockRestore();
   }
 });
+
+test("a loop in Frappe's tree ends the pass instead of recursing forever", async () => {
+  // Each names the other as its parent; `save` must stop at one it has already seen.
+  const synced = world([
+    department("North", "South"),
+    department("South", "North"),
+  ]);
+
+  await synced.sync.execute();
+
+  expect(synced.units.size).toBe(2);
+  expect(unitOf(synced, "North")).toBeDefined();
+  expect(unitOf(synced, "South")).toBeDefined();
+});
