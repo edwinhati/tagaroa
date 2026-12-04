@@ -27,16 +27,18 @@ export function CreateSubsidiary() {
   const create = useMutation({
     // Offline, react-query would hold the request and send what the form says later.
     networkMode: "always",
-    mutationFn: () =>
+    // The body is passed in, so the toast names what was created even if the
+    // fields change while it saves.
+    mutationFn: (body: CreateSubsidiaryBody) =>
       coreMutationDocument(
         "/api/auth-management/subsidiaries",
         "POST",
-        { name, slug } satisfies CreateSubsidiaryBody,
+        body,
         "Could not create the subsidiary.",
       ),
     onError: announce.failed,
-    onSuccess: () => {
-      announce.done(`${name} created`);
+    onSuccess: (_, body) => {
+      announce.done(`${body.name} created`);
       setOpen(false);
       setName("");
       setSlug("");
@@ -72,7 +74,7 @@ export function CreateSubsidiary() {
           className="gap-4 grid"
           onSubmit={(event) => {
             event.preventDefault();
-            create.mutate();
+            create.mutate({ name, slug });
           }}
         >
           <label className="gap-1.5 text-xs grid">
