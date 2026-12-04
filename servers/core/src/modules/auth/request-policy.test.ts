@@ -56,6 +56,16 @@ test("validates passwords issued through admin routes", () => {
     }),
   ).toThrow("Password must be at most 256 characters");
 
+  // Better Auth would issue an account with no credential to sign in with.
+  for (const body of [{}, { password: 123 }, undefined])
+    expect(() => validateTemporaryPassword("/admin/create-user", body)).toThrow(
+      "A temporary password is required to issue an account",
+    );
+  // A reissue without one is Better Auth's own 400; only issuing is caught here.
+  expect(() =>
+    validateTemporaryPassword("/admin/set-user-password", {}),
+  ).not.toThrow();
+
   // A route that carries no issued password is not this hook's business.
   expect(() =>
     validateTemporaryPassword("/sign-in/email", { password: "x" }),
