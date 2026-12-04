@@ -89,7 +89,8 @@ password. This works only where closing the dialog unmounts the component that h
 mutation. Where that component stays mounted (it renders `<Dialog open={open}>` itself, or a
 page holds one confirmation for many rows), either refuse to close while the mutation is
 pending (`IdentityRoleDialog`, `OperationDialog`) or disable whatever opens the next dialog
-until it settles (`suppressions.tsx`).
+until it settles (`suppressions.tsx`, and `CreateTeam`, whose save may wait offline after
+its dialog closes).
 
 A dialog that will show a password once must not close while its request runs. Give the
 mutation a `mutationKey` and ask `queryClient.isMutating()` in the close handler: a rendered

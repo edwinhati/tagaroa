@@ -139,7 +139,16 @@ export function CreateTeam({ organizationId }: { organizationId: string }) {
 
   return (
     <Dialog onOpenChange={setOpen} open={open}>
-      <DialogTrigger render={<Button size="sm">New team</Button>} />
+      <DialogTrigger
+        render={
+          // This component stays mounted when the dialog closes, and a save may
+          // wait offline after it does, so its `onSuccess` would close and clear
+          // the dialog opened next: none opens until it settles.
+          <Button disabled={create.isPending} size="sm">
+            New team
+          </Button>
+        }
+      />
       <DialogContent className="sm:max-w-sm">
         <DialogHeader>
           <DialogTitle>New team</DialogTitle>
