@@ -6,6 +6,7 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 
+import { conflictOnUniqueViolation } from "../../../../platform/database/unique-violation";
 import {
   AUDIT_TRAIL,
   type AuditTrail,
@@ -68,7 +69,12 @@ export class LinkCompanyUseCase {
       label = company.displayName;
     }
 
-    await this.links.linkCompany(input.organizationId, input.company);
+    // The checks above can lose a race: two links of one company, or of one
+    // subsidiary, at once. The unique indexes then refuse the second write.
+    await conflictOnUniqueViolation(
+      () => this.links.linkCompany(input.organizationId, input.company),
+      "This subsidiary's or company's link changed at the same time. Reload and try again.",
+    );
     await this.audit.record({
       actorId: actor.id,
       detail: `${input.organizationId}: ${label}`,

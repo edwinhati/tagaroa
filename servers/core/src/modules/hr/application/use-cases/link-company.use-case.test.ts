@@ -1,5 +1,7 @@
 import { describe, expect, mock, test } from "bun:test";
 
+import { ConflictException } from "@nestjs/common";
+
 import type { Operator } from "../../../auth/session-policy";
 import type { EmployeeLinkRepository } from "../../domain/repositories/employee-link.repository";
 import type { EmployeeSource } from "../../domain/repositories/employee-source.port";
@@ -83,6 +85,20 @@ describe("LinkCompanyUseCase", () => {
       "That company already syncs into another subsidiary. Unlink it there first.",
     );
     expect(linkCompany).not.toHaveBeenCalled();
+  });
+
+  test("a link that loses a race to a concurrent one is a conflict, not a 500", async () => {
+    const { linkCompany, now, record, useCase } = setup();
+    linkCompany.mockImplementation(async () => {
+      throw Object.assign(new Error("duplicate key"), { code: "23505" });
+    });
+    const refused = useCase.execute(input, operator());
+    await expect(refused).rejects.toBeInstanceOf(ConflictException);
+    await expect(refused).rejects.toThrow(
+      "This subsidiary's or company's link changed at the same time. Reload and try again.",
+    );
+    expect(record).not.toHaveBeenCalled();
+    expect(now).not.toHaveBeenCalled();
   });
 
   test("refuses a subsidiary that does not exist", async () => {
