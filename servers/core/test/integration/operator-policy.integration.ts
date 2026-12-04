@@ -824,6 +824,39 @@ test("a person search ignores case and takes % and _ as written", async () => {
   expect(await found("name", `zed%${tag}`)).toEqual([]);
 });
 
+// Nearly everyone has the same role, and many names repeat, so the sort alone
+// leaves Postgres free to give a person to two pages and another to none.
+test("paging through people shows each of them exactly once", async () => {
+  const cookie = await adminCookie("super-admin");
+  const sql = app.get<Database>(DATABASE).$client;
+  const tag = crypto.randomUUID();
+  const now = new Date();
+  const ids = Array.from({ length: 60 }, () => crypto.randomUUID());
+  for (const id of ids)
+    await sql`insert into auth."user" (id, name, email, role, created_at, updated_at) values (${id}, ${`Same Name ${tag}`}, ${`${id}@tagaroa.test`}, 'user', ${now}, ${now})`;
+  for (const sortBy of ["role", "name"])
+    for (const sortDirection of ["asc", "desc"]) {
+      const seen: string[] = [];
+      for (let offset = 0; offset < ids.length; offset += 7) {
+        const query = new URLSearchParams({
+          limit: "7",
+          offset: String(offset),
+          searchField: "name",
+          searchOperator: "contains",
+          searchValue: tag,
+          sortBy,
+          sortDirection,
+        });
+        const answer = await request(`/api/auth/admin/list-users?${query}`, {
+          headers: { cookie },
+        });
+        const { users } = await answer.json();
+        seen.push(...users.map((user: { id: string }) => user.id));
+      }
+      expect(seen.sort()).toEqual([...ids].sort());
+    }
+});
+
 // Better Auth turns a body's `userId` into text, so `["<id>"]` names the same
 // person as "<id>" to the endpoint and nobody to a check that expects text.
 test("an id that is not text reaches no admin or organization route", async () => {
@@ -867,6 +900,12 @@ test("an id that is not text reaches no admin or organization route", async () =
         },
         userId: employeeId,
       },
+    ],
+    // A null name is refused by the column, which answered 500.
+    [
+      "admin/update-user",
+      administrator,
+      { data: { name: null }, userId: employeeId },
     ],
   ] as const) {
     const response = await request(`/api/auth/${path}`, {

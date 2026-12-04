@@ -97,7 +97,9 @@ skips creating it, though it still runs `docker compose up` for the compose
 Postgres first, and it skips `access-migrations` and `member-unique`, which
 create databases of their own on 5432. Whatever server it names needs the roles
 `postgres` (a superuser) and `tagaroa` with those names as passwords:
-`database-timezone` signs in as both. The compose container binds 127.0.0.1:5432 too, so to keep a
+`database-timezone` signs in as both. The database must be UTF-8 (`create database … encoding
+'UTF8' template template0`): on a server set up in the C locale it is not, and `last-super-admin`
+fails with `requested character too large for encoding`. The compose container binds 127.0.0.1:5432 too, so to keep a
 machine Postgres there, move it with `POSTGRES_PORT` and point the suite at
 it:
 

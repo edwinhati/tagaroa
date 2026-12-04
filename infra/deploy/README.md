@@ -28,6 +28,6 @@ How dev and prod deploy, and the secrets they need, are in
 [docs/ops/workflows/deploy-dev.md](../../docs/ops/workflows/deploy-dev.md) and
 [docs/ops/workflows/release-prod.md](../../docs/ops/workflows/release-prod.md).
 
-`bun run check:infra` runs `deploy.test.sh` with the other self-tests.
+`bun run check:infra` runs `deploy.test.sh` and `smoke.test.sh` with the other self-tests.
 `images.test.sh` and `browsers.test.sh` need built images; run them by hand as their
 headers say.

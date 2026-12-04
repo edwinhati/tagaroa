@@ -172,7 +172,9 @@ export const validateAdminUserUpdate = (path: string, body: unknown): void => {
 /**
  * Better Auth turns these fields into text once its hooks have run: `["<id>"]`
  * becomes "<id>" there, but names nobody to a check here that expects text, so
- * the target, its ended sessions and the audit entry would all be skipped.
+ * the target, its ended sessions and the audit entry would all be skipped. A
+ * name it writes as sent: a list or an object would be stored as its text, and
+ * null refused by the column with a 500.
  */
 export const validateTextFields = (path: string, body: unknown): void => {
   if (!path.startsWith("/admin/") && !path.startsWith("/organization/")) return;
@@ -180,6 +182,7 @@ export const validateTextFields = (path: string, body: unknown): void => {
   const fields = {
     userId: request?.userId,
     "data.email": asObject(request?.data)?.email,
+    "data.name": asObject(request?.data)?.name,
   };
   for (const [field, value] of Object.entries(fields)) {
     if (value === undefined || typeof value === "string") continue;

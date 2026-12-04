@@ -1,6 +1,7 @@
 # tagaroa
 
 Bun + Turborepo monorepo. Workspaces: `apps/*`, `domains/*`, `packages/*`, `servers/*`.
+`CLAUDE.md` is a symlink to this file: edit `AGENTS.md`.
 
 ## Agent skills
 
@@ -81,7 +82,9 @@ record it belongs to.
 
 A server-paged table in `apps/admin` reads its URL with `useCollectionSearch` and calls
 `useLastPage` with its query and total pages. Otherwise a page past the end shows the
-empty message, as if there were no rows at all.
+empty message, as if there were no rows at all. The server must give every row one fixed place: end the
+sort in a unique column (`docs/agents/api.md`, "Collections"), or rows that tie repeat on one
+page and go missing from another.
 
 UI implementation routes through skills: `animate` for new motion,
 `fixing-motion-performance` for janky motion, `better-accessibility` for keyboard, focus and

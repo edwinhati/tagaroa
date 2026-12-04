@@ -38,7 +38,9 @@ service. Read this before adding or changing an endpoint.
   parsed search, filters and sort itself first, or it accepts a `sort` it ignores. Every page is a
   fresh read, so the rows `pageCollection` slices must come back in one total order: end the
   repository's `orderBy` with a unique column (`asc(team.name), asc(team.id)`), or rows that
-  share a name can trade places between reads and one is listed twice, another never. A table listing
+  share a name can trade places between reads and one is listed twice, another never. Better Auth's
+  `/admin/list-users` sorts by one column only; `tieBroken` in `auth.persistence.module.ts` adds the
+  user's id after it. A table listing
   can use `collectionOver` (`platform/database/collection.ts`), which does all of it in SQL; its
   `unique` column (the primary key) is sorted by last for the same reason.
 - **Auth on every route.** `@Roles([...])` for a role-gated route, `@SessionOnly()` for any
