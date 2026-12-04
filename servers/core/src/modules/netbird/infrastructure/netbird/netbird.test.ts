@@ -1,6 +1,6 @@
 import { afterEach, expect, spyOn, test } from "bun:test";
 
-import { netbirdDirectory, toUser } from "./netbird";
+import { netbirdDirectory, toGroup, toUser } from "./netbird";
 
 afterEach(() => {
   (globalThis.fetch as unknown as { mockRestore?: () => void }).mockRestore?.();
@@ -27,6 +27,17 @@ test("a user is read field by field, and service users are dropped", () => {
     toUser({ id: "svc", is_service_user: true, role: "admin" }),
   ).toBeUndefined();
   expect(toUser({ email: "no-id@acme.example", role: "user" })).toBeUndefined();
+});
+
+test("a group without an id is dropped, and one without a name is shown by its id", () => {
+  expect(toGroup({ id: "g1", name: "Engineering" })).toEqual({
+    id: "g1",
+    name: "Engineering",
+  });
+  expect(toGroup({ id: "g2", name: "" })).toEqual({ id: "g2", name: "g2" });
+  expect(toGroup({ id: "", name: "Nameless" })).toBeUndefined();
+  expect(toGroup({ name: "No id" })).toBeUndefined();
+  expect(toGroup("g3")).toBeUndefined();
 });
 
 test("a missing list fails rather than reading as nobody", async () => {
