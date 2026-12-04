@@ -12,6 +12,7 @@ import {
 import {
   POSITION_SOURCE,
   type PositionSource,
+  type SourcedPosition,
 } from "../../../directory/application/position-source.facade";
 import {
   type Action,
@@ -102,7 +103,13 @@ export class SyncEmployeeUseCase {
       employee.status === "Active" &&
       (found ? !found.banned && !found.privileged : action.kind === "issue");
     const move = placeable ? await this.move(employee) : null;
-    if (typeof named !== "string" && (adopts || move || action.kind !== "none"))
+    if (
+      typeof named !== "string" &&
+      (adopts ||
+        move ||
+        action.kind !== "none" ||
+        (await this.positionChanges(employee, placeable ? found : null)))
+    )
       return this.apply(employee.name, today);
 
     if (adopts && found) await this.links.link(employee.name, found.id);
@@ -131,8 +138,24 @@ export class SyncEmployeeUseCase {
       );
       await this.links.setPlacement(employee.name, move.to);
     }
-    if (placeable && accountId) await this.position(employee, accountId);
+    if (placeable && accountId) {
+      const position = await this.position(employee, accountId);
+      if (position) await this.positions.set(position);
+    }
     return action;
+  }
+
+  /**
+   * Whether the record would change an account's position, which a record the
+   * pass listed must not do without a re-read: a title a webhook set since would
+   * be put back to the listed one.
+   */
+  private async positionChanges(
+    employee: Employee,
+    account: AccountState | null,
+  ): Promise<boolean> {
+    const position = account && (await this.position(employee, account.id));
+    return position ? this.positions.differs(position) : false;
   }
 
   /**
@@ -142,14 +165,17 @@ export class SyncEmployeeUseCase {
    * record with no designation leaves the position alone, and a manager with no
    * account yet is set once they have one.
    */
-  private async position(employee: Employee, userId: string): Promise<void> {
-    if (!employee.designation || !employee.company) return;
+  private async position(
+    employee: Employee,
+    userId: string,
+  ): Promise<SourcedPosition | null> {
+    if (!employee.designation || !employee.company) return null;
     const placed = await this.links.placement(employee.name);
     // Only in the subsidiary their company is synced into now: a move to a company
     // that is not synced leaves them placed where they were, not titled there anew.
     const syncedInto = (await this.links.subsidiaries()).get(employee.company);
-    if (!placed || placed.organizationId !== syncedInto) return;
-    await this.positions.set({
+    if (!placed || placed.organizationId !== syncedInto) return null;
+    return {
       managerUserId: employee.reportsTo
         ? await this.links.accountFor(employee.reportsTo)
         : null,
@@ -157,7 +183,7 @@ export class SyncEmployeeUseCase {
       source: `${SOURCE} ${employee.name}`,
       title: employee.designation,
       userId,
-    });
+    };
   }
 
   /**

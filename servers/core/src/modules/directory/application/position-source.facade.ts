@@ -32,6 +32,11 @@ export interface SourcedPosition {
 export interface PositionSource {
   /** True when the position changed. Nothing is written or audited when it is already so. */
   set(position: SourcedPosition): Promise<boolean>;
+  /**
+   * True when the held title or manager is not this one. Writes nothing. A manager
+   * `set` would leave out reads as a difference every time.
+   */
+  differs(position: SourcedPosition): Promise<boolean>;
 }
 
 @Injectable()
@@ -44,10 +49,22 @@ export class PositionSourceFacade implements PositionSource {
     private readonly manage: ManagePositionUseCase,
   ) {}
 
-  async set(position: SourcedPosition): Promise<boolean> {
-    const current = (await this.positions.listForUser(position.userId)).find(
+  private async current(position: SourcedPosition) {
+    return (await this.positions.listForUser(position.userId)).find(
       (one) => one.organizationId === position.organizationId,
     );
+  }
+
+  async differs(position: SourcedPosition): Promise<boolean> {
+    const current = await this.current(position);
+    return (
+      current?.title !== position.title ||
+      current.managerUserId !== position.managerUserId
+    );
+  }
+
+  async set(position: SourcedPosition): Promise<boolean> {
+    const current = await this.current(position);
     const managers = position.managerUserId
       ? [position.managerUserId, null]
       : [null];
