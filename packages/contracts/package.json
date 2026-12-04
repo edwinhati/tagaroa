@@ -8,6 +8,7 @@
     "./access-control": "./src/access-control.ts",
     "./directory": "./src/directory.ts",
     "./identity": "./src/identity.ts",
+    "./hr": "./src/hr.ts",
     "./netbird": "./src/netbird.ts",
     "./notifications": "./src/notifications.ts",
     "./requests/*": "./src/requests/*.ts"

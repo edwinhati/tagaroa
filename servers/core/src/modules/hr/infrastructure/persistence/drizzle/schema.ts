@@ -1,4 +1,4 @@
-import { pgSchema, text, timestamp } from "drizzle-orm/pg-core";
+import { integer, pgSchema, text, timestamp } from "drizzle-orm/pg-core";
 
 import {
   organization,
@@ -51,4 +51,12 @@ export const departmentUnit = hrSchema.table("department_unit", {
     .notNull()
     .unique()
     .references(() => team.id, { onDelete: "cascade" }),
+});
+
+/** One row: how the last reconcile pass went, across replicas. */
+export const hrSyncStatus = hrSchema.table("sync_status", {
+  id: integer("id").primaryKey().default(1),
+  succeededAt: timestamp("succeeded_at"),
+  failedAt: timestamp("failed_at"),
+  failure: text("failure"),
 });

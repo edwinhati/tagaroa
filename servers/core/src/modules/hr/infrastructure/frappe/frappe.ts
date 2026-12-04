@@ -1,7 +1,7 @@
 import { asObject } from "@repo/contracts";
 
 import { hmacMatches } from "../../../../platform/http/signed-webhook";
-import type { Department, Employee } from "../../domain/employee";
+import type { Company, Department, Employee } from "../../domain/employee";
 import type { EmployeeSource } from "../../domain/repositories/employee-source.port";
 
 export interface FrappeOptions {
@@ -76,6 +76,13 @@ export const toDepartment = (value: unknown): Department | undefined => {
   };
 };
 
+export const toCompany = (value: unknown): Company | undefined => {
+  const record = asObject(value);
+  const name = text(record?.name);
+  if (!record || !name) return undefined;
+  return { displayName: text(record.company_name) ?? name, name };
+};
+
 const FIELDS = [
   "name",
   "employee_name",
@@ -92,6 +99,7 @@ const DEPARTMENT_FIELDS = [
   "company",
   "parent_department",
 ];
+const COMPANY_FIELDS = ["name", "company_name"];
 const PAGE = 500;
 
 /** Frappe HR's REST API as the module's `EmployeeSource`. */
@@ -150,5 +158,6 @@ export const frappeEmployees = (options: FrappeOptions): EmployeeSource => {
 
     employees: () => list("Employee", FIELDS, toEmployee),
     departments: () => list("Department", DEPARTMENT_FIELDS, toDepartment),
+    companies: () => list("Company", COMPANY_FIELDS, toCompany),
   };
 };

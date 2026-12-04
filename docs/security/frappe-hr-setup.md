@@ -70,19 +70,23 @@ them or moving them.
 ## 4. Companies and departments
 
 Which subsidiary each Frappe Company is, and which unit each Department is, are decided in
-[ADR 0005](../adr/0005-org-unit-tree-from-hr.md). Until the admin console edits these
-mappings, set them in the core database:
+[ADR 0005](../adr/0005-org-unit-tree-from-hr.md).
+
+**Companies** are linked in the admin console: on **Subsidiaries**, a super-admin picks the
+subsidiary's company under **Frappe HR**, or "Not synced". A company without a link is
+ignored, and one company syncs into one subsidiary. The change is in the audit log and
+starts a pass at once. The same box shows when the last pass succeeded, or why it failed;
+the core API user needs read access to Company for the list.
+
+**Existing teams** are still matched in the core database, before their company is linked,
+so the sync reuses the team instead of creating a new unit for its department:
 
 ```sql
--- One row per synced company; a company without a row is ignored.
-insert into hr.company_subsidiary (company, organization_id) values ('<Frappe Company>', '<subsidiary id>');
--- Optional, before the first sync: reuse an existing team for a department
--- instead of letting the sync create a new unit for it.
 insert into hr.department_unit (department, team_id) values ('<Frappe Department id>', '<team id>');
 ```
 
 Employee moves are in the audit log as from Frappe HR, and they revoke grants on the unit
-or subsidiary left. Map every company and existing team before the first sync.
+or subsidiary left. Match every existing team before linking its company.
 
 The next pass creates a unit for every other department of a mapped company, copies the
 tree, and places each active employee in their subsidiary and department's unit.

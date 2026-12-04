@@ -4,6 +4,7 @@ import { createHmac } from "node:crypto";
 import type { Employee } from "../../domain/employee";
 import {
   frappeEmployees,
+  toCompany,
   toDepartment,
   toEmployee,
   verifyFrappeSignature,
@@ -201,4 +202,38 @@ test("a missing record is none, and any other refusal fails the read", async () 
   expect(await source.employee("HR-EMP-00001")).toBeUndefined();
   // A pass that cannot read the list must fail rather than see nobody.
   await expect(source.employees()).rejects.toThrow("Frappe answered 403");
+});
+
+test("a company is read by its id, named by company_name when it has one", () => {
+  expect(
+    toCompany({ company_name: "Tagaroa Cloud Pte Ltd", name: "Tagaroa Cloud" }),
+  ).toEqual({ displayName: "Tagaroa Cloud Pte Ltd", name: "Tagaroa Cloud" });
+  expect(toCompany({ name: "Tagaroa Cloud" })).toEqual({
+    displayName: "Tagaroa Cloud",
+    name: "Tagaroa Cloud",
+  });
+  expect(toCompany({ company_name: "Nameless" })).toBeUndefined();
+});
+
+test("companies are listed from the Company doctype", async () => {
+  const fetch = spyOn(globalThis, "fetch").mockResolvedValueOnce(
+    Response.json({
+      data: [{ company_name: "Tagaroa Cloud Pte Ltd", name: "Tagaroa Cloud" }],
+    }),
+  );
+  const source = frappeEmployees({
+    apiKey: "key",
+    apiSecret: "secret",
+    url: "https://hr.example.com",
+  });
+
+  expect(await source.companies()).toEqual([
+    { displayName: "Tagaroa Cloud Pte Ltd", name: "Tagaroa Cloud" },
+  ]);
+  const url = new URL(String(fetch.mock.calls[0]![0]));
+  expect(url.pathname).toBe("/api/resource/Company");
+  expect(JSON.parse(url.searchParams.get("fields")!)).toEqual([
+    "name",
+    "company_name",
+  ]);
 });

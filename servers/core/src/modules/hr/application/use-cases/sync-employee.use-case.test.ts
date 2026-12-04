@@ -56,12 +56,16 @@ const world = (records: Employee[] = [ada]) => {
     employeeFor: async (accountId) =>
       [...links].find(([, id]) => id === accountId)?.[0] ?? null,
     link: async (employee, accountId) => void links.set(employee, accountId),
+    linkCompany: async () => {},
     linkUnit: async () => {},
+    organizationExists: async () => true,
     placement: async (employee) => placements.get(employee) ?? null,
     setPlacement: async (employee, placement) => {
       if (placement) placements.set(employee, placement);
       else placements.delete(employee);
     },
+    recordPass: async () => {},
+    status: async () => ({ failedAt: null, failure: null, succeededAt: null }),
     subsidiaries: async () => new Map([["Tagaroa Cloud", "org-cloud"]]),
     unitFor: async (department) =>
       ({ "Platform - TC": "unit-platform", "Sales - TC": "unit-sales" })[
@@ -73,6 +77,7 @@ const world = (records: Employee[] = [ada]) => {
     saveUnit: async () => "unit",
   };
   const source: EmployeeSource = {
+    companies: async () => [],
     departments: async () => [],
     employee: async (name) => records.find((record) => record.name === name),
     employees: async () => records,

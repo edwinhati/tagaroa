@@ -15,7 +15,7 @@ module, described below.
 | `access-control` | Business permissions, roles, scoped assignments, decisions, break-glass, business access reviews and team → domain bindings.                   |
 | `audit`          | `AuditTrail`. The only writer of `auth_audit_event`.                                                                                           |
 | `directory`      | The group as an admin sees it: positions, privileged access reviews, the dashboard and the personal-address read.                              |
-| `hr`             | Frappe HR records → accounts and units: joiners issued and placed, transfers moved, leavers offboarded.                                        |
+| `hr`             | Frappe HR records → accounts and units: joiners issued and placed, transfers moved, leavers offboarded; the company links and pass status.     |
 | `netbird`        | Subsidiaries and units → NetBird group membership, and suspension → a NetBird block (ADR 0006).                                                |
 | `notification`   | Wording, the queue, delivery, receipts and suppression, on three channels.                                                                     |
 

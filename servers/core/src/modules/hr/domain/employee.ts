@@ -32,6 +32,13 @@ export interface Department {
   parent: string | null;
 }
 
+/** A Frappe HR Company. Linked to a subsidiary, its departments and people are synced. */
+export interface Company {
+  /** Frappe's id, e.g. `Tagaroa Cloud`. */
+  name: string;
+  displayName: string;
+}
+
 export type Action =
   | { kind: "issue" }
   | { kind: "offboard" }

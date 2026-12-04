@@ -45,7 +45,8 @@ shallower than three levels still fits.
   adds a grant. Suspended and privileged accounts are never placed. Someone HR offboards
   and later rehires is placed afresh.
 - **Mappings.** `hr.company_subsidiary` names the subsidiary for each synced Frappe Company;
-  a company without a row is not synced at all. `hr.department_unit` links each Frappe
+  a company without a row is not synced at all. A super-admin sets it on the admin
+  console's Subsidiaries page, one company per subsidiary. `hr.department_unit` links each Frappe
   Department to its unit: the sync adds a row for each unit it creates, and an
   administrator adds one to match an existing team before the first sync.
 - **Units are never deleted by the sync.** A department that disappears or is disabled in

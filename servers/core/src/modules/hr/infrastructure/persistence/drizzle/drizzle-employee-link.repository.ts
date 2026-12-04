@@ -5,9 +5,18 @@ import {
   DATABASE,
   type Database,
 } from "../../../../../platform/database/database.module";
+import { organization } from "../../../../auth/infrastructure/persistence/drizzle/schema";
 import type { Placement } from "../../../domain/employee";
-import type { EmployeeLinkRepository } from "../../../domain/repositories/employee-link.repository";
-import { companySubsidiary, departmentUnit, employeeAccount } from "./schema";
+import type {
+  EmployeeLinkRepository,
+  SyncStatus,
+} from "../../../domain/repositories/employee-link.repository";
+import {
+  companySubsidiary,
+  departmentUnit,
+  employeeAccount,
+  hrSyncStatus,
+} from "./schema";
 
 @Injectable()
 export class DrizzleEmployeeLinkRepository implements EmployeeLinkRepository {
@@ -73,5 +82,46 @@ export class DrizzleEmployeeLinkRepository implements EmployeeLinkRepository {
 
   async linkUnit(department: string, teamId: string): Promise<void> {
     await this.database.insert(departmentUnit).values({ department, teamId });
+  }
+
+  async organizationExists(organizationId: string): Promise<boolean> {
+    const rows = await this.database
+      .select({ id: organization.id })
+      .from(organization)
+      .where(eq(organization.id, organizationId));
+    return rows.length > 0;
+  }
+
+  async linkCompany(
+    organizationId: string,
+    company: string | null,
+  ): Promise<void> {
+    await this.database.transaction(async (tx) => {
+      await tx
+        .delete(companySubsidiary)
+        .where(eq(companySubsidiary.organizationId, organizationId));
+      if (company)
+        await tx.insert(companySubsidiary).values({ company, organizationId });
+    });
+  }
+
+  async status(): Promise<SyncStatus> {
+    const [row] = await this.database.select().from(hrSyncStatus);
+    return {
+      failedAt: row?.failedAt ?? null,
+      failure: row?.failure ?? null,
+      succeededAt: row?.succeededAt ?? null,
+    };
+  }
+
+  async recordPass(failure: string | null): Promise<void> {
+    const now = new Date();
+    const set = failure
+      ? { failedAt: now, failure }
+      : { failure: null, succeededAt: now };
+    await this.database
+      .insert(hrSyncStatus)
+      .values({ id: 1, ...set })
+      .onConflictDoUpdate({ set, target: hrSyncStatus.id });
   }
 }
