@@ -1308,6 +1308,64 @@ test("an identity role submitted offline goes to the person it was submitted for
   }
 });
 
+test("an identity role dialog cannot close while its save runs, so it never closes the next one", async ({
+  page,
+}) => {
+  const sql = new SQL(databaseUrl);
+  const [original] =
+    await sql`select role from auth."user" where email = ${operator.email}`;
+  try {
+    await sql`update auth."user" set role = 'super-admin' where email = ${operator.email}`;
+    await page.goto("/identity-access/privileged-access");
+    await page
+      .getByRole("button", { name: "Assign identity role", exact: true })
+      .click();
+    // By name: the failure's toast is a dialog too.
+    const dialog = page.getByRole("dialog", {
+      name: "Assign identity role",
+      exact: true,
+    });
+    await dialog.getByLabel("Person").selectOption({ index: 1 });
+    await dialog.getByLabel("Identity role").selectOption({ index: 1 });
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await page.route("**/admin/update-user", async (route) => {
+      await held;
+      await route.fulfill({
+        status: 503,
+        contentType: "application/json",
+        body: JSON.stringify({ message: "QA unavailable" }),
+      });
+    });
+    await dialog
+      .getByRole("button", { name: "Assign identity role", exact: true })
+      .click();
+    await expect(
+      dialog.getByRole("button", { name: "Assigning…", exact: true }),
+    ).toBeVisible();
+    await page.keyboard.press("Escape");
+    // The corner button and the footer's: both are refused while it saves.
+    for (const close of await dialog
+      .getByRole("button", { name: "Close", exact: true })
+      .all())
+      await close.click();
+    await expect(dialog).toBeVisible();
+    release();
+    await expect(
+      dialog.getByRole("button", { name: "Assign identity role", exact: true }),
+    ).toBeEnabled();
+    await dialog
+      .getByRole("button", { name: "Close", exact: true })
+      .last()
+      .click();
+    await expect(dialog).toHaveCount(0);
+  } finally {
+    await page.unroute("**/admin/update-user");
+    await sql`update auth."user" set role = ${original.role} where email = ${operator.email}`;
+    await sql.close();
+  }
+});
+
 test("membership, scoped assignment, emergency access, impersonation and deletion work through the UI", async ({
   page,
 }) => {

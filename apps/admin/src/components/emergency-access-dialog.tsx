@@ -75,6 +75,8 @@ export function EmergencyAccessDialog({
     },
   });
   const end = useMutation({
+    // The dialog cannot close while this runs, so it fails offline rather than waits.
+    networkMode: "always",
     mutationFn: () => endEmergencyAccess(active?.id ?? ""),
     onError: announce.failed,
     onSuccess: async () => {
@@ -89,7 +91,14 @@ export function EmergencyAccessDialog({
   );
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog
+      open={open}
+      // This component stays mounted when the dialog closes, so an end still in
+      // flight would close the dialog opened next: it cannot close until it settles.
+      onOpenChange={(next) => {
+        if (next || !end.isPending) onOpenChange(next);
+      }}
+    >
       <DialogContent>
         <DialogHeader>
           <div className="gap-2 flex items-center">

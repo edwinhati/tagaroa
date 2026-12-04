@@ -197,6 +197,7 @@ function TemplateList({
                     </DropdownMenuItem>
                     {selected.status === "draft" ? (
                       <DropdownMenuItem
+                        disabled={publish.isPending || discard.isPending}
                         onClick={() =>
                           setConfirmation({
                             action: "publish",
@@ -213,6 +214,7 @@ function TemplateList({
                       <DropdownMenuSeparator />
                       <DropdownMenuGroup>
                         <DropdownMenuItem
+                          disabled={publish.isPending || discard.isPending}
                           onClick={() =>
                             setConfirmation({
                               action: "discard",
