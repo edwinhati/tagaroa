@@ -30,7 +30,9 @@ None. A failure fails the run (see "On failure").
 Development builds one image per deployable and pushes it to Artifact Keeper
 (`registry.engineering.tagaroa.cc`, private, see "Registry access"):
 `tagaroa/core-service`, `tagaroa/auth`, `tagaroa/admin`, `tagaroa/workspace` and
-`tagaroa/engineering`.
+`tagaroa/engineering`. The front ends' Caddy stage is cached in `tagaroa/build-cache`
+(`caddy-amd64`, `caddy-arm64`), which every app shares; deleting it costs the next
+build about a minute per platform, nothing else.
 
 **Versions come from changesets** (`.changeset/README.md`), and an image's tag is its
 version. `scripts/ci/plan-images.sh` applies `changeset version --snapshot alpha` to the
