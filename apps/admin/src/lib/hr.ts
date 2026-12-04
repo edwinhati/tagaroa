@@ -60,6 +60,15 @@ export const linkCompany = (body: LinkCompanyBody) =>
     "Could not change the subsidiary's HR company.",
   );
 
+/** Start a pass now; it runs in the background and the status shows how it went. */
+export const startHrPass = () =>
+  coreMutationDocument(
+    "/api/hr/sync",
+    "POST",
+    {},
+    "Could not start a Frappe HR pass.",
+  );
+
 /** A link starts a pass at once, so the status, the units and the people all change. */
 export const refreshHr = (queryClient: QueryClient) =>
   Promise.all([

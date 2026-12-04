@@ -37,6 +37,7 @@ const controller = (
     { employeeFor: async () => linked } as unknown as EmployeeLinkRepository,
     { employee: read } as unknown as EmployeeSource,
     config,
+    { now: () => {} },
   );
 
 describe("HrController.person", () => {
@@ -91,5 +92,33 @@ describe("HrController.person", () => {
     await expect(
       controller(async () => record, "HR-EMP-00001", null).person("u1"),
     ).rejects.toThrow("Frappe HR is not configured.");
+  });
+});
+
+describe("HrController.startPass", () => {
+  test("starts a pass and answers at once", () => {
+    let started = 0;
+    const hr = new HrController(
+      {} as LinkCompanyUseCase,
+      {} as EmployeeLinkRepository,
+      {} as EmployeeSource,
+      options,
+      { now: () => void (started += 1) },
+    );
+    expect(hr.startPass()).toEqual({ data: { started: true } });
+    expect(started).toBe(1);
+  });
+
+  test("an unconfigured connection answers 503 and starts nothing", () => {
+    let started = 0;
+    const hr = new HrController(
+      {} as LinkCompanyUseCase,
+      {} as EmployeeLinkRepository,
+      {} as EmployeeSource,
+      null,
+      { now: () => void (started += 1) },
+    );
+    expect(() => hr.startPass()).toThrow("Frappe HR is not configured.");
+    expect(started).toBe(0);
   });
 });

@@ -1,3 +1,5 @@
+import { type Wire } from "@repo/contracts";
+import { type HrStatus } from "@repo/contracts/hr";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -8,7 +10,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@repo/ui/components/alert-dialog";
-import { buttonVariants } from "@repo/ui/components/button";
+import { Button, buttonVariants } from "@repo/ui/components/button";
 import {
   Select,
   SelectContent,
@@ -27,6 +29,7 @@ import {
   hrStatusQueryOptions,
   linkCompany,
   refreshHr,
+  startHrPass,
 } from "../lib/hr";
 import { Mark, SurfaceBanner } from "./admin-surface";
 import { exactTime } from "./notification-status";
@@ -36,17 +39,56 @@ import { MutedLine, Row, Unread } from "./person-workspace/tab-row";
 const STALE_MS = 3 * 60 * 60_000;
 const NONE = "none";
 
-/** How the Frappe HR sync is doing: when it last succeeded, and why it is failing if it is. */
-export function HrSyncStatus() {
+/**
+ * A super-admin's "Sync now": a pass starts at once rather than within the hour. It
+ * runs in the background, so the status above it shows the result a little later.
+ */
+function SyncNow() {
+  const queryClient = useQueryClient();
+  const start = useMutation({
+    mutationFn: startHrPass,
+    onError: announce.failed,
+    onSuccess: () => {
+      announce.done("A Frappe HR pass has started");
+      // The pass takes a while; read the status again once it has likely finished.
+      setTimeout(() => void refreshHr(queryClient), 30_000);
+    },
+  });
+  return (
+    <Button
+      disabled={start.isPending}
+      onClick={() => start.mutate()}
+      size="sm"
+      variant="outline"
+    >
+      Sync now
+    </Button>
+  );
+}
+
+/** How the Frappe HR sync is doing, with "Sync now" for a super-admin. */
+export function HrSyncStatus({ canSync }: { canSync: boolean }) {
   const status = useQuery(hrStatusQueryOptions);
   if (!status.data?.configured) return null;
-  const { failedAt, failure, succeededAt } = status.data;
+  const line = statusLine(status.data, status.dataUpdatedAt);
+  return (
+    <div className="gap-3 flex flex-wrap items-start justify-between">
+      <div className="min-w-0 flex-1">{line}</div>
+      {canSync ? <SyncNow /> : null}
+    </div>
+  );
+}
+
+/** When the sync last succeeded, and why it is failing if it is. */
+function statusLine(
+  { failedAt, failure, succeededAt }: Wire<HrStatus>,
+  readAt: number,
+) {
   const failing =
     failedAt !== null &&
     (succeededAt === null || new Date(failedAt) > new Date(succeededAt));
   const stale =
-    succeededAt === null ||
-    status.dataUpdatedAt - new Date(succeededAt).getTime() > STALE_MS;
+    succeededAt === null || readAt - new Date(succeededAt).getTime() > STALE_MS;
   const last = succeededAt
     ? `The last full pass was at ${exactTime(succeededAt)}.`
     : "No pass has succeeded yet.";
