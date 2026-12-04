@@ -49,6 +49,7 @@ import {
   savePosition,
 } from "../lib/directory";
 import { type Person, refreshPeople } from "../lib/people";
+import { useHrSetsPosition } from "./hr-connection";
 import {
   EditPersonDialog,
   ResetPasswordDialog,
@@ -389,6 +390,7 @@ export function PositionDialog({
       position.userId === person.id &&
       position.organizationId === resolvedOrganizationId,
   );
+  const hrSetsPosition = useHrSetsPosition(person.id, resolvedOrganizationId);
   const [title, setTitle] = useState(existing?.title ?? "");
   const [managerUserId, setManagerUserId] = useState(
     existing?.managerUserId ?? "",
@@ -454,6 +456,13 @@ export function PositionDialog({
             Record how {person.name || person.email} appears in the directory.
             This never changes their permissions.
           </DialogDescription>
+          {hrSetsPosition ? (
+            <p className="text-[12px] text-muted-foreground">
+              Frappe HR sets this position from their Designation and Reports
+              To, so a change here is replaced on its next pass while their
+              record has a designation.
+            </p>
+          ) : null}
         </DialogHeader>
         <div className="gap-4 grid">
           <label className="gap-2 text-sm font-medium grid">

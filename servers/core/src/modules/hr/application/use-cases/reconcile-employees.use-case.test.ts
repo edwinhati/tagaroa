@@ -31,6 +31,8 @@ const employee = (name: string): Employee => ({
   personalEmail: `${name}@example.com`,
   company: null,
   department: null,
+  designation: null,
+  reportsTo: null,
   relievingDate: null,
   status: "Active",
 });

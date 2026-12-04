@@ -10,6 +10,8 @@ const joiner: Employee = {
   personalEmail: "ada@home.example",
   company: null,
   department: null,
+  designation: null,
+  reportsTo: null,
   relievingDate: null,
   status: "Active",
 };

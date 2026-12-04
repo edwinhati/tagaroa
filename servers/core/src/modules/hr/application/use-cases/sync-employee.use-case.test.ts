@@ -8,6 +8,10 @@ import type {
   OrgStructure,
   Placement,
 } from "../../../auth/org-structure.facade";
+import type {
+  PositionSource,
+  SourcedPosition,
+} from "../../../directory/application/position-source.facade";
 import type { Employee } from "../../domain/employee";
 import type { EmployeeLinkRepository } from "../../domain/repositories/employee-link.repository";
 import type { EmployeeSource } from "../../domain/repositories/employee-source.port";
@@ -21,6 +25,8 @@ const ada: Employee = {
   personalEmail: "ada@home.example",
   company: null,
   department: null,
+  designation: null,
+  reportsTo: null,
   relievingDate: null,
   status: "Active",
 };
@@ -83,7 +89,20 @@ const world = (records: Employee[] = [ada]) => {
     employees: async () => records,
   };
 
-  const pass = new SyncEmployeeUseCase(source, linkRepository, lifecycle, org);
+  const positions: SourcedPosition[] = [];
+  const positionSource: PositionSource = {
+    set: async (position) => {
+      positions.push(position);
+      return true;
+    },
+  };
+  const pass = new SyncEmployeeUseCase(
+    source,
+    linkRepository,
+    lifecycle,
+    org,
+    positionSource,
+  );
   /** What HR says about one employee from now on. */
   const record = (employee: Employee) => {
     records = [
@@ -102,6 +121,7 @@ const world = (records: Employee[] = [ada]) => {
     /** The use case alone: what it is handed may be older than the record. */
     pass,
     placements,
+    positions,
     record,
     source,
     retired,
@@ -486,4 +506,60 @@ test("a record that changes nothing is not read a second time", async () => {
   await pass.execute(placed, today);
 
   expect(read).not.toHaveBeenCalled();
+});
+
+test("a placed employee's designation and manager become their position in the subsidiary", async () => {
+  const { links, positions, sync } = world();
+  links.set("HR-EMP-00009", "user-boss");
+
+  await sync.execute(
+    { ...placed, designation: "Platform Engineer", reportsTo: "HR-EMP-00009" },
+    today,
+  );
+
+  expect(positions.at(-1)).toEqual({
+    managerUserId: "user-boss",
+    organizationId: "org-cloud",
+    source: "Frappe HR HR-EMP-00001",
+    title: "Platform Engineer",
+    userId: "user-1",
+  });
+});
+
+test("a manager with no account yet is left out of the position", async () => {
+  const { positions, sync } = world();
+
+  await sync.execute(
+    { ...placed, designation: "Platform Engineer", reportsTo: "HR-EMP-00009" },
+    today,
+  );
+
+  expect(positions.at(-1)?.managerUserId).toBeNull();
+});
+
+test("no designation, or a company that is not synced, sets no position", async () => {
+  const { positions, sync } = world();
+
+  await sync.execute(placed, today);
+  await sync.execute(
+    { ...placed, company: "Elsewhere Ltd", designation: "Platform Engineer" },
+    today,
+  );
+
+  expect(positions).toEqual([]);
+});
+
+test("a suspended account is given no position", async () => {
+  const { accounts, links, positions, sync } = world();
+  accounts.set("held", {
+    banned: true,
+    email: "ada@tagaroa.example",
+    id: "held",
+    privileged: false,
+  });
+  links.set(ada.name, "held");
+
+  await sync.execute({ ...placed, designation: "Platform Engineer" }, today);
+
+  expect(positions).toEqual([]);
 });

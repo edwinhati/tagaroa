@@ -17,6 +17,8 @@ const joiner: Employee = {
   personalEmail: "ada@home.example",
   company: null,
   department: null,
+  designation: null,
+  reportsTo: null,
   relievingDate: null,
   status: "Active",
 };
@@ -236,4 +238,30 @@ test("companies are listed from the Company doctype", async () => {
     "name",
     "company_name",
   ]);
+});
+
+test("an employee's designation and manager are read, and listed from Frappe", async () => {
+  expect(
+    toEmployee({
+      designation: " Platform Engineer ",
+      name: "HR-EMP-00001",
+      reports_to: "HR-EMP-00009",
+      status: "Active",
+    }),
+  ).toMatchObject({
+    designation: "Platform Engineer",
+    reportsTo: "HR-EMP-00009",
+  });
+  const fetch = spyOn(globalThis, "fetch").mockResolvedValueOnce(
+    Response.json({ data: [] }),
+  );
+  await frappeEmployees({
+    apiKey: "key",
+    apiSecret: "secret",
+    url: "https://hr.example.com",
+  }).employees();
+  const fields = JSON.parse(
+    new URL(String(fetch.mock.calls[0]![0])).searchParams.get("fields")!,
+  );
+  expect(fields).toEqual(expect.arrayContaining(["designation", "reports_to"]));
 });

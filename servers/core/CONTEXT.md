@@ -130,7 +130,8 @@ Three things about the shape are worth knowing before adding to it:
   A revoked assignment's expiry cannot be changed: the edit answers 404 and audits nothing,
   even when the revoke lands between the edit's read and its write.
 - **Position** — a descriptive title and optional reporting manager at group or subsidiary
-  scope. Positions explain the company hierarchy and never grant permissions.
+  scope. Positions explain the company hierarchy and never grant permissions. Frappe HR
+  sets the subsidiary one for people it places (ADR 0005); the group one stays manual.
 - **Break-glass elevation** — a super-admin's short, session-bound emergency grant for one
   permission and scope, with a reason. It expires after 15 minutes and every use is audited.
   Only an unexpired elevation can be ended early; ending an expired one answers 404 and
