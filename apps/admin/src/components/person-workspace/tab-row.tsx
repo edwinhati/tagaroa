@@ -12,7 +12,7 @@ export function Row({
 }: {
   action?: ReactNode;
   children: ReactNode;
-  title: string;
+  title: ReactNode;
   trailing?: ReactNode;
 }) {
   return (
