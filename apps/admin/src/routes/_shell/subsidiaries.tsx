@@ -6,6 +6,7 @@ import { createFileRoute, getRouteApi } from "@tanstack/react-router";
 
 import { Failed, Nothing, PANEL } from "../../components/admin-surface";
 import {
+  NetBirdLogo,
   NetworkGroupsPicker,
   NetworkSyncStatus,
 } from "../../components/network-access";
@@ -94,7 +95,8 @@ function Subsidiaries() {
             className={`${PANEL} gap-3 px-4 py-3 flex flex-wrap items-center justify-between`}
           >
             <div className="min-w-0">
-              <h2 className="font-medium text-[13px] text-foreground">
+              <h2 className="gap-1.5 font-medium flex items-center text-[13px] text-foreground">
+                <NetBirdLogo />
                 Network access
               </h2>
               <p className="mt-0.5 text-[12px] text-muted-foreground">
