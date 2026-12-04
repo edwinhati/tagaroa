@@ -92,7 +92,18 @@ const world = (records: Employee[] = [ada]) => {
   };
 
   const positions: SourcedPosition[] = [];
+  const held = (position: SourcedPosition) =>
+    positions
+      .filter(
+        (one) =>
+          one.userId === position.userId &&
+          one.organizationId === position.organizationId,
+      )
+      .at(-1);
   const positionSource: PositionSource = {
+    differs: async (position) =>
+      held(position)?.title !== position.title ||
+      held(position)?.managerUserId !== position.managerUserId,
     set: async (position) => {
       positions.push(position);
       return true;
@@ -526,6 +537,18 @@ test("a placed employee's designation and manager become their position in the s
     title: "Platform Engineer",
     userId: "user-1",
   });
+});
+
+test("a title a webhook applied is not undone by the older list", async () => {
+  const { pass, positions, record, sync } = world();
+  const engineer = { ...placed, designation: "Platform Engineer" };
+  await sync.execute(engineer, today);
+  record({ ...engineer, designation: "Staff Engineer" });
+  await pass.execute(ada.name, today);
+
+  await pass.execute(engineer, today);
+
+  expect(positions.at(-1)?.title).toBe("Staff Engineer");
 });
 
 test("a manager with no account yet is left out of the position", async () => {

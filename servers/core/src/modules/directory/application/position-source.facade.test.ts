@@ -105,6 +105,20 @@ describe("PositionSourceFacade", () => {
     expect(events).toHaveLength(1);
   });
 
+  test("differs says whether a set would change the title or manager, and writes nothing", async () => {
+    const { events, facade, rows } = setup();
+
+    expect(await facade.differs(fromHr)).toBe(true);
+    expect(rows).toEqual([]);
+    await facade.set(fromHr);
+    expect(await facade.differs(fromHr)).toBe(false);
+    expect(await facade.differs({ ...fromHr, title: "Staff Engineer" })).toBe(
+      true,
+    );
+    expect(await facade.differs({ ...fromHr, managerUserId: null })).toBe(true);
+    expect(events).toHaveLength(1);
+  });
+
   test("replaces what an administrator set", async () => {
     const { facade, rows } = setup({
       initial: [
