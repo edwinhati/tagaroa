@@ -5,7 +5,7 @@ import {
 import type * as z from "zod";
 
 /**
- * `PUT /hr/companies`: the Frappe Company a subsidiary is synced from, replacing the
+ * `PUT /hr/links`: the Frappe Company a subsidiary is synced from, replacing the
  * one before it, or null to stop syncing it (ADR 0005).
  */
 export const linkCompanyBody = objectBody({
