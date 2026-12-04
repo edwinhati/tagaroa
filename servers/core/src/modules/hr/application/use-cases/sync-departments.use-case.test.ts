@@ -35,7 +35,10 @@ const world = (departments: Department[], linked: [string, string][] = []) => {
   const repository = {
     linkUnit: async (name: string, id: string) => void links.set(name, id),
     subsidiaries: async () => new Map([["Tagaroa Cloud", "org-cloud"]]),
-    unitFor: async (name: string) => links.get(name) ?? null,
+    unitFor: async (name: string, organizationId: string) => {
+      const id = links.get(name);
+      return id && units.get(id)?.organizationId === organizationId ? id : null;
+    },
   } as unknown as EmployeeLinkRepository;
   const source = {
     departments: async () => departments,
@@ -79,6 +82,22 @@ test("a department matched to an existing team updates that team, not a new one"
 
   expect(synced.units.size).toBe(1);
   expect(synced.units.get("team-old")?.name).toBe("Sales");
+});
+
+test("a company now synced into another subsidiary gets its units there", async () => {
+  const synced = world([department("Sales", null)], [["Sales", "team-old"]]);
+  synced.units.get("team-old")!.organizationId = "org-before";
+
+  await synced.sync.execute();
+
+  expect(synced.links.get("Sales")).not.toBe("team-old");
+  expect(unitOf(synced, "Sales")).toEqual({
+    name: "Sales",
+    organizationId: "org-cloud",
+    parentId: null,
+  });
+  // The old subsidiary's unit, and its members, stay as they were.
+  expect(synced.units.get("team-old")?.organizationId).toBe("org-before");
 });
 
 test("a company that is not synced makes no units", async () => {

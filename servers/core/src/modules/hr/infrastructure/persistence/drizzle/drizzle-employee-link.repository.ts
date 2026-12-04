@@ -1,11 +1,14 @@
 import { Inject, Injectable } from "@nestjs/common";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 
 import {
   DATABASE,
   type Database,
 } from "../../../../../platform/database/database.module";
-import { organization } from "../../../../auth/infrastructure/persistence/drizzle/schema";
+import {
+  organization,
+  team,
+} from "../../../../auth/infrastructure/persistence/drizzle/schema";
 import type { Placement } from "../../../domain/employee";
 import type {
   EmployeeLinkRepository,
@@ -72,16 +75,31 @@ export class DrizzleEmployeeLinkRepository implements EmployeeLinkRepository {
     return new Map(rows.map((row) => [row.company, row.organizationId]));
   }
 
-  async unitFor(department: string): Promise<string | null> {
+  async unitFor(
+    department: string,
+    organizationId: string,
+  ): Promise<string | null> {
     const [row] = await this.database
       .select({ teamId: departmentUnit.teamId })
       .from(departmentUnit)
-      .where(eq(departmentUnit.department, department));
+      .innerJoin(team, eq(team.id, departmentUnit.teamId))
+      .where(
+        and(
+          eq(departmentUnit.department, department),
+          eq(team.organizationId, organizationId),
+        ),
+      );
     return row?.teamId ?? null;
   }
 
   async linkUnit(department: string, teamId: string): Promise<void> {
-    await this.database.insert(departmentUnit).values({ department, teamId });
+    await this.database
+      .insert(departmentUnit)
+      .values({ department, teamId })
+      .onConflictDoUpdate({
+        set: { teamId },
+        target: departmentUnit.department,
+      });
   }
 
   async organizationExists(organizationId: string): Promise<boolean> {

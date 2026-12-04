@@ -94,6 +94,12 @@ insert into hr.department_unit (department, team_id) values ('<Frappe Department
 Employee moves are in the audit log as from Frappe HR, and they revoke grants on the unit
 or subsidiary left. Match every existing team before linking its company.
 
+**Moving a company** to another subsidiary is "Not synced" on the old one, then the
+company on the new one. A department's unit is looked up in the subsidiary its company
+syncs into now, so the next pass gives each department a new unit there and points
+`hr.department_unit` at it, and moves the company's people over, leaving the old
+subsidiary and its units. The old units stay, with anyone an administrator added by hand.
+
 Each placed employee's **Designation** becomes the title of their position in the
 subsidiary, and **Reports To** its manager (ADR 0005). Fill both in Frappe: an edit made in
 the admin console is replaced on the next pass while the record has a designation.

@@ -23,7 +23,12 @@ export interface EmployeeLinkRepository {
   setPlacement(employee: string, placement: Placement | null): Promise<void>;
   /** Every synced Frappe Company and its subsidiary; a company not here is not synced. */
   subsidiaries(): Promise<Map<string, string>>;
-  unitFor(department: string): Promise<string | null>;
+  /**
+   * The department's unit in this subsidiary. A unit in another one, left from when
+   * its company synced there, is none: the department gets a unit here instead.
+   */
+  unitFor(department: string, organizationId: string): Promise<string | null>;
+  /** Link the department to this unit, replacing the unit it had. */
   linkUnit(department: string, teamId: string): Promise<void>;
   organizationExists(organizationId: string): Promise<boolean>;
   /** Sync the subsidiary from this company instead of the one before it, or from none. */
