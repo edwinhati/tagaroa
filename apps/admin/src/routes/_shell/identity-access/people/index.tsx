@@ -36,6 +36,7 @@ import {
   PEOPLE_SORT_FIELDS,
   peopleQueryOptions,
   standingOf,
+  useReissueHold,
 } from "../../../../lib/people";
 
 const visibleAttention = (attention: AttentionKind[]) =>
@@ -83,7 +84,8 @@ function People() {
     },
   };
 
-  const people = useQuery(peopleQueryOptions(query));
+  const reissue = useReissueHold();
+  const people = useQuery({ ...peopleQueryOptions(query), ...reissue.reads });
   useLastPage(
     collection,
     people,
@@ -141,7 +143,7 @@ function People() {
       }
       title="People"
     >
-      {people.isError ? (
+      {people.isError && !(reissue.held && people.data) ? (
         <Failed
           error={{
             message: `${people.error.message} The core service may be down; nothing has been changed.`,

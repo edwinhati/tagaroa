@@ -49,7 +49,10 @@ for statement in 'DROP TRIGGER revoke_access ON "a";' 'DROP FUNCTION revoke();' 
   'UPDATE "a" SET "id" = NULL;' 'UPDATE "a" SET("id") = ROW(NULL);' $'UPDATE\nONLY "s"."a" AS t\nSET "id" = NULL;' 'WITH gone AS (SELECT 1) UPDATE "a" x SET "id" = NULL;' \
   $'CREATE TABLE "c" ("id" text);\n--> statement-breakpoint\nUPDATE "a" SET "id" = NULL;' \
   $'INSERT INTO "a" VALUES (1) ON CONFLICT ("id") DO UPDATE\nSET "id" = excluded."id";' \
-  'MERGE INTO "a" USING "b" ON "a"."id" = "b"."id" WHEN MATCHED THEN UPDATE SET "id" = NULL;'; do
+  'MERGE INTO "a" USING "b" ON "a"."id" = "b"."id" WHEN MATCHED THEN UPDATE SET "id" = NULL;' \
+  $'MERGE INTO "a" USING "b" ON "a"."id" = "b"."id"\nWHEN MATCHED AND "b"."id" IS NULL THEN\nDELETE;' \
+  'WITH gone AS (MERGE INTO "a" USING "b" ON "a"."id" = "b"."id" WHEN NOT MATCHED BY SOURCE THEN DELETE) SELECT 1;' \
+  'MERGE INTO "a" USING "b" ON "a"."id" = "b"."id" WHEN MATCHED THEN DELETE WHEN NOT MATCHED THEN INSERT VALUES (1);'; do
   printf '%s\n' "$statement" > servers/core/drizzle/0002_weaken.sql
   fails bash "$gates" migrations "$v020" "$(commit "$statement")"
   grep -q '0002_weaken.sql changes or removes existing schema' out
@@ -59,6 +62,11 @@ done
 printf 'CREATE TABLE "c" ("id" text REFERENCES "a" ("id") ON UPDATE SET NULL ON DELETE SET NULL);\nCREATE TRIGGER t BEFORE UPDATE OF "id" ON "c" FOR EACH ROW EXECUTE FUNCTION f();\n' > servers/core/drizzle/0002_word.sql
 bash "$gates" migrations "$v020" "$(commit 'update as a word')" > out
 grep -q '0002_word.sql: adds only' out
+git reset -q --hard "$v020"
+# Nor does a column or a MERGE's insert that only reads like one.
+printf 'CREATE TABLE "c" ("deleted_at" timestamp, CHECK (CASE WHEN true THEN deleted_at IS NULL END));\nMERGE INTO "c" USING "a" ON false WHEN NOT MATCHED THEN INSERT DEFAULT VALUES;\n' > servers/core/drizzle/0002_merge.sql
+bash "$gates" migrations "$v020" "$(commit 'merge that inserts')" > out
+grep -q '0002_merge.sql: adds only' out
 git reset -q --hard "$v020"
 # A DROP followed by more SQL than a pipe holds: `grep -q` stopping early must
 # not read as "adds only".

@@ -30,6 +30,8 @@ import {
   onboardingOutcome,
   personalEmailQueryOptions,
   refreshPeople,
+  reissueKey,
+  stopPageReads,
 } from "../lib/people";
 import {
   AccountRoleField,
@@ -251,8 +253,6 @@ function EditPersonForm({
   );
 }
 
-const reissueKey = (userId: string) => ["admin", "reissue-password", userId];
-
 export function ResetPasswordDialog({
   onOpenChange,
   open,
@@ -307,6 +307,7 @@ function ResetPasswordContent({
   open: boolean;
   person: Person;
 }) {
+  const queryClient = useQueryClient();
   // Shown before the act, not after: an admin about to strand somebody should
   // see where the message is going while they can still stop.
   const destination = useQuery({
@@ -315,6 +316,8 @@ function ResetPasswordContent({
   });
   const reset = useMutation({
     mutationKey: reissueKey(person.id),
+    // Kept, it would hold the page's reads (`useReissueHold`) after the dialog closed.
+    gcTime: 0,
     // Offline, react-query would hold the request and the dialog could not close.
     networkMode: "always",
     mutationFn: async () => {
@@ -352,6 +355,7 @@ function ResetPasswordContent({
         sessionsRevoked,
       };
     },
+    onMutate: () => stopPageReads(queryClient, person.id),
     onError: announce.failed,
     onSuccess: () => {
       announce.done(`Issued a new password to ${person.email}`);

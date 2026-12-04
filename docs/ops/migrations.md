@@ -20,6 +20,16 @@ every file has its entry (`migration-journal.test.ts`). `scripts/ci/check-migrat
 the Development workflow when a pull request modifies, renames or deletes a `.sql` file that is
 already on `main`.
 
+## Only add
+
+A rollback restores images, never the schema or the rows, so a migration that does
+more than add needs a line saying why that is safe:
+`-- migration-guard: allow <reason>`. `bash scripts/ci/gates.sh migrations <from> <to>` checks this on
+the pull request and again before production. It stops a `DROP`, `TRUNCATE` or
+`DELETE`, an `UPDATE` (an upsert's too), a `MERGE` that updates or deletes, a changed
+or renamed column, a `CREATE OR REPLACE`, and what weakens a safeguard, such as a
+disabled trigger. An allow line on a migration that only adds fails too.
+
 ## Populated tables
 
 The migrator runs every pending migration in one transaction. That means
