@@ -42,6 +42,11 @@ export class ReconcileEmployeesUseCase {
     try {
       problems = await this.pass();
     } catch (error) {
+      // The reason `reasonOf` points to. The job logs one fixed sentence, and an
+      // error's message can echo rows, so only its kind is written.
+      this.logger.error(
+        `The HR pass stopped: ${error instanceof Error ? error.name : typeof error}`,
+      );
       await this.links.recordPass(reasonOf(error));
       throw error;
     }
