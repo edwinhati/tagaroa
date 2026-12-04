@@ -262,6 +262,12 @@ jobs:
   # One image per front end, for both platforms. Only the build stage runs code, on
   # this runner's platform, so the arm64 image needs no emulation; the second build
   # reuses the first one's stages.
+  # The Caddy stage (about 70s per platform) is the same for every app and changes
+  # only with the Dockerfile, so it is cached in the registry, one ref per platform.
+  # Only that stage: the app's own install changes with every commit, and exporting it
+  # would push hundreds of MB over NetBird each time. Exporting cache needs a
+  # docker-container builder; on the host network it sees netbird-up's /etc/hosts.
+  # A cache that cannot be read or written costs the time only, never the build.
   build-apps:
     name: Build ${{ matrix.name }}
     needs: plan
@@ -291,7 +297,12 @@ jobs:
         run: |
           printf '%s' "$REGISTRY_TOKEN" | docker login "$REGISTRY" --username ci --password-stdin
           image="$REGISTRY/tagaroa/$NAME:$VERSION"
+          docker buildx create --use --driver docker-container --driver-opt network=host >/dev/null
           for arch in amd64 arm64; do
+            cache="type=registry,ref=$REGISTRY/tagaroa/build-cache:caddy-$arch"
+            docker buildx build --platform "linux/$arch" --target caddy -f infra/web/Dockerfile \
+              --cache-from "$cache" \
+              --cache-to "$cache,mode=max,image-manifest=true,oci-mediatypes=true,ignore-error=true" .
             docker buildx build --platform "linux/$arch" --provenance=false --sbom=false --push \
               -f infra/web/Dockerfile --build-arg "APP=$DIR" --build-arg "APP_PATH=$APP_PATH" \
               -t "$image-$arch" .
