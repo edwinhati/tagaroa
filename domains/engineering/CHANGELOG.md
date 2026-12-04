@@ -1,5 +1,11 @@
 # @domains/engineering
 
+## 0.1.7
+
+### Patch Changes
+
+- 8a930c7: ISSUE-324: A date outside the years 1 to 9999, in an assignment's expiry or a template edit, is refused as invalid instead of failing with a server error.
+
 ## 0.1.6
 
 ### Patch Changes

@@ -1,5 +1,13 @@
 # @apps/admin
 
+## 0.2.2
+
+### Patch Changes
+
+- 8a930c7: ISSUE-324: A date outside the years 1 to 9999, in an assignment's expiry or a template edit, is refused as invalid instead of failing with a server error.
+- 8d184b2: ISSUE-323: The People, delivery and suppression lists go back to their last page when the one shown no longer exists, instead of saying there is nothing.
+- 8a930c7: ISSUE-324: On Reviews, approving a factor recovery keeps the temporary password on screen when the page around it then fails to load.
+
 ## 0.2.1
 
 ### Patch Changes
