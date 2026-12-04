@@ -54,6 +54,7 @@ impeccable live when it is installed; `dev:plain` runs Vite without it.
 bun run lint && bun run format && bun run check-types
 bun run boundaries && bun run knip
 bun run test && bun run build
+bun run check:changesets origin/main   # needs the change and its changeset committed
 bun run check:infra        # when infra, scripts or workflows change; needs shellcheck and actionlint
 bun run test:integration   # needs the local Postgres
 bun run test:e2e -- --project=chromium   # the auth then admin browser suites
@@ -81,6 +82,9 @@ timed out on every run. If tests start to time out, drop and recreate the test d
 
 `check:infra` only sees files git tracks: `git add` a new script or `*.test.sh` first,
 or it is skipped without a word.
+
+A pull request that adds a migration must also pass the migration gate
+(`docs/ops/migrations.md`): `bash scripts/ci/gates.sh migrations origin/main HEAD`.
 
 `format` only checks; `bun run format:fix` rewrites the files it flags.
 

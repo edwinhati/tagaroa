@@ -45,6 +45,7 @@ import {
   type Person,
   personQueryOptions,
   standingOf,
+  useReissueHold,
 } from "../../../lib/people";
 
 export const Route = createFileRoute(
@@ -67,10 +68,14 @@ function PersonWorkspace({
   personId: string;
   search: PeopleSearch;
 }) {
-  const person = useQuery(personQueryOptions(personId));
+  const reissue = useReissueHold();
+  const person = useQuery({
+    ...personQueryOptions(personId),
+    ...reissue.reads,
+  });
 
   if (person.isPending) return <PersonWorkspaceSkeleton />;
-  if (person.isError || !person.data) {
+  if ((person.isError && !reissue.held) || !person.data) {
     return (
       <Page
         breadcrumb={

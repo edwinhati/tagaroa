@@ -1,7 +1,10 @@
-import { expect, test } from "bun:test";
+import { afterEach, expect, spyOn, test } from "bun:test";
+
+import { CORE_URL } from "@repo/shell/urls";
 
 import {
   dayTick,
+  editTemplate,
   type Overview,
   overviewSummary,
   placeholdersIn,
@@ -143,4 +146,37 @@ test("a chart label names the first day's month, each 1st, and Today", () => {
     label("2026-12-02"),
     "Today",
   ]);
+});
+
+let fetcher: ReturnType<typeof stubFetch> | undefined;
+const stubFetch = () =>
+  spyOn(globalThis, "fetch").mockImplementation(
+    Object.assign(async () => Response.json({ data: null }), {
+      preconnect: globalThis.fetch.preconnect,
+    }),
+  );
+afterEach(() => fetcher?.mockRestore());
+
+// Core refuses a save over somebody else's by comparing this time exactly.
+test("editing a draft sends the time it was read at, to the millisecond", async () => {
+  fetcher = stubFetch();
+  const draft = {
+    body: "Hi {{name}}",
+    channel: "sms" as const,
+    key: "account.issued",
+    locale: "en",
+    secrets: [],
+    subject: null,
+    variables: ["name"],
+  };
+
+  await editTemplate("t-1", draft, "2026-12-01T07:00:00.123+07:00");
+
+  const [url, init] = fetcher.mock.calls[0] as [string, RequestInit];
+  expect(url).toBe(`${CORE_URL}/api/notifications/templates/t-1`);
+  expect(init.method).toBe("PUT");
+  expect(JSON.parse(String(init.body))).toEqual({
+    ...draft,
+    expectedUpdatedAt: "2026-12-01T00:00:00.123Z",
+  });
 });

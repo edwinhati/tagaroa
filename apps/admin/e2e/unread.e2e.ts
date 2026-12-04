@@ -120,6 +120,68 @@ test("a reissue says what it does not know, and cannot be closed half-way", asyn
   await expect(dialog.getByText("New password issued")).toHaveCount(0);
 });
 
+for (const { where, path, read } of [
+  {
+    where: "person page",
+    path: (person: { email: string; id: string }) => `people/${person.id}`,
+    read: "**/api/auth/admin/get-user?**",
+  },
+  {
+    where: "People list",
+    path: (person: { email: string; id: string }) =>
+      `people?q=${encodeURIComponent(person.email)}`,
+    read: "**/api/auth/admin/list-users?**",
+  },
+])
+  test(`a reissued password stays on screen when the ${where} cannot be read`, async ({
+    page,
+  }) => {
+    const person = await issuePerson(page);
+    await page.goto(`${adminOrigin}/identity-access/${path(person)}`);
+    if (where === "People list") {
+      await page
+        .getByRole("button", { name: `Actions for ${person.email}` })
+        .click();
+      await page.getByRole("menuitem", { name: "Issue new password" }).click();
+    } else
+      await page
+        .getByRole("button", { name: "Issue new password", exact: true })
+        .click();
+    const dialog = page.getByRole("dialog");
+    const issue = dialog.getByRole("button", { name: "Issue new password" });
+    await expect(issue).toBeVisible();
+
+    let reads = 0;
+    await page.route(read, (route) => {
+      reads += 1;
+      return route.fulfill({ status: 500, json: { message: "unavailable" } });
+    });
+    // Back on the tab long enough later that what the page read is stale.
+    const comeBack = () =>
+      page.evaluate(() => {
+        const now = Date.now();
+        Date.now = () => now + 120_000;
+        window.dispatchEvent(new Event("visibilitychange"));
+      });
+    await comeBack();
+    await issue.click();
+    const password = dialog.getByText(/^[A-Za-z0-9_-]{22}$/);
+    await expect(password).toBeVisible();
+    // The read already running fails for good.
+    await expect.poll(() => reads, AFTER_RETRIES).toBe(4);
+    await comeBack();
+    // Long enough for a read to have started.
+    await page.waitForTimeout(500);
+    expect(reads).toBe(4);
+    await expect(password).toBeVisible();
+
+    await page.unroute(read);
+    const refreshed = page.waitForRequest(read);
+    await dialog.getByRole("button", { name: "Done" }).click();
+    await refreshed;
+    await expect(dialog.getByText("New password issued")).toHaveCount(0);
+  });
+
 test("issuing an account cannot be closed half-way", async ({ page }) => {
   const email = `unread-${crypto.randomUUID()}@tagaroa.test`;
   let release = () => {};

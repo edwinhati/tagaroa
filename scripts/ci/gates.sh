@@ -25,9 +25,9 @@ set -euo pipefail
 # safeguard off without dropping it: a disabled trigger, an altered function or
 # policy, a revoked grant, row level security turned off; and an UPDATE, an upsert's
 # and a MERGE's too, whose old values are gone (a trigger's or foreign key's has no
-# table before SET). Matched per statement, with whitespace squeezed, so a line break
+# table before SET), and a MERGE's DELETE, which names no table. Matched per statement, with whitespace squeezed, so a line break
 # or a double space hides nothing.
-non_additive='(^|[^a-z0-9_])drop |create or replace|rename|alter column|alter table .* alter |set schema|truncate|delete from|set not null|alter table .* type |disable trigger|alter function|(^|[^a-z0-9_])revoke |disable row level|no force row level|alter policy|(^|[^a-z0-9_])update (only )?[^ ]+ (as )?([^ ]+ )?set[ (]|(do|then) update set[ (]'
+non_additive='(^|[^a-z0-9_])drop |create or replace|rename|alter column|alter table .* alter |set schema|truncate|delete from|set not null|alter table .* type |disable trigger|alter function|(^|[^a-z0-9_])revoke |disable row level|no force row level|alter policy|(^|[^a-z0-9_])update (only )?[^ ]+ (as )?([^ ]+ )?set[ (]|(do|then) update set[ (]|then delete([^a-z0-9_]|$)'
 
 case ${1:-} in
   range)

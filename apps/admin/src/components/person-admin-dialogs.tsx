@@ -30,6 +30,7 @@ import {
   onboardingOutcome,
   personalEmailQueryOptions,
   refreshPeople,
+  reissueKey,
 } from "../lib/people";
 import {
   AccountRoleField,
@@ -251,8 +252,6 @@ function EditPersonForm({
   );
 }
 
-const reissueKey = (userId: string) => ["admin", "reissue-password", userId];
-
 export function ResetPasswordDialog({
   onOpenChange,
   open,
@@ -315,6 +314,8 @@ function ResetPasswordContent({
   });
   const reset = useMutation({
     mutationKey: reissueKey(person.id),
+    // Kept, it would hold the page's reads (`useReissueHold`) after the dialog closed.
+    gcTime: 0,
     // Offline, react-query would hold the request and the dialog could not close.
     networkMode: "always",
     mutationFn: async () => {

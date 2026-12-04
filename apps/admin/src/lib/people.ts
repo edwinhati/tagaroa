@@ -14,8 +14,10 @@ import {
 } from "@repo/shell/create-auth-client";
 import {
   keepPreviousData,
+  type Mutation,
   type QueryClient,
   queryOptions,
+  useMutationState,
 } from "@tanstack/react-query";
 
 import {
@@ -372,6 +374,30 @@ export const factorRecoveryQueryOptions = queryOptions({
       "Could not read recovery requests.",
     ),
 });
+
+const REISSUE_KEY = ["admin", "reissue-password"];
+
+export const reissueKey = (userId: string) => [...REISSUE_KEY, userId];
+
+/** A password being replaced, or one replaced whose only copy is on screen. */
+const reissueOnScreen = {
+  mutationKey: REISSUE_KEY,
+  predicate: ({ state }: Mutation) =>
+    state.status === "pending" || state.status === "success",
+};
+
+/**
+ * The reissue dialog sits inside the page's read of the person. While its password
+ * is on screen that read must not start by itself, where an answer without the
+ * person would take the dialog down, and one that fails must not replace the page.
+ */
+export function useReissueHold() {
+  const held = useMutationState({ filters: reissueOnScreen }).length > 0;
+  return {
+    held,
+    reads: { refetchOnReconnect: !held, refetchOnWindowFocus: !held },
+  };
+}
 
 /**
  * After a change to accounts: every read that lists or counts people, and the
