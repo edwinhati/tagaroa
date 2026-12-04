@@ -2,8 +2,10 @@ import {
   Body,
   Controller,
   Get,
+  HttpCode,
   Inject,
   Param,
+  Post,
   Put,
   ServiceUnavailableException,
 } from "@nestjs/common";
@@ -21,6 +23,7 @@ import {
 import { Roles, Session, type UserSession } from "@thallesp/nestjs-better-auth";
 
 import { operatorOf } from "../../auth/session-policy";
+import { HR_SYNC, type HrSync } from "../application/ports/hr-sync.port";
 import { LinkCompanyUseCase } from "../application/use-cases/link-company.use-case";
 import type { Employee } from "../domain/employee";
 import {
@@ -46,6 +49,7 @@ export class HrController {
     @Inject(EMPLOYEE_LINKS) private readonly links: EmployeeLinkRepository,
     @Inject(EMPLOYEE_SOURCE) private readonly source: EmployeeSource,
     @Inject(HR_OPTIONS) private readonly options: HrOptions,
+    @Inject(HR_SYNC) private readonly sync: HrSync,
   ) {}
 
   @Get("status")
@@ -114,6 +118,20 @@ export class HrController {
         url: `${this.options.url}/app/employee/${encodeURIComponent(employee)}`,
       },
     };
+  }
+
+  /**
+   * Start a pass now rather than within the hour. It answers at once: the pass runs in
+   * the background, and the status shows how it went. Every account it issues or
+   * offboards is audited as from Frappe HR.
+   */
+  @Post("sync")
+  @HttpCode(202)
+  @Roles([...IDENTITY_OPERATIONS.superAdmin])
+  startPass(): { data: { started: true } } {
+    if (!this.options) throw new ServiceUnavailableException(NOT_CONFIGURED);
+    this.sync.now();
+    return { data: { started: true } };
   }
 
   @Put("links")

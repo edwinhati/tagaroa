@@ -75,7 +75,8 @@ Which subsidiary each Frappe Company is, and which unit each Department is, are 
 **Companies** are linked in the admin console: on **Subsidiaries**, a super-admin picks the
 subsidiary's company under **Frappe HR**, or "Not synced". A company without a link is
 ignored, and one company syncs into one subsidiary. The change is in the audit log and
-starts a pass at once. The same box shows when the last pass succeeded, or why it failed;
+starts a pass at once. The same box shows when the last pass succeeded, or why it failed, and a super-admin's
+**Sync now** starts a pass at once;
 the core API user needs read access to Company for the list.
 
 **Existing teams** are still matched in the core database, before their company is linked,

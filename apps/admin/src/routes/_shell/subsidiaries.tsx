@@ -92,7 +92,7 @@ function Subsidiaries() {
         </div>
       ) : shown && people.data ? (
         <div className="gap-4 flex flex-col">
-          <HrSyncStatus />
+          <HrSyncStatus canSync={canLinkCompany} />
           <section
             aria-label={`Frappe HR for ${shown.name}`}
             className={`${PANEL} gap-3 px-4 py-3 flex flex-wrap items-center justify-between`}
