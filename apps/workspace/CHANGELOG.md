@@ -1,5 +1,14 @@
 # @apps/workspace
 
+## 0.1.8
+
+### Patch Changes
+
+- 1975402: ISSUE-334: Core records how each Frappe HR pass went, lists Frappe's companies, and lets a super-admin choose which company a subsidiary syncs from. The choice is audited and starts a pass at once.
+- 684c728: ISSUE-337: Corrected the HR link request's doc comment, which named `PUT /hr/companies` instead of `PUT /hr/links`. No behaviour changes.
+- d3d595c: ISSUE-336: Core answers the Frappe HR record a person's account is linked to, read from Frappe at that moment, with work fields only.
+- b0c44d8: ISSUE-342: The image's Caddy build step no longer keeps Go's caches, so the build cache every app build pulls is the binary's size, not 600 MB.
+
 ## 0.1.7
 
 ### Patch Changes

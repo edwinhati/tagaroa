@@ -1,5 +1,20 @@
 # @servers/core
 
+## 0.4.3
+
+### Patch Changes
+
+- 1975402: ISSUE-334: Core records how each Frappe HR pass went, lists Frappe's companies, and lets a super-admin choose which company a subsidiary syncs from. The choice is audited and starts a pass at once.
+- 7a765ef: ISSUE-340: Two people linking the same Frappe HR company, or the same subsidiary, at the same moment now get a 409 telling the second to reload, instead of a server error.
+- 684c728: ISSUE-337: Corrected the HR link request's doc comment, which named `PUT /hr/companies` instead of `PUT /hr/links`. No behaviour changes.
+- e4685a0: ISSUE-343: A Frappe HR company moved to another subsidiary gets its departments as units there, and its people are placed in them. Before, every employee in a department failed to sync after the move, because the sync kept placing them in the old subsidiary's unit.
+- f293f46: ISSUE-346: A Frappe HR pass that stops on anything but a Frappe error now logs what kind of error stopped it, as the admin console's "core's log has the reason" promises. Only the error's kind is logged, never its message.
+- d3d595c: ISSUE-336: Core answers the Frappe HR record a person's account is linked to, read from Frappe at that moment, with work fields only.
+- 202bbc7: ISSUE-344: Frappe HR: the hourly pass no longer puts back a title or manager that a webhook changed while the pass was running. A listed record that would change a position is read again first.
+- 62d73db: ISSUE-338: For people Frappe HR places, their Designation becomes the title of their position in the subsidiary and their Reports To its manager. A record with no designation leaves the position alone.
+- 6025f9d: ISSUE-339: A super-admin can start a Frappe HR pass at once instead of waiting for the hourly one.
+- 042da49: ISSUE-330: Show an email that Resend accepted but never sent (failed or suppressed) as bounced in the delivery log, instead of leaving it as sent.
+
 ## 0.4.2
 
 ### Patch Changes
