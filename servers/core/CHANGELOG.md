@@ -1,5 +1,14 @@
 # @servers/core
 
+## 0.4.2
+
+### Patch Changes
+
+- b4a7f61: ISSUE-326: Setting a person's name to something that is not text, such as null, is refused as invalid instead of failing with a server error or being saved as "5".
+- b4a7f61: ISSUE-326: Paging through People shows every person exactly once, even when many share a role or a name.
+- 6cb1aac: ISSUE-325: An SMS or WhatsApp message the provider accepted is no longer sent again when its reply cannot be read. Core no longer starts a NetBird sync while it is shutting down, which could cut one off halfway.
+- 8a930c7: ISSUE-324: A date outside the years 1 to 9999, in an assignment's expiry or a template edit, is refused as invalid instead of failing with a server error.
+
 ## 0.4.1
 
 ### Patch Changes
