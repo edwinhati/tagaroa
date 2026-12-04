@@ -3,10 +3,16 @@ import {
   Controller,
   Get,
   Inject,
+  Param,
   Put,
   ServiceUnavailableException,
 } from "@nestjs/common";
-import type { HrCompany, HrCompanyLink, HrStatus } from "@repo/contracts/hr";
+import type {
+  HrCompany,
+  HrCompanyLink,
+  HrPersonRecord,
+  HrStatus,
+} from "@repo/contracts/hr";
 import { IDENTITY_OPERATIONS } from "@repo/contracts/identity";
 import {
   linkCompanyBody,
@@ -16,6 +22,7 @@ import { Roles, Session, type UserSession } from "@thallesp/nestjs-better-auth";
 
 import { operatorOf } from "../../auth/session-policy";
 import { LinkCompanyUseCase } from "../application/use-cases/link-company.use-case";
+import type { Employee } from "../domain/employee";
 import {
   EMPLOYEE_LINKS,
   type EmployeeLinkRepository,
@@ -69,6 +76,43 @@ export class HrController {
         company,
         organizationId,
       })),
+    };
+  }
+
+  /**
+   * The HR record a person's account is linked to, read from Frappe now; null when the
+   * account has none. A Frappe that cannot be read still answers with the record's id.
+   */
+  @Get("people/:userId")
+  @Roles([...IDENTITY_OPERATIONS.operate])
+  async person(
+    @Param("userId") userId: string,
+  ): Promise<{ data: HrPersonRecord | null }> {
+    if (!this.options) throw new ServiceUnavailableException(NOT_CONFIGURED);
+    const employee = await this.links.employeeFor(userId);
+    if (!employee) return { data: null };
+    let found: Employee | undefined;
+    let readable = true;
+    try {
+      found = await this.source.employee(employee);
+    } catch {
+      readable = false;
+    }
+    return {
+      data: {
+        employee,
+        missing: !readable ? "unreadable" : found ? null : "deleted",
+        record: found
+          ? {
+              company: found.company,
+              department: found.department,
+              displayName: found.displayName,
+              relievingDate: found.relievingDate,
+              status: found.status,
+            }
+          : null,
+        url: `${this.options.url}/app/employee/${encodeURIComponent(employee)}`,
+      },
     };
   }
 

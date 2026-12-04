@@ -19,3 +19,27 @@ export interface HrStatus {
   failedAt: Date | null;
   failure: string | null;
 }
+
+/** What Frappe HR says about a person now: work fields only, never a personal address. */
+export interface HrEmployeeFields {
+  displayName: string | null;
+  /** `Active`, `Inactive`, `Suspended` or `Left`. */
+  status: string;
+  company: string | null;
+  department: string | null;
+  /** `YYYY-MM-DD`, set once someone is leaving. */
+  relievingDate: string | null;
+}
+
+/**
+ * The Frappe HR record a person's account is linked to. `record` is null when Frappe
+ * could not be read just now (`missing: "unreadable"`) or no longer has it (`"deleted"`).
+ */
+export interface HrPersonRecord {
+  /** Frappe's id, e.g. `HR-EMP-00001`. */
+  employee: string;
+  /** The record in Frappe's desk. */
+  url: string;
+  record: HrEmployeeFields | null;
+  missing: "unreadable" | "deleted" | null;
+}

@@ -2,6 +2,7 @@ import { type Wire } from "@repo/contracts";
 import {
   type HrCompany,
   type HrCompanyLink,
+  type HrPersonRecord,
   type HrStatus,
 } from "@repo/contracts/hr";
 import { type LinkCompanyBody } from "@repo/contracts/requests/hr";
@@ -40,6 +41,16 @@ export const hrLinksQueryOptions = queryOptions({
       "Could not read which companies are synced.",
     ),
 });
+
+export const hrPersonQueryOptions = (userId: string) =>
+  queryOptions({
+    queryKey: [...HR_QUERY_KEY, "people", userId],
+    queryFn: () =>
+      coreReadDocument<HrPersonRecord | null>(
+        `/api/hr/people/${encodeURIComponent(userId)}`,
+        "Could not read this person's Frappe HR record.",
+      ),
+  });
 
 export const linkCompany = (body: LinkCompanyBody) =>
   coreMutationDocument(
