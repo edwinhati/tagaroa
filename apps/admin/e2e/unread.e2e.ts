@@ -145,72 +145,86 @@ test("issuing an account cannot be closed half-way", async ({ page }) => {
   await expect(dialog.getByText(/^[A-Za-z0-9_-]{22}$/)).toBeVisible();
 });
 
-test("an approved recovery keeps its password on screen when the list then fails", async ({
-  page,
-}) => {
-  const password = "recovery-password-shown-once-0001";
-  let approved = false;
-  await page.route("**/api/auth-management/recoveries", (route) =>
-    approved
-      ? route.fulfill({ status: 500, json: { message: "unavailable" } })
-      : route.fulfill({
-          json: {
-            data: [
-              {
-                approvalEvidence: null,
-                approvedBy: null,
-                completedAt: null,
-                evidence: "Called back on file",
-                expired: false,
-                expiresAt: new Date(Date.now() + 3_600_000).toISOString(),
-                id: "recovery-1",
-                reason: "Lost device",
-                requestedAt: new Date().toISOString(),
-                requestedBy: "another-operator",
-                userId: "someone",
-              },
-            ],
-          },
-        }),
-  );
-  await page.route(
-    "**/api/auth-management/recoveries/recovery-1/approve",
-    (route) => {
-      approved = true;
-      return route.fulfill({
+for (const { failing, url, message } of [
+  {
+    failing: "list",
+    url: "**/api/auth-management/recoveries",
+    message: "The factor recovery requests could not be loaded",
+  },
+  {
+    failing: "page",
+    url: "**/api/directory/dashboard**",
+    message: "The reviews could not be loaded",
+  },
+])
+  test(`an approved recovery keeps its password on screen when the ${failing} then fails`, async ({
+    page,
+  }) => {
+    const password = "recovery-password-shown-once-0001";
+    let approved = false;
+    await page.route("**/api/auth-management/recoveries", (route) =>
+      route.fulfill({
         json: {
-          data: {
-            onboarding: { destination: null, queued: false },
-            temporaryPassword: password,
-          },
+          data: [
+            {
+              approvalEvidence: null,
+              approvedBy: null,
+              completedAt: null,
+              evidence: "Called back on file",
+              expired: false,
+              expiresAt: new Date(Date.now() + 3_600_000).toISOString(),
+              id: "recovery-1",
+              reason: "Lost device",
+              requestedAt: new Date().toISOString(),
+              requestedBy: "another-operator",
+              userId: "someone",
+            },
+          ],
         },
-      });
-    },
-  );
+      }),
+    );
+    await page.route(
+      "**/api/auth-management/recoveries/recovery-1/approve",
+      (route) => {
+        approved = true;
+        return route.fulfill({
+          json: {
+            data: {
+              onboarding: { destination: null, queued: false },
+              temporaryPassword: password,
+            },
+          },
+        });
+      },
+    );
 
-  const sql = new SQL(TEST_DATABASE_URL);
-  await sql`update auth."user" set role = 'super-admin' where email = ${operator.email}`;
-  try {
-    await page.goto(`${adminOrigin}/identity-access/reviews`);
-    await page.getByRole("button", { name: "Verify and approve" }).click();
-    const dialog = page.getByRole("dialog");
-    await dialog
-      .getByLabel("Independent verification evidence")
-      .fill("Called back on the number on file");
-    await dialog.getByRole("checkbox").click();
-    await dialog
-      .getByRole("button", { name: "Approve and replace factors" })
-      .click();
-    await expect(dialog.getByText(password)).toBeVisible();
-    await expect(
-      page.getByText("The factor recovery requests could not be loaded"),
-    ).toBeAttached(AFTER_RETRIES);
-    await expect(dialog.getByText(password)).toBeVisible();
-  } finally {
-    await sql`update auth."user" set role = 'admin' where email = ${operator.email}`;
-    await sql.close();
-  }
-});
+    await page.route(url, (route) =>
+      approved
+        ? route.fulfill({ status: 500, json: { message: "unavailable" } })
+        : route.fallback(),
+    );
+
+    const sql = new SQL(TEST_DATABASE_URL);
+    await sql`update auth."user" set role = 'super-admin' where email = ${operator.email}`;
+    try {
+      await page.goto(`${adminOrigin}/identity-access/reviews`);
+      await page.getByRole("button", { name: "Verify and approve" }).click();
+      const dialog = page.getByRole("dialog");
+      await dialog
+        .getByLabel("Independent verification evidence")
+        .fill("Called back on the number on file");
+      await dialog.getByRole("checkbox").click();
+      await dialog
+        .getByRole("button", { name: "Approve and replace factors" })
+        .click();
+      await expect(dialog.getByText(password)).toBeVisible();
+      await expect(page.getByText(message)).toBeAttached(AFTER_RETRIES);
+      await expect(dialog.getByText(password)).toBeVisible();
+    } finally {
+      await sql`update auth."user" set role = 'admin' where email = ${operator.email}`;
+      await sql.close();
+    }
+  });
 
 test("lifting the last page's only suppression shows the page before it", async ({
   page,

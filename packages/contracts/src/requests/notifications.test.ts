@@ -84,7 +84,12 @@ describe("editTemplateBody", () => {
   });
 
   test("a missing or unreadable timestamp is refused", () => {
-    for (const expectedUpdatedAt of [undefined, "not-a-date", 5]) {
+    for (const expectedUpdatedAt of [
+      undefined,
+      "not-a-date",
+      5,
+      "+010000-01-01T00:00:00Z",
+    ]) {
       const result = editTemplateBody.safeParse({
         ...valid,
         expectedUpdatedAt,

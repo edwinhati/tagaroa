@@ -13,7 +13,10 @@ applied the old file skips your edit and `migrate` still reports success.
 first commit).
 
 Add a new migration instead (`bun run db:generate`, or a hand-written file plus
-its journal entry). `scripts/ci/check-migrations.sh` fails the `migrations` job in
+its journal entry). Its journal `when` must be later than the entry's above it: the
+migrator skips an earlier one and still reports success. After rebasing past someone
+else's migration, generate yours again. `bun run test` checks the order and that
+every file has its entry (`migration-journal.test.ts`). `scripts/ci/check-migrations.sh` fails the `migrations` job in
 the Development workflow when a pull request modifies, renames or deletes a `.sql` file that is
 already on `main`.
 

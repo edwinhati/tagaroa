@@ -1,4 +1,5 @@
 import { NOTIFICATION_CHANNELS } from "@repo/contracts/notifications";
+import { timestampOf } from "@repo/contracts/requests/fields";
 import * as z from "zod";
 
 const required = (field: string) =>
@@ -50,8 +51,12 @@ const EXPECTED_UPDATED_AT = "expectedUpdatedAt must be a valid timestamp";
 export const editTemplateBody = templateDraftBody.extend({
   expectedUpdatedAt: z
     .string({ error: EXPECTED_UPDATED_AT })
-    .refine((value) => Number.isFinite(Date.parse(value)), EXPECTED_UPDATED_AT)
-    .transform((value) => new Date(value)),
+    .transform((value, ctx) => {
+      const parsed = timestampOf(value);
+      if (parsed) return parsed;
+      ctx.addIssue({ code: "custom", message: EXPECTED_UPDATED_AT });
+      return z.NEVER;
+    }),
 });
 
 export type EditTemplateBody = z.output<typeof editTemplateBody>;

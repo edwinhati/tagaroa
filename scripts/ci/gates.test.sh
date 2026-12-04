@@ -44,6 +44,7 @@ git reset -q --hard "$v020"
 for statement in 'DROP TRIGGER revoke_access ON "a";' 'DROP FUNCTION revoke();' 'CREATE OR REPLACE FUNCTION revoke() RETURNS trigger AS $$ BEGIN RETURN NULL; END $$ LANGUAGE plpgsql;' \
   $'DROP\nTRIGGER revoke_access ON "a";' 'CREATE  OR REPLACE VIEW v AS SELECT 1;' $'DELETE\nFROM "a";' \
   'ALTER TABLE "a" DISABLE TRIGGER revoke_access;' 'ALTER FUNCTION revoke() SECURITY INVOKER;' 'REVOKE SELECT ON "a" FROM app;' \
+  'ALTER TABLE "a" SET SCHEMA "s";' 'ALTER TABLE "a" ALTER "id" SET DEFAULT 1;' \
   'ALTER TABLE "a" DISABLE ROW LEVEL SECURITY;' 'ALTER TABLE "a" NO FORCE ROW LEVEL SECURITY;' 'ALTER POLICY p ON "a" USING (true);' \
   'UPDATE "a" SET "id" = NULL;' 'UPDATE "a" SET("id") = ROW(NULL);' $'UPDATE\nONLY "s"."a" AS t\nSET "id" = NULL;' 'WITH gone AS (SELECT 1) UPDATE "a" x SET "id" = NULL;' \
   $'CREATE TABLE "c" ("id" text);\n--> statement-breakpoint\nUPDATE "a" SET "id" = NULL;' \

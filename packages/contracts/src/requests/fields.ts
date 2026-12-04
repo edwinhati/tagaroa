@@ -18,6 +18,17 @@ export const requiredText = (label: string, maximum?: number) => {
     : text.max(maximum, `${label} must be ${maximum} characters or fewer.`);
 };
 
+/**
+ * A date and time PostgreSQL can hold, or undefined. JavaScript also reads years
+ * before 1 and past 9999, written as text PostgreSQL refuses.
+ */
+export const timestampOf = (value: unknown): Date | undefined => {
+  if (typeof value !== "string") return undefined;
+  const parsed = new Date(value);
+  const year = parsed.getUTCFullYear();
+  return year >= 1 && year <= 9999 ? parsed : undefined;
+};
+
 /** The case reference recorded with a sensitive act, one sentence for every failure. */
 export const evidenceText = (message: string) =>
   z

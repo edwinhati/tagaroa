@@ -71,6 +71,19 @@ describe("grantAssignmentBody", () => {
     expect(message({ ...valid, expiresAt: 5 })).toBe(
       "Expiration must be an ISO date and time.",
     );
+    // Dates JavaScript reads and PostgreSQL refuses.
+    for (const expiresAt of [
+      "+010000-01-01T00:00:00Z",
+      "9999-12-31T23:59:59-01:00",
+      "0000-12-31T00:00:00Z",
+      "-000001-01-01T00:00:00Z",
+    ])
+      expect(message({ ...valid, expiresAt })).toBe(
+        "Expiration must be an ISO date and time.",
+      );
+    expect(message({ ...valid, expiresAt: "9999-12-31T23:59:59Z" })).toBe(
+      undefined,
+    );
     expect(message({ ...valid, organizationId: "  " })).toBe(
       "Subsidiary is required.",
     );

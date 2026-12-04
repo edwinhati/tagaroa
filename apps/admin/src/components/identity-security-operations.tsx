@@ -327,26 +327,7 @@ function OffboardDialog({
   );
 }
 
-/**
- * The dialog sits beside the list, not in it: approval reads the list again,
- * and a read that then failed would take the only copy of the password with it.
- */
-export function FactorRecoveryQueue() {
-  const [selected, setSelected] = useState<RecoveryRequest | null>(null);
-  return (
-    <>
-      <FactorRecoveryList onApprove={setSelected} />
-      {selected ? (
-        <RecoveryApproval
-          request={selected}
-          onClose={() => setSelected(null)}
-        />
-      ) : null}
-    </>
-  );
-}
-
-function FactorRecoveryList({
+export function FactorRecoveryQueue({
   onApprove,
 }: {
   onApprove: (request: RecoveryRequest) => void;
@@ -423,7 +404,11 @@ function FactorRecoveryList({
   );
 }
 
-function RecoveryApproval({
+/**
+ * Rendered outside everything the page reads: approval reads all of it again, and
+ * a read that then failed would take the only copy of the password with it.
+ */
+export function RecoveryApproval({
   request,
   onClose,
 }: {
