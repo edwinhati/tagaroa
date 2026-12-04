@@ -6,6 +6,7 @@ import {
   type Database,
 } from "../../../../platform/database/database.module";
 import { IntervalJob } from "../../../../platform/scheduling/interval-job";
+import type { HrSync } from "../../application/ports/hr-sync.port";
 import { ReconcileEmployeesUseCase } from "../../application/use-cases/reconcile-employees.use-case";
 import { HR_OPTIONS, type HrOptions } from "../config/hr.options";
 
@@ -21,7 +22,7 @@ export const RECONCILE_LOCK = 4_701_260_001;
  * the lock goes with its transaction even if the process dies mid-pass.
  */
 @Injectable()
-export class HrReconciler extends IntervalJob {
+export class HrReconciler extends IntervalJob implements HrSync {
   protected readonly failure = "HR reconciliation failed; nothing was synced";
 
   constructor(
@@ -30,6 +31,11 @@ export class HrReconciler extends IntervalJob {
     @Inject(HR_OPTIONS) private readonly options: HrOptions,
   ) {
     super();
+  }
+
+  /** After the pass under way, if any: that one may have read the old links. */
+  now(): void {
+    void this.idle().then(() => this.tick());
   }
 
   protected schedule() {

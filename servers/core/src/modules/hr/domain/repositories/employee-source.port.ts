@@ -1,4 +1,4 @@
-import type { Department, Employee } from "../employee";
+import type { Company, Department, Employee } from "../employee";
 
 export const EMPLOYEE_SOURCE = Symbol("EMPLOYEE_SOURCE");
 
@@ -8,4 +8,5 @@ export interface EmployeeSource {
   employee(name: string): Promise<Employee | undefined>;
   employees(): Promise<Employee[]>;
   departments(): Promise<Department[]>;
+  companies(): Promise<Company[]>;
 }

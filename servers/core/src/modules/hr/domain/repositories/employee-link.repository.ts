@@ -1,5 +1,12 @@
 import type { Placement } from "../employee";
 
+/** How the last reconcile passes went. */
+export interface SyncStatus {
+  succeededAt: Date | null;
+  failedAt: Date | null;
+  failure: string | null;
+}
+
 export const EMPLOYEE_LINKS = Symbol("EMPLOYEE_LINKS");
 
 /**
@@ -18,4 +25,10 @@ export interface EmployeeLinkRepository {
   subsidiaries(): Promise<Map<string, string>>;
   unitFor(department: string): Promise<string | null>;
   linkUnit(department: string, teamId: string): Promise<void>;
+  organizationExists(organizationId: string): Promise<boolean>;
+  /** Sync the subsidiary from this company instead of the one before it, or from none. */
+  linkCompany(organizationId: string, company: string | null): Promise<void>;
+  status(): Promise<SyncStatus>;
+  /** Null for a pass that succeeded; otherwise why it did not. */
+  recordPass(failure: string | null): Promise<void>;
 }

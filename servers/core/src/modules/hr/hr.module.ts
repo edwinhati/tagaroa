@@ -2,7 +2,10 @@ import { Module } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 
 import type { AppEnv } from "../../platform/config/env";
+import { AuditModule } from "../audit/audit.module";
 import { AuthModule } from "../auth/auth.module";
+import { HR_SYNC } from "./application/ports/hr-sync.port";
+import { LinkCompanyUseCase } from "./application/use-cases/link-company.use-case";
 import { ReconcileEmployeesUseCase } from "./application/use-cases/reconcile-employees.use-case";
 import { SyncDepartmentsUseCase } from "./application/use-cases/sync-departments.use-case";
 import { SyncEmployeeUseCase } from "./application/use-cases/sync-employee.use-case";
@@ -16,25 +19,30 @@ import { frappeEmployees } from "./infrastructure/frappe/frappe";
 import { DrizzleEmployeeLinkRepository } from "./infrastructure/persistence/drizzle/drizzle-employee-link.repository";
 import { HrReconciler } from "./infrastructure/scheduling/hr.reconciler";
 import { HrWebhookController } from "./presentation/hr-webhook.controller";
+import { HrController } from "./presentation/hr.controller";
 
 const unconfigured: EmployeeSource = {
   employee: () => Promise.reject(new Error("Frappe HR is not configured")),
   employees: () => Promise.reject(new Error("Frappe HR is not configured")),
   departments: () => Promise.reject(new Error("Frappe HR is not configured")),
+  companies: () => Promise.reject(new Error("Frappe HR is not configured")),
 };
 
 /**
  * HR records → accounts, and their company and department → subsidiary and unit. Inert until the four `FRAPPE_*` settings are set.
- * It exports nothing; it drives `auth` through `ACCOUNT_LIFECYCLE` and `ORG_STRUCTURE` alone.
+ * It exports nothing; it drives `auth` through `ACCOUNT_LIFECYCLE` and `ORG_STRUCTURE` alone,
+ * and the admin console reads and links its companies through `HrController`.
  */
 @Module({
-  controllers: [HrWebhookController],
-  imports: [AuthModule],
+  controllers: [HrController, HrWebhookController],
+  imports: [AuditModule, AuthModule],
   providers: [
     SyncEmployeeUseCase,
     SyncDepartmentsUseCase,
     ReconcileEmployeesUseCase,
     HrReconciler,
+    LinkCompanyUseCase,
+    { provide: HR_SYNC, useExisting: HrReconciler },
     { provide: EMPLOYEE_LINKS, useClass: DrizzleEmployeeLinkRepository },
     {
       inject: [ConfigService],

@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, getRouteApi } from "@tanstack/react-router";
 
 import { Failed, Nothing, PANEL } from "../../components/admin-surface";
+import { HrCompanyPicker, HrSyncStatus } from "../../components/hr-connection";
 import {
   NetBirdLogo,
   NetworkGroupsPicker,
@@ -43,6 +44,8 @@ function Subsidiaries() {
   const canCreateSubsidiary = mayRun(session?.user?.role, "superAdmin");
   // Network access reaches the whole company VPN, so only a super-admin changes it.
   const canManageNetwork = mayRun(session?.user?.role, "superAdmin");
+  // Linking a company makes units and moves people, so it is a super-admin's too.
+  const canLinkCompany = mayRun(session?.user?.role, "superAdmin");
 
   return (
     <Page
@@ -89,6 +92,26 @@ function Subsidiaries() {
         </div>
       ) : shown && people.data ? (
         <div className="gap-4 flex flex-col">
+          <HrSyncStatus />
+          <section
+            aria-label={`Frappe HR for ${shown.name}`}
+            className={`${PANEL} gap-3 px-4 py-3 flex flex-wrap items-center justify-between`}
+          >
+            <div className="min-w-0">
+              <h2 className="font-medium text-[13px] text-foreground">
+                Frappe HR
+              </h2>
+              <p className="mt-0.5 text-[12px] text-muted-foreground">
+                The company whose departments become {shown.name}'s units.
+              </p>
+            </div>
+            <HrCompanyPicker
+              key={shown.id}
+              canManage={canLinkCompany}
+              name={shown.name}
+              organizationId={shown.id}
+            />
+          </section>
           <NetworkSyncStatus />
           <section
             aria-label={`Network access for ${shown.name}`}

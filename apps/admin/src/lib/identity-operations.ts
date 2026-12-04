@@ -46,6 +46,7 @@ const eventActions: Record<string, string> = {
   "access.assignment.reviewed": "Reviewed a business assignment",
   "access.emergency.reviewed": "Reviewed emergency access",
   "access.team-domain.changed": "Changed a team's domain",
+  "hr.company.linked": "Changed a subsidiary's HR company",
   "netbird.account.linked": "Linked a NetBird user",
   "netbird.groups.assigned": "Changed network access",
   "netbird.user.updated": "Updated NetBird access",
