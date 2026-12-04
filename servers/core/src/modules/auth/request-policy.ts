@@ -51,13 +51,23 @@ const temporaryPassword = (path: string, body: unknown): string | undefined => {
  * the admin routes that issue a password, so the same rules are applied here.
  * The breach check needs no help: `haveIBeenPwned` already covers both admin
  * paths by default.
+ *
+ * Better Auth also lets `create-user` omit the password, which issues an account
+ * with no credential: nobody can sign in to it, it is still flagged to change a
+ * password it never had, and onboarding has nothing to send (ADR 0001).
  */
 export const validateTemporaryPassword = (
   path: string,
   body: unknown,
 ): void => {
   const password = temporaryPassword(path, body);
-  if (password === undefined) return;
+  if (password === undefined) {
+    if (path !== "/admin/create-user") return;
+    throw new APIError("BAD_REQUEST", {
+      code: "PASSWORD_REQUIRED",
+      message: "A temporary password is required to issue an account",
+    });
+  }
 
   if (password.length < PASSWORD_LENGTH.min) {
     throw new APIError("BAD_REQUEST", {

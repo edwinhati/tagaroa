@@ -29,7 +29,9 @@ Admins control account creation and recovery. Employees cannot self-register.
 ### Account creation
 
 1. An admin creates the user through `POST /admin/create-user` with a temporary password and
-   the employee's personal address.
+   the employee's personal address. Both are required: Better Auth would issue an account
+   with no password and no credential, which nobody could sign in to, so core refuses it
+   with `PASSWORD_REQUIRED`.
 2. The account-management flow sets `user.mustChangePassword`.
 3. Onboarding sends the workspace address and temporary password to that personal address.
 4. The employee signs in and `apps/auth` swaps the sign-in page to its password step,
