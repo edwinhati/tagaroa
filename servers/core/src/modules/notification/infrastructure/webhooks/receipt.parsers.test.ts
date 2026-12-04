@@ -116,6 +116,14 @@ test("a Resend complaint suppresses as a complaint; sent and delayed only report
   });
   for (const type of ["email.sent", "email.delivery_delayed"])
     expect(receipt(type)).toMatchObject({ status: "sent", suppress: null });
+  // Resend took the mail and then never sent it, so it is not left as sent.
+  for (const type of ["email.failed", "email.suppressed"])
+    expect(receipt(type)).toEqual({
+      destination: "ada@example.com",
+      providerId: "re_1",
+      status: "bounced",
+      suppress: null,
+    });
   // Events the queue does not act on, such as opens, report nothing.
   expect(receipt("email.opened")).toBeUndefined();
 });

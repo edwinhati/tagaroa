@@ -152,7 +152,6 @@ function EditPersonForm({
         announce.done(`Updated account details for ${person.email}`);
         void refreshPeople(queryClient);
       }
-      onDone();
     },
   });
 
@@ -166,7 +165,9 @@ function EditPersonForm({
     validators: { onSubmit: accountSchema },
     onSubmit: async ({ value }) => {
       try {
-        await update.mutateAsync(value);
+        // Not in the mutation's own onSuccess: that runs after this dialog is
+        // gone too, and would close the one opened next, its password with it.
+        await update.mutateAsync(value, { onSuccess: onDone });
       } catch {
         // React Query exposes the server error below the fields.
       }
@@ -485,7 +486,6 @@ function SuspendPersonForm({
     onSuccess: () => {
       announce.done(`${person.email} can no longer sign in`);
       void refreshPeople(queryClient);
-      onDone();
     },
   });
 
@@ -494,7 +494,8 @@ function SuspendPersonForm({
     validators: { onSubmit: suspendSchema },
     onSubmit: async ({ value }) => {
       try {
-        await suspend.mutateAsync(value);
+        // As above: only while this dialog is still the one on screen.
+        await suspend.mutateAsync(value, { onSuccess: onDone });
       } catch {
         // React Query exposes the server error below the fields.
       }

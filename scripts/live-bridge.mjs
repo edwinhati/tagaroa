@@ -708,6 +708,9 @@ async function runEvent(connection, app, event) {
       if (connection.stop) return;
       result = { code: 1, head: "", stderr: error.message, stdout: "" };
     }
+    // An interactive turn ends normally on a disconnect; saved now, the next
+    // bridge would connect the agent again.
+    if (connection.stop) return;
     if (!connection.session && agent.sessionFrom) {
       connection.session = agent.sessionFrom(result.head);
       if (worker === connection) state.session = connection.session;

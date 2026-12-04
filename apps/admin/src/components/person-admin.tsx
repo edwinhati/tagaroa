@@ -411,6 +411,9 @@ export function PositionDialog({
   const shownManagerUserId = offeredManager(managerUserId, availableManagers);
   const refresh = () =>
     queryClient.invalidateQueries({ queryKey: directoryQueryOptions.queryKey });
+  // Passed to `mutate`, which skips it once this dialog is gone. In the mutation's
+  // own onSuccess it would close the dialog opened next with its edits.
+  const thenClose = { onSuccess: () => onOpenChange(false) };
   const save = useMutation({
     // Offline, react-query would hold the request and send what the form says later.
     networkMode: "always",
@@ -425,7 +428,6 @@ export function PositionDialog({
     onSuccess: () => {
       announce.done("Position saved");
       void refresh();
-      onOpenChange(false);
     },
   });
   const remove = useMutation({
@@ -440,7 +442,6 @@ export function PositionDialog({
     onSuccess: () => {
       announce.done("Position removed");
       void refresh();
-      onOpenChange(false);
     },
   });
 
@@ -517,7 +518,7 @@ export function PositionDialog({
           {existing ? (
             <Button
               disabled={remove.isPending}
-              onClick={() => remove.mutate()}
+              onClick={() => remove.mutate(undefined, thenClose)}
               size="sm"
               variant="ghost"
             >
@@ -530,7 +531,7 @@ export function PositionDialog({
             </DialogClose>
             <Button
               disabled={save.isPending || !title.trim()}
-              onClick={() => save.mutate()}
+              onClick={() => save.mutate(undefined, thenClose)}
               size="sm"
             >
               Save position

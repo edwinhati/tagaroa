@@ -289,6 +289,220 @@ for (const { failing, url, message } of [
     }
   });
 
+test("approving a recovery cannot be closed before its password is shown", async ({
+  page,
+}) => {
+  const password = "recovery-password-shown-once-0002";
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/api/auth-management/recoveries", (route) =>
+    route.fulfill({
+      json: {
+        data: [
+          {
+            approvalEvidence: null,
+            approvedBy: null,
+            completedAt: null,
+            evidence: "Called back on file",
+            expired: false,
+            expiresAt: new Date(Date.now() + 3_600_000).toISOString(),
+            id: "recovery-2",
+            reason: "Lost device",
+            requestedAt: new Date().toISOString(),
+            requestedBy: "another-operator",
+            userId: "someone",
+          },
+        ],
+      },
+    }),
+  );
+  await page.route(
+    "**/api/auth-management/recoveries/recovery-2/approve",
+    async (route) => {
+      await held;
+      await route.fulfill({
+        json: {
+          data: {
+            onboarding: { destination: null, queued: false },
+            temporaryPassword: password,
+          },
+        },
+      });
+    },
+  );
+
+  const sql = new SQL(TEST_DATABASE_URL);
+  await sql`update auth."user" set role = 'super-admin' where email = ${operator.email}`;
+  try {
+    await page.goto(`${adminOrigin}/identity-access/reviews`);
+    await page.getByRole("button", { name: "Verify and approve" }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog
+      .getByLabel("Independent verification evidence")
+      .fill("Called back on the number on file");
+    await dialog.getByRole("checkbox").click();
+    // Escape in the same task as the submit, before the dialog can render that
+    // it is waiting.
+    await dialog.locator("form").evaluate((form) => {
+      (form as HTMLFormElement).requestSubmit();
+      form.dispatchEvent(
+        new KeyboardEvent("keydown", { bubbles: true, key: "Escape" }),
+      );
+    });
+    await expect(
+      dialog.getByRole("button", { name: "Approving…" }),
+    ).toBeVisible();
+    release();
+    await expect(dialog.getByText(password)).toBeVisible();
+    await dialog.getByRole("button", { name: "Done" }).click();
+    await expect(dialog.getByText(password)).toHaveCount(0);
+  } finally {
+    release();
+    await sql`update auth."user" set role = 'admin' where email = ${operator.email}`;
+    await sql.close();
+  }
+});
+
+test("a role saved after its editor was closed leaves the next editor open", async ({
+  page,
+}) => {
+  const role = (id: string, name: string) => ({
+    archivedAt: null,
+    assignmentCount: 0,
+    description: "A role for this test",
+    id,
+    key: id,
+    name,
+    permissions: [],
+    privileged: false,
+    system: false,
+  });
+  await page.route("**/api/access-control/policy", async (route) => {
+    const response = await route.fetch();
+    const { data } = await response.json();
+    const [permission] = data.permissions;
+    await route.fulfill({
+      response,
+      json: {
+        data: {
+          ...data,
+          roles: [role("late-a", "Late A"), role("late-b", "Late B")].map(
+            (row) => ({ ...row, permissions: [permission.key] }),
+          ),
+        },
+      },
+    });
+  });
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/api/access-control/roles/late-a", async (route) => {
+    await held;
+    await route.fulfill({ json: { data: role("late-a", "Late A") } });
+  });
+
+  const sql = new SQL(TEST_DATABASE_URL);
+  await sql`update auth."user" set role = 'super-admin' where email = ${operator.email}`;
+  try {
+    await page.goto(`${adminOrigin}/identity-access/business-access/roles`);
+    const edit = (name: string) =>
+      page
+        .getByRole("row", { name })
+        .getByRole("button", { name: "Edit role" })
+        .click();
+    const dialog = page.getByRole("dialog");
+    await edit("Late A");
+    await dialog.getByRole("button", { name: "Save role" }).click();
+    await expect(dialog.getByRole("button", { name: "Saving…" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+
+    await edit("Late B");
+    await dialog.getByLabel("Name").fill("Typed and not saved");
+    release();
+    await expect(page.getByText("Role updated")).toBeVisible();
+    // Longer than the closing dialog takes to leave.
+    await page.waitForTimeout(1_000);
+    await expect(dialog.getByLabel("Name")).toHaveValue("Typed and not saved");
+  } finally {
+    release();
+    await sql`update auth."user" set role = 'admin' where email = ${operator.email}`;
+    await sql.close();
+  }
+});
+
+test("an edit saved after its dialog was closed leaves a new password on screen", async ({
+  page,
+}) => {
+  const person = await issuePerson(page);
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/api/auth/admin/update-user", async (route) => {
+    await held;
+    await route.continue();
+  });
+
+  await page.goto(`${adminOrigin}/identity-access/people/${person.id}`);
+  await page.getByRole("button", { name: "Edit account", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Name").fill("Renamed Slowly");
+  const asked = page.waitForRequest("**/api/auth/admin/update-user");
+  await dialog.getByRole("button", { name: "Save changes" }).click();
+  await asked;
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+
+  await page
+    .getByRole("button", { name: "Issue new password", exact: true })
+    .click();
+  await dialog.getByRole("button", { name: "Issue new password" }).click();
+  const password = dialog.getByText(/^[A-Za-z0-9_-]{22}$/);
+  await expect(password).toBeVisible();
+  release();
+  await expect(page.getByText(/^Updated account details/)).toBeVisible();
+  // Longer than a closing dialog takes to leave.
+  await page.waitForTimeout(1_000);
+  await expect(password).toBeVisible();
+});
+
+test("a position saved after its dialog was closed leaves the next one open", async ({
+  page,
+}) => {
+  const person = await issuePerson(page);
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/api/directory/positions/**", async (route) => {
+    await held;
+    await route.continue();
+  });
+
+  await page.goto(`${adminOrigin}/identity-access/people/${person.id}`);
+  await page.getByRole("tab", { name: "Access" }).click();
+  const open = page.getByRole("button", { name: "Add or edit position" });
+  const dialog = page.getByRole("dialog");
+  await open.click();
+  await dialog.getByLabel("Title").fill("First title");
+  const asked = page.waitForRequest("**/api/directory/positions/**");
+  await dialog.getByRole("button", { name: "Save position" }).click();
+  await asked;
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+
+  await open.click();
+  await dialog.getByLabel("Title").fill("Typed and not saved");
+  release();
+  await expect(page.getByText("Position saved")).toBeVisible();
+  await page.waitForTimeout(1_000);
+  await expect(dialog.getByLabel("Title")).toHaveValue("Typed and not saved");
+});
+
 test("lifting the last page's only suppression shows the page before it", async ({
   page,
 }) => {

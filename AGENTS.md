@@ -66,7 +66,9 @@ answer this machine only: the bridge refuses non-loopback clients and foreign
 `Host`/`Origin` headers, and ttyd binds `127.0.0.1` with its origin check on.
 Keep it that way; the terminal is a shell as you, and it must end with its
 connection, even one that fails before `ttyd` is listening. A `ttyd` that dies ends the
-terminal and fails the running action, never the connection. It outlives the agent
+terminal and fails the running action, never the connection. Once the person disconnects,
+nothing may write `.impeccable/bridge.json` again (`connection.stop`), or the next bridge
+reconnects their agent. It outlives the agent
 running in it, so an exited agent can be reported and started again. Name its tmux session
 exactly (`exact()`, `=<name>:`): a bare `-t` falls back to any session whose name
 starts the same, which is another bridge's. What Live prints is parsed as JSON and has no
@@ -79,6 +81,16 @@ as they are by then. Set `networkMode: "always"` on a mutation whose dialog cann
 while it is pending, or whose `mutationFn` reads a form's state, so it fails at once
 instead. To let one wait, pass its values to `mutate()` and key its component by the
 record it belongs to.
+
+A save that closes its own dialog closes it from the `onSuccess` passed to `mutate()` or
+`mutateAsync()`, which is skipped once that dialog is gone. The mutation's own `onSuccess`
+still runs then, and would close whichever dialog was opened next, losing its edits or its
+password. This works only where closing the dialog unmounts the component that holds the
+mutation.
+
+A dialog that will show a password once must not close while its request runs. Give the
+mutation a `mutationKey` and ask `queryClient.isMutating()` in the close handler: a rendered
+`isPending` can be one Escape too late (`RecoveryApproval`, `ResetPasswordDialog`).
 
 A password shown once must outlive the reads around it. Put its dialog outside what
 the page reads (`RecoveryApproval`), or, where the dialog sits inside the read of the

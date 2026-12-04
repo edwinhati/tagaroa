@@ -22,6 +22,10 @@ const RESEND_OUTCOMES: Record<string, Pick<Receipt, "status" | "suppress">> = {
   "email.complained": { status: "bounced", suppress: "complained" },
   "email.delivered": { status: "delivered", suppress: null },
   "email.delivery_delayed": { status: "sent", suppress: null },
+  // Accepted, then never sent: a bad recipient, a spent quota, or an address on
+  // Resend's own suppression list. None of it is this workspace's to block.
+  "email.failed": { status: "bounced", suppress: null },
+  "email.suppressed": { status: "bounced", suppress: null },
   "email.sent": { status: "sent", suppress: null },
 };
 
