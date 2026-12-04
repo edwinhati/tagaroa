@@ -60,6 +60,19 @@ for (const [provider, send] of Object.entries(senders)) {
   });
 }
 
+// Neither takes an idempotency key, so a retry would send the message twice.
+for (const provider of ["Twilio", "WhatsApp"] as const) {
+  test(`${provider} has taken a message once it answers 2xx, readable or not`, async () => {
+    spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response('{"sid":', { status: 201 }),
+    );
+
+    await expect(senders[provider](message)).resolves.toEqual({
+      providerId: null,
+    });
+  });
+}
+
 test("Resend sends the message id as its idempotency key", async () => {
   const fetched = spyOn(globalThis, "fetch").mockResolvedValue(
     Response.json({ id: "re_1" }),

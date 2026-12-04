@@ -45,6 +45,8 @@ export const twilioSender =
     );
     if (!response.ok) await failed("Twilio", response);
 
-    const body = asObject(await response.json());
+    // Accepted, so an unreadable reply costs the id only: failing here would
+    // retry, and send the message twice.
+    const body = asObject(await response.json().catch(() => undefined));
     return { providerId: typeof body?.sid === "string" ? body.sid : null };
   };

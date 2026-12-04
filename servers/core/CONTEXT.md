@@ -218,12 +218,15 @@ Three things about the shape are worth knowing before adding to it:
 - **Carrier** (`MessageCarrier`) — whoever actually takes a message out of the building.
   The one port here with more than one real implementation, which is what makes it a seam
   rather than an abstraction: Resend, Twilio, Meta and a console sender that stands in for
-  whichever of them this deployment has no credentials for.
+  whichever of them this deployment has no credentials for. A 2xx means the message was
+  taken: Twilio and Meta have no idempotency key, so a reply that cannot be read is a send
+  without a provider id, never a retry.
 - **Dispatcher** — the timer, and only the timer. What a pass _does_ is `DrainQueueUseCase`;
   when a pass happens is a fact about this deployment. `NOTIFICATION_WORKER=0` turns it off,
   so moving it to its own process is a second entrypoint calling the same use case, and
   `for update skip locked` already makes two of them safe. A pass ends only once every message
-  it claimed has settled, so shutdown never cuts a send off before it is marked sent.
+  it claimed has settled, and none starts once shutdown has begun, so shutdown never cuts a
+  send off before it is marked sent.
 
 ## Authorization changes
 

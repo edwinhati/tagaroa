@@ -29,6 +29,7 @@ export const failed = async (
  * and every channel waits behind it. Well inside the five-minute reclaim
  * window, so a stalled send fails and retries before another drainer can take
  * the row. The abort is not a `ChannelError`, so the retry policy treats it as
- * transient.
+ * transient. SMS and WhatsApp were already taken once the provider answers 2xx,
+ * so a reply that stalls after that is a send without an id, not a retry.
  */
 export const deadline = (): AbortSignal => AbortSignal.timeout(10_000);
