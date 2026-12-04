@@ -1,4 +1,7 @@
 ---
+"@apps/auth": patch
+"@apps/workspace": patch
+"@domains/engineering": patch
 "@servers/core": patch
 ---
 
