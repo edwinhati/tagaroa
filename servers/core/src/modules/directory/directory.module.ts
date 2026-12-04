@@ -1,6 +1,10 @@
 import { Module } from "@nestjs/common";
 
 import { AuditModule } from "../audit/audit.module";
+import {
+  POSITION_SOURCE,
+  PositionSourceFacade,
+} from "./application/position-source.facade";
 import { AssembleAdminDashboardUseCase } from "./application/use-cases/assemble-admin-dashboard.use-case";
 import { GetGroupDirectoryUseCase } from "./application/use-cases/get-group-directory.use-case";
 import { GetMyDirectoryProfileUseCase } from "./application/use-cases/get-my-directory-profile.use-case";
@@ -23,7 +27,8 @@ import { DirectoryController } from "./presentation/directory.controller";
 /**
  * The group as an admin sees it.
  *
- * It owns positions and `directory.privileged_access_review`,
+ * It owns positions and `directory.privileged_access_review`, and lets a system of
+ * record set positions through `POSITION_SOURCE`,
  * and reads the `auth` tables Better Auth's own endpoints will not answer for
  * a caller who is not a member. It records what it does through `AUDIT_TRAIL`
  * rather than writing the trail itself.
@@ -33,6 +38,7 @@ import { DirectoryController } from "./presentation/directory.controller";
  */
 @Module({
   controllers: [DirectoryController],
+  exports: [POSITION_SOURCE],
   imports: [AuditModule],
   providers: [
     AssembleAdminDashboardUseCase,
@@ -40,6 +46,8 @@ import { DirectoryController } from "./presentation/directory.controller";
     GetMyDirectoryProfileUseCase,
     ListLinkedAccountsUseCase,
     ManagePositionUseCase,
+    PositionSourceFacade,
+    { provide: POSITION_SOURCE, useExisting: PositionSourceFacade },
     ReadPersonalEmailUseCase,
     RecordAccessReviewUseCase,
     {

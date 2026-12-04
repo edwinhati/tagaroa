@@ -49,6 +49,11 @@ shallower than three levels still fits.
   console's Subsidiaries page, one company per subsidiary. `hr.department_unit` links each Frappe
   Department to its unit: the sync adds a row for each unit it creates, and an
   administrator adds one to match an existing team before the first sync.
+- **Positions.** While a person's company is synced into the subsidiary HR placed them
+  in, their Designation is the title of their position there and their Reports To is its
+  manager, once that employee has an account. HR owns that position: an administrator's
+  edit is replaced on the next pass. A record with no designation leaves it alone, a
+  manager the position rules refuse is left out, and group-level positions stay manual.
 - **Units are never deleted by the sync.** A department that disappears or is disabled in
   Frappe keeps its unit, because deleting a unit drops its members.
 - **Unchanged from ADR 0004:** business roles and privileged accounts stay manual. Branch

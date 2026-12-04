@@ -15,6 +15,10 @@ export interface Employee {
   company: string | null;
   /** Frappe's Department id. It picks the unit. */
   department: string | null;
+  /** Frappe's Designation. It is the title of their position in the subsidiary. */
+  designation: string | null;
+  /** The Frappe id of the employee they report to: their position's manager. */
+  reportsTo: string | null;
 }
 
 /** Where HR last put a person: one subsidiary, and one of its units or none. */

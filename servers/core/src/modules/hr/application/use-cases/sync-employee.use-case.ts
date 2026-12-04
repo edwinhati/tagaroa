@@ -10,6 +10,10 @@ import {
   type OrgStructure,
 } from "../../../auth/org-structure.facade";
 import {
+  POSITION_SOURCE,
+  type PositionSource,
+} from "../../../directory/application/position-source.facade";
+import {
   type Action,
   decide,
   type Employee,
@@ -56,6 +60,7 @@ export class SyncEmployeeUseCase {
     @Inject(EMPLOYEE_LINKS) private readonly links: EmployeeLinkRepository,
     @Inject(ACCOUNT_LIFECYCLE) private readonly accounts: AccountLifecycle,
     @Inject(ORG_STRUCTURE) private readonly org: OrgStructure,
+    @Inject(POSITION_SOURCE) private readonly positions: PositionSource,
   ) {}
 
   /**
@@ -92,11 +97,11 @@ export class SyncEmployeeUseCase {
     const action = decide(employee, found, today);
     if (action.kind === "offboard" && found?.privileged)
       return this.skip(employee, PRIVILEGED);
-    const move =
+    // Suspended and privileged accounts are never placed (ADR 0005), nor given a position.
+    const placeable =
       employee.status === "Active" &&
-      (found ? !found.banned && !found.privileged : action.kind === "issue")
-        ? await this.move(employee)
-        : null;
+      (found ? !found.banned && !found.privileged : action.kind === "issue");
+    const move = placeable ? await this.move(employee) : null;
     if (typeof named !== "string" && (adopts || move || action.kind !== "none"))
       return this.apply(employee.name, today);
 
@@ -126,7 +131,33 @@ export class SyncEmployeeUseCase {
       );
       await this.links.setPlacement(employee.name, move.to);
     }
+    if (placeable && accountId) await this.position(employee, accountId);
     return action;
+  }
+
+  /**
+   * Designation and Reports To → their position in the subsidiary HR placed them in,
+   * while their company is the one synced into it.
+   * HR owns that position: an administrator's edit is replaced on the next pass. A
+   * record with no designation leaves the position alone, and a manager with no
+   * account yet is set once they have one.
+   */
+  private async position(employee: Employee, userId: string): Promise<void> {
+    if (!employee.designation || !employee.company) return;
+    const placed = await this.links.placement(employee.name);
+    // Only in the subsidiary their company is synced into now: a move to a company
+    // that is not synced leaves them placed where they were, not titled there anew.
+    const syncedInto = (await this.links.subsidiaries()).get(employee.company);
+    if (!placed || placed.organizationId !== syncedInto) return;
+    await this.positions.set({
+      managerUserId: employee.reportsTo
+        ? await this.links.accountFor(employee.reportsTo)
+        : null,
+      organizationId: placed.organizationId,
+      source: `${SOURCE} ${employee.name}`,
+      title: employee.designation,
+      userId,
+    });
   }
 
   /**

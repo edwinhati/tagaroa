@@ -305,3 +305,28 @@ export function PersonHrRecord({ personId }: { personId: string }) {
     </Row>
   );
 }
+
+/**
+ * Whether Frappe HR sets this person's position in this subsidiary: they have an HR
+ * record and the subsidiary syncs from a company. Their Designation and Reports To
+ * then replace an administrator's edit on the next pass.
+ */
+export const useHrSetsPosition = (
+  personId: string,
+  organizationId: string | null,
+) => {
+  const configured = useQuery(hrStatusQueryOptions).data?.configured === true;
+  const person = useQuery({
+    ...hrPersonQueryOptions(personId),
+    enabled: configured && organizationId !== null,
+  });
+  const links = useQuery({
+    ...hrLinksQueryOptions,
+    enabled: configured && organizationId !== null,
+  });
+  return (
+    organizationId !== null &&
+    Boolean(person.data) &&
+    links.data?.some((link) => link.organizationId === organizationId) === true
+  );
+};

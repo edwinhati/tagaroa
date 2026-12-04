@@ -89,10 +89,15 @@ export class ManagePositionUseCase {
     }
   }
 
+  /**
+   * A null actor is a system of record, which names itself as `source`: the trail
+   * shows it as the actor (ADR 0005).
+   */
   async save(input: {
-    actorId: string;
+    actorId: string | null;
     managerUserId: string | null;
     organizationId: string | null;
+    source?: string;
     title: string;
     userId: string;
   }): Promise<PositionRecord> {
@@ -106,13 +111,16 @@ export class ManagePositionUseCase {
       input.managerUserId,
       input.organizationId,
     );
+    const { source, ...fields } = input;
     const position = await this.positions.save({
-      ...input,
+      ...fields,
       id: randomUUID(),
     });
     await this.audit.record({
       actorId: input.actorId,
-      detail: `${input.organizationId ?? "group"}: ${position.title}`,
+      detail:
+        `${input.organizationId ?? "group"}: ${position.title}` +
+        (source ? ` from ${source}` : ""),
       targetUserId: input.userId,
       type: "directory.position.updated",
     });

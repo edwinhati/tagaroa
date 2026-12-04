@@ -8,7 +8,7 @@ export interface PositionRepository {
   listForUser(userId: string): Promise<PositionRecord[]>;
   remove(userId: string, organizationId: string | null): Promise<boolean>;
   save(input: {
-    actorId: string;
+    actorId: string | null;
     id: string;
     managerUserId: string | null;
     organizationId: string | null;

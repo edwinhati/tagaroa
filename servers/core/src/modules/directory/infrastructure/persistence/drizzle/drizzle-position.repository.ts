@@ -50,7 +50,7 @@ export class DrizzlePositionRepository implements PositionRepository {
   }
 
   async save(input: {
-    actorId: string;
+    actorId: string | null;
     id: string;
     managerUserId: string | null;
     organizationId: string | null;

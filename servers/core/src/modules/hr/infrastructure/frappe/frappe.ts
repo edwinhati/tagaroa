@@ -61,6 +61,8 @@ export const toEmployee = (value: unknown): Employee | undefined => {
     status,
     company: text(record.company),
     department: text(record.department),
+    designation: text(record.designation),
+    reportsTo: text(record.reports_to),
   };
 };
 
@@ -92,6 +94,8 @@ const FIELDS = [
   "relieving_date",
   "company",
   "department",
+  "designation",
+  "reports_to",
 ];
 const DEPARTMENT_FIELDS = [
   "name",

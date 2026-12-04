@@ -18,6 +18,8 @@ const record: Employee = {
   company: "Tagaroa Cloud",
   companyEmail: "ana@tagaroa.com",
   department: "Platform - TC",
+  designation: null,
+  reportsTo: null,
   displayName: "Ana",
   name: "HR-EMP-00001",
   personalEmail: "ana@example.com",

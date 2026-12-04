@@ -4,6 +4,7 @@ import { ConfigService } from "@nestjs/config";
 import type { AppEnv } from "../../platform/config/env";
 import { AuditModule } from "../audit/audit.module";
 import { AuthModule } from "../auth/auth.module";
+import { DirectoryModule } from "../directory/directory.module";
 import { HR_SYNC } from "./application/ports/hr-sync.port";
 import { LinkCompanyUseCase } from "./application/use-cases/link-company.use-case";
 import { ReconcileEmployeesUseCase } from "./application/use-cases/reconcile-employees.use-case";
@@ -30,12 +31,13 @@ const unconfigured: EmployeeSource = {
 
 /**
  * HR records → accounts, and their company and department → subsidiary and unit. Inert until the four `FRAPPE_*` settings are set.
- * It exports nothing; it drives `auth` through `ACCOUNT_LIFECYCLE` and `ORG_STRUCTURE` alone,
+ * It exports nothing; it drives `auth` through `ACCOUNT_LIFECYCLE` and `ORG_STRUCTURE`,
+ * and positions through `directory`'s `POSITION_SOURCE`,
  * and the admin console reads and links its companies through `HrController`.
  */
 @Module({
   controllers: [HrController, HrWebhookController],
-  imports: [AuditModule, AuthModule],
+  imports: [AuditModule, AuthModule, DirectoryModule],
   providers: [
     SyncEmployeeUseCase,
     SyncDepartmentsUseCase,
