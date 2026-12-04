@@ -6,18 +6,18 @@ behind all three. A Bun + Turborepo monorepo.
 
 ## Layout
 
-| Workspace                                             | What it is                                                                                                            | Local port               |
-| ----------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- | ------------------------ |
-| `servers/core`                                        | NestJS on Bun under `/api`: Better Auth, access control, directory, audit, HR sync, NetBird sync, notifications       | 8080                     |
-| `apps/auth`                                           | The door: sign-in, second factor, temporary-password change, re-authentication. Accounts are issued, never registered | 3001                     |
-| `apps/workspace`                                      | The shell, and the microfrontends proxy's default application                                                         | 3000 (proxy), 3002 (app) |
-| `apps/admin`                                          | The back office: people, identity safety, subsidiaries, business access, notifications                                | 3003                     |
-| `domains/engineering`                                 | The engineering domain, mounted by the proxy at `/engineering`                                                        | 3010                     |
-| `packages/contracts`                                  | `@repo/contracts`: the shapes that cross the core ↔ app boundary                                                      | —                        |
-| `packages/shell`                                      | `@repo/shell`: admission, chrome, origins and the auth client every app shares                                        | —                        |
-| `packages/ui`                                         | `@repo/ui`: the shared component library                                                                              | —                        |
-| `packages/email`                                      | `@repo/email`: the React Email shell notifications render in                                                          | —                        |
-| `packages/test-support`, `packages/typescript-config` | Test helpers and `tsconfig` bases                                                                                     | —                        |
+| Workspace                                             | What it is                                                                                                                 | Local port               |
+| ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- | ------------------------ |
+| `servers/core`                                        | NestJS on Bun under `/api`: Better Auth, access control, directory, audit, HR sync, NetBird sync, notifications            | 8080                     |
+| `apps/auth`                                           | The door: sign-in, second factor, temporary-password change, re-authentication. Accounts are issued, never registered      | 3001                     |
+| `apps/workspace`                                      | The shell, and the microfrontends proxy's default application                                                              | 3000 (proxy), 3002 (app) |
+| `apps/admin`                                          | The back office: people, identity safety, subsidiaries, business access, network access, the Frappe HR link, notifications | 3003                     |
+| `domains/engineering`                                 | The engineering domain, mounted by the proxy at `/engineering`                                                             | 3010                     |
+| `packages/contracts`                                  | `@repo/contracts`: the shapes that cross the core ↔ app boundary                                                           | —                        |
+| `packages/shell`                                      | `@repo/shell`: admission, chrome, origins and the auth client every app shares                                             | —                        |
+| `packages/ui`                                         | `@repo/ui`: the shared component library                                                                                   | —                        |
+| `packages/email`                                      | `@repo/email`: the React Email shell notifications render in                                                               | —                        |
+| `packages/test-support`, `packages/typescript-config` | Test helpers and `tsconfig` bases                                                                                          | —                        |
 
 `CONTEXT-MAP.md` says what each workspace owns; `AGENTS.md` holds the working
 rules (issues, changesets, CI, dependencies).
