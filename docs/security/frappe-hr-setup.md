@@ -126,6 +126,11 @@ tree, and places each active employee in their subsidiary and department's unit.
 
 ## Troubleshooting
 
+- **"The pass stopped before it finished; core's log has the reason".** Look for
+  `The HR pass stopped: <kind>` in core's log. Only the error's kind is logged, never its
+  message: `TimeoutError` means Frappe did not answer within 10 seconds, `TypeError` that
+  it could not be reached, and `SyntaxError` that it answered with something other than JSON
+  (often a Pangolin sign-in page, so check `FRAPPE_ACCESS_TOKEN`).
 - **Frappe shows the request failed.** Open **Webhook Request Log** in Frappe. `401` means
   the secret differs or security is off; `400` means the body does not carry `name`.
 - **Nothing happened, no error.** The record did not call for anything: not `Active`,

@@ -261,3 +261,33 @@ test("a pass that stops records Frappe's reason without its query, and nothing e
     expect(passes).toEqual([recorded]);
   }
 });
+
+test("a pass that stops logs what kind of error stopped it, never its message", async () => {
+  const logged = spyOn(Logger.prototype, "error").mockImplementation(() => {});
+  class PostgresError extends Error {
+    override name = "PostgresError";
+  }
+  const reconcile = new ReconcileEmployeesUseCase(
+    {
+      companies: async () => [],
+      departments: async () => [],
+      employee: async () => undefined,
+      employees: async () => {
+        throw new PostgresError("values (secret@x.com)");
+      },
+    },
+    {
+      execute: async () => ({ kind: "none" }),
+    } as unknown as SyncEmployeeUseCase,
+    noDepartments,
+    quiet,
+  );
+
+  try {
+    await expect(reconcile.execute()).rejects.toThrow();
+    const lines = logged.mock.calls.map(([line]) => String(line));
+    expect(lines).toEqual(["The HR pass stopped: PostgresError"]);
+  } finally {
+    logged.mockRestore();
+  }
+});
