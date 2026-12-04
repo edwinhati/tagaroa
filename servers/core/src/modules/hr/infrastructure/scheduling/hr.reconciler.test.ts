@@ -147,3 +147,38 @@ test("idle resolves once the pass under way has finished", async () => {
   expect(settled).toBe(true);
   await expect(worker.idle()).resolves.toBeUndefined();
 });
+
+test("now runs a pass at once when none is under way", async () => {
+  const { worker, reconcile } = setup();
+  worker.now();
+  await worker.idle();
+  await Bun.sleep(0);
+  await worker.idle();
+  expect(reconcile.execute).toHaveBeenCalledTimes(1);
+});
+
+test("now during a pass runs a fresh one after it, rather than being skipped", async () => {
+  const { worker, reconcile } = setup();
+  const pass = Promise.withResolvers<void>();
+  reconcile.execute.mockReturnValueOnce(pass.promise);
+  const first = worker.tick();
+
+  worker.now();
+  await Bun.sleep(0);
+  expect(reconcile.execute).toHaveBeenCalledTimes(1);
+
+  pass.resolve();
+  await first;
+  await Bun.sleep(0);
+  await worker.idle();
+  expect(reconcile.execute).toHaveBeenCalledTimes(2);
+});
+
+test("now after shutdown starts nothing", async () => {
+  const { worker, transaction } = setup();
+  await worker.onModuleDestroy();
+  worker.now();
+  await Bun.sleep(0);
+  await worker.idle();
+  expect(transaction).not.toHaveBeenCalled();
+});

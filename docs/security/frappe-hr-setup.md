@@ -9,15 +9,20 @@ running, backing up and upgrading it is in [`infra/frappe`](../../infra/frappe/R
 ## 1. A read-only API user in Frappe
 
 1. **Role.** Create a role, e.g. `Tagaroa Sync`, with **Desk Access** off.
-2. **Permission.** In **Role Permissions Manager**, give that role **Read** on **Employee**
-   and **Department**, and nothing else — no Write, Create, Delete, Export or Report.
+2. **Permission.** In **Role Permissions Manager**, give that role **Read** on **Employee**,
+   **Department** and **Company**, and nothing else — no Write, Create, Delete, Export or
+   Report. Without Company, the admin console cannot list companies to link.
 3. **User.** Create a user, e.g. `tagaroa-sync@company.example`, with only that role.
 4. **Keys.** On the user, **Settings → API Access → Generate Keys**. Copy the API key and
    secret now; Frappe shows the secret once.
 
 The core service reads `name`, `employee_name`, `status`, `company_email`,
-`personal_email`, `relieving_date`, `company` and `department` from Employee, and `name`,
-`department_name`, `company` and `parent_department` from Department, and nothing else.
+`personal_email`, `relieving_date`, `company`, `department`, `designation` and
+`reports_to` from Employee; `name`, `department_name`, `company` and `parent_department`
+from Department; and `name` and `company_name` from Company, and uses nothing else.
+Lists ask Frappe for those fields only, but fetching one employee (on a webhook, or
+when an admin looks up a record) returns the whole Employee record, and core keeps only
+the fields above.
 If records are limited by **User Permissions** (per company, for instance), the sync sees
 only what the API user may see — give it every company the group runs.
 
@@ -110,7 +115,7 @@ tree, and places each active employee in their subsidiary and department's unit.
    people operations.
 4. **Try one record.** Create a test employee with your own personal address, check the
    onboarding email arrives and the account appears in `apps/admin`, then set it to `Left`
-   with today's relieving date and wait for the next pass (or restart the service) to see it
+   with today's relieving date and wait for the next pass (or press **Sync now**) to see it
    offboarded.
 
 ## Troubleshooting
