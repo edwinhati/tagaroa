@@ -1204,6 +1204,10 @@ test("a team submitted offline reaches its own subsidiary, not the one opened ne
     await create.click();
     await expect(create).toHaveText("Creating…");
     await page.keyboard.press("Escape");
+    // Reopened, its draft would be closed and cleared when this save lands.
+    await expect(
+      page.getByRole("button", { name: "New team", exact: true }),
+    ).toBeDisabled();
     if (isMobile) await page.locator('[data-slot="sidebar-trigger"]').click();
     await page.getByRole("link", { name: names[1] }).click();
     await expect(page).toHaveURL(new RegExp(`id=${ids[1]}`));
