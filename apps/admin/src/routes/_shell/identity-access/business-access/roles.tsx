@@ -255,7 +255,6 @@ function RoleEditor({
     onSuccess: () => {
       announce.done(role ? "Role updated" : "Role created");
       void refreshBusinessAccess(queryClient);
-      onOpenChange(false);
     },
   });
 
@@ -359,7 +358,11 @@ function RoleEditor({
               !description.trim() ||
               selected.length === 0
             }
-            onClick={() => save.mutate()}
+            // Not in the mutation's own onSuccess: that runs after this dialog is
+            // gone too, and would close the one opened next with its edits.
+            onClick={() =>
+              save.mutate(undefined, { onSuccess: () => onOpenChange(false) })
+            }
             size="sm"
           >
             {save.isPending ? "Saving…" : "Save role"}

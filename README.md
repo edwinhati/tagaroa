@@ -131,6 +131,10 @@ bun run test:e2e -- --project=chromium
 
 Unlike `test:integration`, the root `test:e2e` passes both on.
 
+To run one browser file, run the app's own suite and name it (add a `-g` with part of a
+test's title for one test):
+`cd apps/admin && bun run test:e2e --project=chromium unread`.
+
 To run one file, give its path with a leading `./`:
 `bun test ./test/integration/notification-admin.integration.ts` (with the same
 two variables). The files are named `*.integration.ts`, not `*.test.ts`, so Bun

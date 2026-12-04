@@ -418,7 +418,14 @@ export function RecoveryApproval({
   const client = useQueryClient();
   const [evidence, setEvidence] = useState("");
   const [verified, setVerified] = useState(false);
+  const mutationKey = ["admin", "recovery", "approve", request.id];
+  // Closed mid-request, the password is replaced and nobody saw the new one.
+  // Asked at the moment of closing: a rendered value can be one Escape too late.
+  const close = () => {
+    if (!client.isMutating({ mutationKey })) onClose();
+  };
   const approve = useMutation({
+    mutationKey,
     gcTime: 0,
     // Offline, react-query would hold the request and the dialog could not close.
     networkMode: "always",
@@ -446,7 +453,7 @@ export function RecoveryApproval({
     },
   });
   return (
-    <OperationDialog onClose={onClose} pending={approve.isPending}>
+    <OperationDialog onClose={close} pending={approve.isPending}>
       {approve.data ? (
         <>
           <DialogHeader>
@@ -493,7 +500,7 @@ export function RecoveryApproval({
             </VerifiedCheck>
             <OperationFooter
               disabled={!verified || !hasEvidence(evidence)}
-              onCancel={onClose}
+              onCancel={close}
               pending={approve.isPending}
               pendingLabel="Approving…"
               submitLabel="Approve and replace factors"
