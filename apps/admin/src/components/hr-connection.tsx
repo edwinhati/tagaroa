@@ -273,7 +273,7 @@ export function HrCompanyPicker({
 /**
  * On a person's Access tab: the Frappe HR record their account is linked to, as Frappe
  * has it now, and a link to it there. Work fields only; the personal address is a
- * separate, audited read.
+ * separate read, one person at a time (`personalEmailQueryOptions`).
  */
 export function PersonHrRecord({ personId }: { personId: string }) {
   const status = useQuery(hrStatusQueryOptions);
