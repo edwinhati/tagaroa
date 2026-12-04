@@ -8,6 +8,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@repo/ui/components/alert-dialog";
+import { buttonVariants } from "@repo/ui/components/button";
 import {
   Select,
   SelectContent,
@@ -22,12 +23,14 @@ import { announce } from "../lib/api";
 import {
   hrCompaniesQueryOptions,
   hrLinksQueryOptions,
+  hrPersonQueryOptions,
   hrStatusQueryOptions,
   linkCompany,
   refreshHr,
 } from "../lib/hr";
 import { Mark, SurfaceBanner } from "./admin-surface";
 import { exactTime } from "./notification-status";
+import { MutedLine, Row, Unread } from "./person-workspace/tab-row";
 
 /** A pass runs hourly; one this old means the sync has stalled. */
 const STALE_MS = 3 * 60 * 60_000;
@@ -222,5 +225,83 @@ export function HrCompanyPicker({
         </AlertDialogContent>
       </AlertDialog>
     </>
+  );
+}
+
+/**
+ * On a person's Access tab: the Frappe HR record their account is linked to, as Frappe
+ * has it now, and a link to it there. Work fields only; the personal address is a
+ * separate, audited read.
+ */
+export function PersonHrRecord({ personId }: { personId: string }) {
+  const status = useQuery(hrStatusQueryOptions);
+  const configured = status.data?.configured;
+  const person = useQuery({
+    ...hrPersonQueryOptions(personId),
+    enabled: configured === true,
+  });
+  const found = person.data?.record;
+  const leaving = found?.relievingDate;
+
+  return (
+    <Row
+      action={
+        person.data ? (
+          <a
+            className={buttonVariants({ size: "sm", variant: "outline" })}
+            href={person.data.url}
+            rel="noreferrer"
+            target="_blank"
+          >
+            Open in Frappe HR
+          </a>
+        ) : null
+      }
+      title="Frappe HR"
+      trailing={
+        found && found.status !== "Active" ? (
+          <Mark label={`${found.status} in HR`} tone="warn" />
+        ) : null
+      }
+    >
+      {configured === undefined ? (
+        <Unread error={status.error} />
+      ) : !configured ? (
+        <MutedLine>Frappe HR sync is off.</MutedLine>
+      ) : person.data === undefined ? (
+        <Unread error={person.error} />
+      ) : person.data === null ? (
+        <MutedLine>
+          Not linked to a Frappe HR record. An account is linked when HR issues
+          it or adopts it by its company email.
+        </MutedLine>
+      ) : (
+        <div className="mt-1.5 gap-0.5 grid text-[13px]">
+          <p>
+            <span className="font-medium">{person.data.employee}</span>
+            {found ? (
+              <span className="text-muted-foreground">
+                {` · ${found.status}`}
+                {found.company ? ` · ${found.company}` : ""}
+                {found.department ? ` · ${found.department}` : ""}
+              </span>
+            ) : null}
+          </p>
+          {leaving ? (
+            <p className="text-[12px] text-muted-foreground">
+              Leaving on {leaving}.{" "}
+              {found?.status === "Left"
+                ? "Their account is offboarded that day."
+                : "Their account is offboarded from that day once HR marks them Left."}
+            </p>
+          ) : null}
+          {person.data.missing === "unreadable" ? (
+            <MutedLine>Frappe HR could not be read just now.</MutedLine>
+          ) : person.data.missing === "deleted" ? (
+            <MutedLine>Frappe HR no longer has this record.</MutedLine>
+          ) : null}
+        </div>
+      )}
+    </Row>
   );
 }

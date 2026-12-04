@@ -12,6 +12,7 @@ import {
 import { type Directory, directoryQueryOptions } from "../../lib/directory";
 import { type Person, everyPersonQueryOptions } from "../../lib/people";
 import { Mark, PANEL } from "../admin-surface";
+import { PersonHrRecord } from "../hr-connection";
 import { PersonNetworkAccess } from "../network-access";
 import { PositionDialog, PositionSummary } from "../person-admin";
 import { MutedLine, Row, Unread } from "./tab-row";
@@ -118,6 +119,7 @@ export function AccessTab({
           />
         )}
       </Row>
+      <PersonHrRecord personId={person.id} />
       <PersonNetworkAccess directory={directory.data} personId={person.id} />
       <Row
         action={
