@@ -14,11 +14,11 @@ case "$*" in
   *"config --services"*) [ -z "$POSTGRES" ] || echo postgres ;;
 esac
 case "$*" in
-  *"$FAIL_STEP"*) [ -e "$ONCE" ] || { : > "$ONCE"; exit 1; } ;;
+  *"$FAIL_STEP"*) [ -z "$ALWAYS" ] && [ -e "$ONCE" ] || { : > "$ONCE"; exit 1; } ;;
 esac
 SH
 chmod +x "$tmp/bin/docker"
-export PATH="$tmp/bin:$PATH" TRACE="$tmp/trace" ONCE="$tmp/once" FAIL_STEP POSTGRES
+export PATH="$tmp/bin:$PATH" TRACE="$tmp/trace" ONCE="$tmp/once" ALWAYS='' FAIL_STEP POSTGRES
 services='core auth admin workspace engineering'
 release() { # tag
   printf 'RELEASE_SHA=%040d\n' 0
@@ -48,6 +48,26 @@ for server in dev prod; do
     grep -q 'core:old' "$dir/.release.env"
     grep -q "up -d --wait --wait-timeout 240 $services" "$TRACE"
   done < "$tmp/steps"
+
+  # Previous images that do not come back healthy are their own exit status, and the
+  # release on record stays the one that was running.
+  ALWAYS=1 FAIL_STEP='up -d --wait --wait-timeout 240'
+  release old > "$dir/.release.env"
+  status=0
+  release new | sh "$dir/deploy.sh" > "$tmp/log" 2>&1 || status=$?
+  [ "$status" = 2 ] || { echo "$server: a failed restore exited $status" >&2; exit 1; }
+  grep -q 'DEPLOY FAILED at step: start' "$tmp/log"
+  grep -q 'ROLLBACK FAILED' "$tmp/log"
+  grep -q 'core:old' "$dir/.release.env"
+  test ! -f "$dir/.release.env.pending"
+
+  # So is an explicit rollback that does not.
+  cp "$dir/.release.env" "$dir/.release.env.previous"
+  if sh "$dir/deploy.sh" --rollback > "$tmp/log" 2>&1; then
+    echo "$server: a failed --rollback passed" >&2; exit 1
+  fi
+  rm -f "$dir/.release.env.previous"
+  ALWAYS=''
 
   FAIL_STEP=never-match
   rm -f "$TRACE"
@@ -89,4 +109,4 @@ for server in dev prod; do
   grep -q "stop $services" "$TRACE"
   if grep -q 'up -d --wait --wait-timeout 240' "$TRACE"; then echo "$server: unverified images were started" >&2; exit 1; fi
 done
-echo 'PASS: dev and prod: rollback at each stage, deploy, idempotent retry, explicit rollback, malformed releases, first-release refusal'
+echo 'PASS: dev and prod: rollback at each stage, failed rollbacks, deploy, idempotent retry, explicit rollback, malformed releases, first-release refusal'

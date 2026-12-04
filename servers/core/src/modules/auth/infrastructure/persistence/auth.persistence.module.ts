@@ -1,6 +1,7 @@
 import { drizzleAdapter } from "@better-auth/drizzle-adapter";
 import { Module } from "@nestjs/common";
 import type { Where } from "better-auth";
+import { asc, type SQL } from "drizzle-orm";
 
 import {
   DATABASE,
@@ -52,12 +53,38 @@ const searchable =
     return adapter;
   };
 
+/**
+ * `/admin/list-users` takes one sort column and adds nothing after it, so pages
+ * over people who tie on it repeat some and skip others. Every sort of users
+ * ends in their id instead, as a core collection's does (docs/agents/api.md).
+ */
+const tieBroken = (
+  database: Parameters<typeof drizzleAdapter>[0],
+): typeof database =>
+  Object.create(database, {
+    select: {
+      value: (fields?: Parameters<Database["select"]>[0]) => {
+        const builder = database.select(fields);
+        const from = builder.from.bind(builder);
+        builder.from = (table: unknown) => {
+          const query = from(table);
+          if (table !== schema.user) return query;
+          const orderBy = query.orderBy.bind(query);
+          query.orderBy = (...columns: SQL[]) =>
+            orderBy(...columns, asc(schema.user.id));
+          return query;
+        };
+        return builder;
+      },
+    },
+  });
+
 const repository = (
   database: Parameters<typeof drizzleAdapter>[0],
   supportsJoins: boolean,
 ): AuthRepository => ({
   adapter: searchable(
-    drizzleAdapter(database, {
+    drizzleAdapter(tieBroken(database), {
       provider: "pg",
       schema,
       schemaName: "auth",

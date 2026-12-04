@@ -260,6 +260,13 @@ test("refuses an id or address Better Auth would turn into text later", () => {
       userId: "id",
     }),
   ).toThrow("data.email must be text.");
+  for (const name of [null, 5, ["Ana"], { first: "Ana" }])
+    expect(() =>
+      validateTextFields("/admin/update-user", {
+        data: { name },
+        userId: "id",
+      }),
+    ).toThrow("data.name must be text.");
   expect(() =>
     validateTextFields("/admin/update-user", {
       data: { email: "ana@tagaroa.test", role: ["admin"] },
