@@ -27,10 +27,13 @@ ARG TARGETOS
 ARG TARGETARCH
 # The runtime image has no OS, so it takes Alpine's MIME table (fonts, icons).
 RUN apk add --no-cache mailcap
+# Go's caches are dropped in the same step: this layer is the registry build cache
+# every app build pulls, and with them it is 600 MB instead of the binary's size.
 RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH XCADDY_SETCAP=0 xcaddy build v2.11.9 \
       --replace golang.org/x/net=golang.org/x/net@v0.62.0 \
       --replace github.com/klauspost/compress=github.com/klauspost/compress@v1.20.2 \
-      --output /caddy
+      --output /caddy \
+    && go clean -cache -modcache
 
 # Only Caddy and the files it serves: no shell or OS packages to patch.
 FROM scratch
