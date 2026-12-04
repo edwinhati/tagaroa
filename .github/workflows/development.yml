@@ -267,7 +267,9 @@ jobs:
   # Only that stage: the app's own install changes with every commit, and exporting it
   # would push hundreds of MB over NetBird each time. Exporting cache needs a
   # docker-container builder; on the host network it sees netbird-up's /etc/hosts.
-  # A cache that cannot be read or written costs the time only, never the build.
+  # A cache that cannot be read or written costs the time only, never the build. The
+  # image build reads it too: the first build only finds the stage there, it does not
+  # bring it into the builder.
   build-apps:
     name: Build ${{ matrix.name }}
     needs: plan
@@ -303,9 +305,11 @@ jobs:
             docker buildx build --platform "linux/$arch" --target caddy -f infra/web/Dockerfile \
               --cache-from "$cache" \
               --cache-to "$cache,mode=max,image-manifest=true,oci-mediatypes=true,ignore-error=true" .
+            # The cache again: a stage the first build only matched in the registry is not
+            # in this builder, so without it the image build compiles Caddy all over.
             docker buildx build --platform "linux/$arch" --provenance=false --sbom=false --push \
               -f infra/web/Dockerfile --build-arg "APP=$DIR" --build-arg "APP_PATH=$APP_PATH" \
-              -t "$image-$arch" .
+              --cache-from "$cache" -t "$image-$arch" .
           done
           docker manifest create "$image" "$image-amd64" "$image-arm64"
           docker manifest push --purge "$image"
