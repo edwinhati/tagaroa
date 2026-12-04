@@ -45,7 +45,15 @@ export function CreateSubsidiary() {
   });
 
   return (
-    <Dialog onOpenChange={setOpen} open={open}>
+    <Dialog
+      // This component stays mounted when the dialog closes, so a create still in
+      // flight would close and clear the dialog opened next: it cannot close until
+      // it settles.
+      onOpenChange={(next) => {
+        if (next || !create.isPending) setOpen(next);
+      }}
+      open={open}
+    >
       <DialogTrigger
         render={
           <Button size="sm" variant="outline">

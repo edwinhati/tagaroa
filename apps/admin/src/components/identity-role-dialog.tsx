@@ -53,7 +53,14 @@ export function IdentityRoleDialog({
   });
 
   return (
-    <Dialog onOpenChange={onOpenChange} open={open}>
+    <Dialog
+      // This component stays mounted when the dialog closes, so a save still in
+      // flight would close the dialog opened next: it cannot close until it settles.
+      onOpenChange={(next) => {
+        if (next || !assign.isPending) onOpenChange(next);
+      }}
+      open={open}
+    >
       <DialogContent>
         <form
           onSubmit={(event) => {

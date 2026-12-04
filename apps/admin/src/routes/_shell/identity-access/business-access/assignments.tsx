@@ -300,7 +300,14 @@ function AssignmentEditor({
   });
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog
+      open={open}
+      // This component stays mounted when the dialog closes, so a grant still in
+      // flight would close the dialog opened next: it cannot close until it settles.
+      onOpenChange={(next) => {
+        if (next || !grant.isPending) onOpenChange(next);
+      }}
+    >
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Assign business access</DialogTitle>

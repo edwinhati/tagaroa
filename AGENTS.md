@@ -86,7 +86,10 @@ A save that closes its own dialog closes it from the `onSuccess` passed to `muta
 `mutateAsync()`, which is skipped once that dialog is gone. The mutation's own `onSuccess`
 still runs then, and would close whichever dialog was opened next, losing its edits or its
 password. This works only where closing the dialog unmounts the component that holds the
-mutation.
+mutation. Where that component stays mounted (it renders `<Dialog open={open}>` itself, or a
+page holds one confirmation for many rows), either refuse to close while the mutation is
+pending (`IdentityRoleDialog`, `OperationDialog`) or disable whatever opens the next dialog
+until it settles (`suppressions.tsx`).
 
 A dialog that will show a password once must not close while its request runs. Give the
 mutation a `mutationKey` and ask `queryClient.isMutating()` in the close handler: a rendered
