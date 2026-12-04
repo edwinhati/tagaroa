@@ -1,5 +1,22 @@
 # @apps/admin
 
+## 0.2.3
+
+### Patch Changes
+
+- 5425323: ISSUE-347: The identity role, business access, emergency access and new subsidiary dialogs stay open until their save finishes, and a template's publish and discard wait for the other to finish. A save that finished late no longer closed, or cleared, the dialog opened after it.
+- 1975402: ISSUE-334: Subsidiaries shows when Frappe HR last synced or why it failed, and a super-admin picks the subsidiary's Frappe HR company there, after confirming.
+- 684c728: ISSUE-337: Corrected the HR link request's doc comment, which named `PUT /hr/companies` instead of `PUT /hr/links`. No behaviour changes.
+- d3d595c: ISSUE-336: A person's Access tab shows their Frappe HR record: its id, status, company and department, when they are leaving, and a link to open it in Frappe HR.
+- 2a294de: ISSUE-345: Corrected the HR record panel's doc comment, which called the personal-email lookup an audited read; it writes no audit entry. No behaviour changes.
+- 62d73db: ISSUE-338: The position dialog says when Frappe HR sets a person's position in that subsidiary, so an edit there will be replaced.
+- 6025f9d: ISSUE-339: Subsidiaries has a "Sync now" button for super-admins beside the Frappe HR status.
+- 042da49: ISSUE-330: Keep a recovery's temporary password on screen when Escape is pressed right after approving, and stop an account, suspension, position or role save that finishes late from closing the dialog opened after it.
+- 5586d73: ISSUE-332: NetBird's logo marks the Network access headings on Subsidiaries and on a person's Access tab.
+- 1206542: ISSUE-348: "New team" stays disabled while a team is still being created. A create that finished after its dialog was closed no longer closed, or cleared, the team dialog opened after it.
+- 50d4bc2: ISSUE-328: A newly issued password stays on screen on People and on a person's page until you close it. The page behind it is not read again in the meantime.
+- b0c44d8: ISSUE-342: The image's Caddy build step no longer keeps Go's caches, so the build cache every app build pulls is the binary's size, not 600 MB.
+
 ## 0.2.2
 
 ### Patch Changes
