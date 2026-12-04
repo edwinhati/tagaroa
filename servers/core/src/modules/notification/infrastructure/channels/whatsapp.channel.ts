@@ -52,7 +52,9 @@ export const whatsAppSender =
     );
     if (!response.ok) await failed("WhatsApp", response);
 
-    const body = asObject(await response.json());
+    // Accepted, so an unreadable reply costs the id only: failing here would
+    // retry, and send the message twice.
+    const body = asObject(await response.json().catch(() => undefined));
     const sent = Array.isArray(body?.messages)
       ? asObject(body.messages[0])
       : undefined;

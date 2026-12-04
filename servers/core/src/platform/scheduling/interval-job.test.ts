@@ -73,6 +73,9 @@ test("a tick while a pass runs is skipped, not queued, and shutdown waits for th
   await job.tick();
   expect(job.run).toHaveBeenCalledTimes(1);
 
+  // Asked for again while the pass runs, as a NetBird change does.
+  const queued = job.idle().then(() => job.tick());
+
   let stopped = false;
   const stopping = job.onModuleDestroy().then(() => (stopped = true));
   // A macrotask, so every microtask a shutdown that didn't wait would need has run.
@@ -80,10 +83,19 @@ test("a tick while a pass runs is skipped, not queued, and shutdown waits for th
   expect(stopped).toBe(false);
 
   finish();
-  await Promise.all([first, stopping]);
+  await Promise.all([first, stopping, queued]);
   expect(stopped).toBe(true);
 
-  // The pass is over, so the next tick runs again.
+  // The pool closes next, so neither the queued pass nor a later one may start.
   await job.tick();
+  expect(job.run).toHaveBeenCalledTimes(1);
+});
+
+test("a tick after the last pass finished runs again", async () => {
+  const job = new Job(null);
+
+  await job.tick();
+  await job.tick();
+
   expect(job.run).toHaveBeenCalledTimes(2);
 });
