@@ -250,3 +250,53 @@ describe("meta", () => {
     expect(execute).not.toHaveBeenCalled();
   });
 });
+
+describe("meta subscription check", () => {
+  const TOKEN = "meta-verify-token";
+  const verifying = new NotificationWebhookController(
+    { execute } as unknown as RecordReceiptsUseCase,
+    { ...secrets, metaVerifyToken: TOKEN },
+  );
+
+  test("echoes the challenge for a subscribe with the verify token", () => {
+    expect(verifying.verifySubscription("subscribe", TOKEN, "1158201444")).toBe(
+      "1158201444",
+    );
+  });
+
+  test("refuses a wrong token or mode", () => {
+    expect(() =>
+      verifying.verifySubscription("subscribe", "guess", "1"),
+    ).toThrow(UnauthorizedException);
+    expect(() =>
+      verifying.verifySubscription("unsubscribe", TOKEN, "1"),
+    ).toThrow(UnauthorizedException);
+  });
+
+  // Unset, the token is `undefined`, and so is a request that sends none.
+  test("refuses everything while no verify token is configured", () => {
+    for (const token of [undefined, ""] as unknown as string[])
+      expect(() =>
+        controller.verifySubscription("subscribe", token, "1"),
+      ).toThrow(UnauthorizedException);
+  });
+});
+
+describe("any provider", () => {
+  test("an unknown provider is not found, and nothing is recorded", async () => {
+    await expect(
+      controller.receive("mailgun", request({}, {})),
+    ).rejects.toMatchObject({ status: 404 });
+    expect(execute).not.toHaveBeenCalled();
+  });
+
+  test("refuses a body that was not kept as sent", async () => {
+    for (const provider of ["resend", "meta"]) {
+      const unread = { body: {}, headers: {} } as unknown as Request;
+      await expect(controller.receive(provider, unread)).rejects.toThrow(
+        BadRequestException,
+      );
+    }
+    expect(execute).not.toHaveBeenCalled();
+  });
+});
