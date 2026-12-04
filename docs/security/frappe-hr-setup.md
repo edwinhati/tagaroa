@@ -19,7 +19,10 @@ running, backing up and upgrading it is in [`infra/frappe`](../../infra/frappe/R
 The core service reads `name`, `employee_name`, `status`, `company_email`,
 `personal_email`, `relieving_date`, `company`, `department`, `designation` and
 `reports_to` from Employee; `name`, `department_name`, `company` and `parent_department`
-from Department; and `name` and `company_name` from Company. It reads nothing else.
+from Department; and `name` and `company_name` from Company, and uses nothing else.
+Lists ask Frappe for those fields only, but fetching one employee (on a webhook, or
+when an admin looks up a record) returns the whole Employee record, and core keeps only
+the fields above.
 If records are limited by **User Permissions** (per company, for instance), the sync sees
 only what the API user may see — give it every company the group runs.
 
