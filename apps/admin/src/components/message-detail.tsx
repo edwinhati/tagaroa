@@ -134,13 +134,14 @@ function Detail({
 /** Queued, away, settled: the three moments a message actually has. */
 export function Timeline({ message }: { message: Message }) {
   // A message that has already ended has no "not yet" left in it, whatever the
-  // row happens to hold for its finishing time.
-  const settled = !["pending", "sending"].includes(message.status);
+  // row happens to hold for its finishing time. A sent one is waiting for its
+  // receipt, and "sent" news from the provider fills that time too.
+  const settled = !["pending", "sending", "sent"].includes(message.status);
   const steps = [
     { at: message.createdAt, label: "Queued" },
     { at: message.sentAt, label: "Handed to the provider" },
     {
-      at: message.completedAt,
+      at: settled ? message.completedAt : null,
       label:
         // Until it ends, the last step is the one it is waiting for. Its own
         // status would only repeat the first.
