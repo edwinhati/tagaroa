@@ -62,6 +62,38 @@ test("a schedule not run at startup waits for its first interval", async () => {
   }
 });
 
+test("a schedule run at startup passes once at once, then on its interval", async () => {
+  const job = new Job({ atStartup: true, everyMs: 5_000 });
+  const interval = spyOn(globalThis, "setInterval");
+  try {
+    job.onApplicationBootstrap();
+    await job.idle();
+    expect(job.run).toHaveBeenCalledTimes(1);
+    expect(interval.mock.calls[0]![1]).toBe(5_000);
+  } finally {
+    await job.onModuleDestroy();
+    interval.mockRestore();
+  }
+});
+
+test("shutdown clears the timer, so a later interval starts nothing", async () => {
+  const job = new Job({ atStartup: false, everyMs: 5_000 });
+  const interval = spyOn(globalThis, "setInterval");
+  const clear = spyOn(globalThis, "clearInterval");
+  try {
+    job.onApplicationBootstrap();
+    await job.onModuleDestroy();
+    expect(clear).toHaveBeenCalledWith(interval.mock.results[0]!.value);
+
+    (interval.mock.calls[0]![0] as () => void)();
+    await job.idle();
+    expect(job.run).not.toHaveBeenCalled();
+  } finally {
+    interval.mockRestore();
+    clear.mockRestore();
+  }
+});
+
 test("a tick while a pass runs is skipped, not queued, and shutdown waits for the pass", async () => {
   const job = new Job(null);
   let finish!: () => void;
