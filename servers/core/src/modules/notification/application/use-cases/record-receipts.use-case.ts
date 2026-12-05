@@ -20,8 +20,8 @@ import type { Receipt } from "../../domain/value-objects/delivery-receipt.vo";
  *
  * A receipt that ends the destination's usefulness raises a suppression as
  * well as closing the message, because that is the part no provider tells the
- * other two about: a hard bounce or complaint for email, and any failed
- * WhatsApp delivery (see CONTEXT.md, Receipt).
+ * other two about: a hard bounce, complaint or opt-out, or a WhatsApp failure
+ * that ends the number's usefulness (see CONTEXT.md, Receipt).
  *
  * The suppression is keyed on the destination the matched message was sent
  * to, so it is the exact string the next send is checked against, whatever

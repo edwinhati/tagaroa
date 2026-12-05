@@ -5,7 +5,7 @@
   "tsx": true,
   "tailwind": {
     "config": "",
-    "css": "src/theme/email.css",
+    "css": "",
     "baseColor": "neutral",
     "cssVariables": true
   },

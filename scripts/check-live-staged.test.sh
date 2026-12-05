@@ -44,4 +44,8 @@ mkdir -p apps/a/src/other
 echo "$inject" > apps/a/src/other/notes.ts
 git add -A
 passes "the symbol in a file Live never writes"
+git reset -q --hard
+
+# A git that cannot list the index must not read as nothing staged.
+GIT_DIR="$tmp/missing" refuses "a staged list git could not read"
 echo "check-live-staged: ok"

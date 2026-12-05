@@ -9,8 +9,14 @@
 # committed dirty is caught on its next touch too. Only the injected paths are
 # looked at — with-live.mjs and the ignore rules name the same symbols on
 # purpose. --no-renames: a moved route counts as added, so it is checked too.
+# Listed first: inside the pipe below, a failed `git diff` reads as nothing
+# staged and the commit goes through unchecked.
+staged=$(git diff --cached --no-renames --name-only --diff-filter=ACM) || {
+  echo "pre-commit: could not list the staged files" >&2
+  exit 1
+}
 offenders=$(
-  git diff --cached --no-renames --name-only --diff-filter=ACM |
+  printf '%s\n' "$staged" |
     grep -E '/src/(routes/__root\.tsx|components/ImpeccableLiveRoot\.tsx)$' |
     while IFS= read -r file; do
       git show ":$file" |

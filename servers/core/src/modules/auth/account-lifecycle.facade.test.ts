@@ -83,6 +83,21 @@ test("a timed ban that lapsed is not a suspension, one still running is", async 
   });
 });
 
+test("a ban expiry read back as text counts too, and unreadable text keeps the ban", async () => {
+  const banned = (banExpires: string) =>
+    facade({
+      byId: async () => ({ banExpires, banned: true, id: "u", role: "user" }),
+    }).lifecycle.byId("u");
+
+  expect(await banned(new Date(Date.now() - 1000).toISOString())).toMatchObject(
+    { banned: false },
+  );
+  expect(
+    await banned(new Date(Date.now() + 60_000).toISOString()),
+  ).toMatchObject({ banned: true });
+  expect(await banned("not a date")).toMatchObject({ banned: true });
+});
+
 test("no account, or a row without an id, reads as nobody", async () => {
   expect(await facade().lifecycle.byId("missing")).toBeNull();
   expect(await facade().lifecycle.byEmail("missing@tagaroa.com")).toBeNull();
