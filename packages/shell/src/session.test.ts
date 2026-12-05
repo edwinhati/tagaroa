@@ -14,6 +14,7 @@ import {
 } from "./session";
 import {
   createSessionQueryOptions,
+  isAdmin,
   isAdmitted,
   isImpersonating,
   operatorOf,
@@ -110,6 +111,17 @@ describe("isAdmitted", () => {
         },
       }),
     ).toBe(false);
+  });
+});
+
+describe("isAdmin", () => {
+  it("finds a privileged role anywhere in the column, and nothing in no session", () => {
+    expect(isAdmin({ user: { role: "user, access-reviewer" } })).toBe(true);
+    expect(isAdmin({ user: { role: "helpdesk" } })).toBe(true);
+    expect(isAdmin({ user: { role: "user" } })).toBe(false);
+    expect(isAdmin({ user: { role: "administrator" } })).toBe(false);
+    expect(isAdmin({ user: {} })).toBe(false);
+    expect(isAdmin(null)).toBe(false);
   });
 });
 

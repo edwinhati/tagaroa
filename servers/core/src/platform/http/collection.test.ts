@@ -91,6 +91,10 @@ describe("collection HTTP contract", () => {
     expect(() =>
       parseCollectionQuery({ sort: "passwordHash" }, { sortable: ["name"] }),
     ).toThrow("Cannot sort by passwordHash.");
+    // One "-" is the direction; a second makes a field nobody declared.
+    expect(() =>
+      parseCollectionQuery({ sort: "--name" }, { sortable: ["name"] }),
+    ).toThrow("Cannot sort by --name.");
 
     expect(() =>
       parseCollectionQuery(

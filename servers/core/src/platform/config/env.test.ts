@@ -198,10 +198,12 @@ test("names the variable and the rule each startup failure broke", () => {
       { BETTER_AUTH_SECRET: "a".repeat(31) },
       "BETTER_AUTH_SECRET must be at least 32 characters",
     ],
-    [
-      { NODE_ENV: "staging" },
+    // Unlike the optional settings, an empty NODE_ENV is refused rather than
+    // read as unset: unset means development, which skips production's checks.
+    ...["staging", ""].map((NODE_ENV): [Record<string, unknown>, string] => [
+      { NODE_ENV },
       "NODE_ENV must be development, production, or test",
-    ],
+    ]),
     ...["0", "65536", "80.5", "http", ""].map(
       (PORT): [Record<string, unknown>, string] => [
         { PORT },
