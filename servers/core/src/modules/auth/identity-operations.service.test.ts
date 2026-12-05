@@ -616,3 +616,88 @@ test("security operations require a fresh, non-impersonated MFA operator", () =>
   ])
     expect(() => requireVerifiedOperator({ ...operator, ...change })).toThrow();
 });
+
+describe("IdentityOperationsService.revokeSession", () => {
+  // The owner is read through a join, then the one row is deleted by id.
+  const revoking = (owner?: { id: string; role: string }) => {
+    const looked: ReturnType<typeof predicate>[] = [];
+    const deleted: ReturnType<typeof predicate>[] = [];
+    const events: Parameters<AuditTrail["record"]>[0][] = [];
+    const database = {
+      select: () => ({
+        from: () => ({
+          innerJoin: () => ({
+            where: async (where: SQL) => {
+              looked.push(predicate(where));
+              return owner ? [owner] : [];
+            },
+          }),
+        }),
+      }),
+      delete: (table: PgTable) => ({
+        where: async (where: SQL) => {
+          expect(table).toBe(session);
+          deleted.push(predicate(where));
+        },
+      }),
+    } as unknown as Database;
+    const audit: AuditTrail = {
+      recent: async () => [],
+      record: async (event) => {
+        events.push(event);
+      },
+    };
+    const service = new IdentityOperationsService(
+      database,
+      audit,
+      {} as OnboardingHook,
+    );
+    return { deleted, events, looked, service };
+  };
+
+  test("an unknown session is not found, and nothing is deleted or audited", async () => {
+    const f = revoking();
+    await expect(
+      f.service.revokeSession("missing", actor({ role: "helpdesk" })),
+    ).rejects.toThrow("Session not found.");
+    expect(f.deleted).toHaveLength(0);
+    expect(f.events).toHaveLength(0);
+  });
+
+  test("only a super administrator ends a privileged account's session", async () => {
+    for (const role of ["helpdesk", "admin"]) {
+      const f = revoking({ id: "operator-2", role: "admin" });
+      await expect(
+        f.service.revokeSession("their-session", actor({ role })),
+      ).rejects.toMatchObject({ status: 403 });
+      expect(f.deleted).toHaveLength(0);
+      expect(f.events).toHaveLength(0);
+    }
+
+    const f = revoking({ id: "operator-2", role: "admin" });
+    await expect(
+      f.service.revokeSession("their-session", actor()),
+    ).resolves.toEqual({ revoked: true });
+    expect(f.deleted).toHaveLength(1);
+  });
+
+  test("deletes that one session and audits it against its owner", async () => {
+    const f = revoking({ id: "person", role: "user" });
+    await expect(
+      f.service.revokeSession(
+        "their-session",
+        actor({ id: "desk", role: "helpdesk" }),
+      ),
+    ).resolves.toEqual({ revoked: true });
+    expect(f.looked).toEqual([predicate(eq(session.id, "their-session"))]);
+    expect(f.deleted).toEqual([predicate(eq(session.id, "their-session"))]);
+    expect(f.events).toEqual([
+      {
+        actorId: "desk",
+        detail: "their-session",
+        targetUserId: "person",
+        type: "user.session.revoked",
+      },
+    ]);
+  });
+});
