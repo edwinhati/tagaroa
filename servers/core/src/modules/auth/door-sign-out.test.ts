@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { expect, setSystemTime, test } from "bun:test";
 
 import { doorSignOut } from "./door-sign-out";
 
@@ -174,6 +174,26 @@ test("an end-session that already redirected is left alone", async () => {
   });
 
   expect(door).toBeUndefined();
+});
+
+test("a sealed request lasts ten minutes, then is refused", async () => {
+  const sealedAt = new Date("2026-12-05T10:00:00Z");
+  setSystemTime(sealedAt);
+  try {
+    const request = (await endSession())!.searchParams.get("request")!;
+    const at = (seconds: number) => {
+      setSystemTime(new Date(sealedAt.getTime() + seconds * 1000));
+      return unseal({ context: { secret: SECRET }, query: { request } });
+    };
+
+    expect((await at(9 * 60)).url).toBe(`${RETURN}?state=abc`);
+    // Past ten minutes and Better Auth's 15 seconds of clock tolerance.
+    await expect(at(10 * 60 + 16)).rejects.toMatchObject({
+      status: "BAD_REQUEST",
+    });
+  } finally {
+    setSystemTime();
+  }
 });
 
 test("a tampered request is refused rather than followed", async () => {
