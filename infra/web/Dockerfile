@@ -5,7 +5,7 @@
 # (packages/shell/src/urls.ts), so the same image runs in every environment.
 # The build stage runs on the build machine's platform and the runtime stage only
 # copies files, so a multi-platform build needs no emulation.
-FROM --platform=$BUILDPLATFORM oven/bun:1.4.4@sha256:1d22548f177f4ff38e0c15baa3c2c46c6c2060ba2d1bc573bb4720b407548f1d AS build
+FROM --platform=$BUILDPLATFORM oven/bun:1.4.5@sha256:3aa040e5445efa09d75bb428a64ba50db13e2b3ac9b6b0c7f145615f62b2ee18 AS build
 ARG APP
 WORKDIR /repo
 # The root `prepare` script installs git hooks unless CI is set.
@@ -22,7 +22,7 @@ RUN bun infra/web/precompress.ts "$APP/dist/client"
 # (golang.org/x/net, klauspost/compress), so it is rebuilt from the same release
 # with the fixed versions, cross-compiled like the app build.
 # ponytail: drop each --replace once a Caddy release ships that version or newer.
-FROM --platform=$BUILDPLATFORM caddy:2.11.9-builder-alpine@sha256:646fee578e680989ca5c7fd1ce6f1de574d19fd71ef2221810cc0510a9f40c86 AS caddy
+FROM --platform=$BUILDPLATFORM caddy:2.11.9-builder-alpine@sha256:86e132d1d6db8850352b2dbc15f82a4cb25363ac305ee41e11405873e5931f37 AS caddy
 ARG TARGETOS
 ARG TARGETARCH
 # The runtime image has no OS, so it takes Alpine's MIME table (fonts, icons).
