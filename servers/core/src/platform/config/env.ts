@@ -170,9 +170,15 @@ export const validateEnv = (config: Record<string, unknown>): AppEnv => {
     required(config, "BETTER_AUTH_URL"),
     "BETTER_AUTH_URL",
   );
-  const trustedOrigins = String(config.TRUSTED_ORIGINS ?? authUrl)
+  // Empty is unset and a stray comma is no entry, as for PASSKEY_ORIGINS.
+  const trustedOrigins = (optional(config, "TRUSTED_ORIGINS") ?? authUrl)
     .split(",")
-    .map((origin) => validUrl(origin.trim(), "TRUSTED_ORIGINS"));
+    .map((origin) => origin.trim())
+    .filter(Boolean)
+    .map((origin) => validUrl(origin, "TRUSTED_ORIGINS"));
+  if (trustedOrigins.length === 0) {
+    throw new Error("TRUSTED_ORIGINS must list at least one origin.");
+  }
   // WebAuthn origin(s). Account settings registers on the workspace; sign-in
   // asserts on the door. A single pinned door origin would reject workspace.
   // PASSKEY_ORIGINS wins; PASSKEY_ORIGIN alone is merged with local workspace

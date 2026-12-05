@@ -204,6 +204,10 @@ test("names the variable and the rule each startup failure broke", () => {
       { TRUSTED_ORIGINS: "http://localhost:3001,nope" },
       "TRUSTED_ORIGINS must be a valid URL",
     ],
+    [
+      { TRUSTED_ORIGINS: " , " },
+      "TRUSTED_ORIGINS must list at least one origin.",
+    ],
     [{ PASSKEY_ORIGINS: "nope" }, "PASSKEY_ORIGINS must be a valid URL"],
     [
       { PASSKEY_ORIGINS: " , " },
@@ -257,10 +261,28 @@ test("names the variable and the rule each startup failure broke", () => {
   }
 });
 
+test("an empty TRUSTED_ORIGINS is unset, and a stray comma is no entry", () => {
+  const development = {
+    BETTER_AUTH_SECRET: "a".repeat(32),
+    BETTER_AUTH_URL: "http://localhost:8080",
+    DATABASE_URL: "postgresql://tagaroa:tagaroa@localhost/tagaroa",
+  };
+  expect(
+    validateEnv({ ...development, TRUSTED_ORIGINS: "" }).TRUSTED_ORIGINS,
+  ).toEqual(["http://localhost:8080"]);
+  expect(
+    validateEnv({
+      ...development,
+      TRUSTED_ORIGINS: "http://localhost:3001, ,http://localhost:3000,",
+    }).TRUSTED_ORIGINS,
+  ).toEqual(["http://localhost:3001", "http://localhost:3000"]);
+});
+
 test("production names each variable it requires", () => {
-  expect(() =>
-    validateEnv({ ...production, TRUSTED_ORIGINS: undefined }),
-  ).toThrow("TRUSTED_ORIGINS is required");
+  for (const TRUSTED_ORIGINS of [undefined, ""])
+    expect(() => validateEnv({ ...production, TRUSTED_ORIGINS })).toThrow(
+      "TRUSTED_ORIGINS is required",
+    );
   expect(() =>
     validateEnv({ ...production, PASSKEY_ORIGINS: undefined }),
   ).toThrow("PASSKEY_ORIGINS is required in production");
