@@ -8,7 +8,7 @@
 # else (docs, another app) reuses both installs from the layer cache.
 
 # turbo prune: one tree to build core in, one with only what it runs on.
-FROM --platform=$BUILDPLATFORM oven/bun:1.4.4@sha256:1d22548f177f4ff38e0c15baa3c2c46c6c2060ba2d1bc573bb4720b407548f1d AS prune
+FROM --platform=$BUILDPLATFORM oven/bun:1.4.5@sha256:3aa040e5445efa09d75bb428a64ba50db13e2b3ac9b6b0c7f145615f62b2ee18 AS prune
 WORKDIR /repo
 ENV TURBO_TELEMETRY_DISABLED=1
 # turbo at the version bun.lock pins, installed before the source arrives.
@@ -18,7 +18,7 @@ COPY . .
 RUN turbo prune @servers/core --docker --out-dir /pruned/build \
  && turbo prune @servers/core --docker --production --out-dir /pruned/runtime
 
-FROM --platform=$BUILDPLATFORM oven/bun:1.4.4@sha256:1d22548f177f4ff38e0c15baa3c2c46c6c2060ba2d1bc573bb4720b407548f1d AS build
+FROM --platform=$BUILDPLATFORM oven/bun:1.4.5@sha256:3aa040e5445efa09d75bb428a64ba50db13e2b3ac9b6b0c7f145615f62b2ee18 AS build
 WORKDIR /repo
 # The root `prepare` script installs git hooks unless CI is set.
 ENV CI=1
@@ -29,7 +29,7 @@ RUN cd servers/core && bun run build
 
 # Only workspaces core reaches through `dependencies`; turbo rewrites the pruned
 # manifests and lockfile so the frozen install still holds.
-FROM --platform=$BUILDPLATFORM oven/bun:1.4.4@sha256:1d22548f177f4ff38e0c15baa3c2c46c6c2060ba2d1bc573bb4720b407548f1d AS deps
+FROM --platform=$BUILDPLATFORM oven/bun:1.4.5@sha256:3aa040e5445efa09d75bb428a64ba50db13e2b3ac9b6b0c7f145615f62b2ee18 AS deps
 WORKDIR /repo
 ENV CI=1
 COPY --from=prune /pruned/runtime/json/ .
@@ -45,7 +45,7 @@ RUN rm -rf node_modules/.bun/typescript@* node_modules/.bun/@typescript+* \
 COPY --from=prune /pruned/runtime/full/ .
 
 # Distroless: Bun, glibc and CA certificates, with no shell or OS packages to patch.
-FROM oven/bun:1.4.4-distroless@sha256:153a951ae40106e125898103e6e990ee0f38e6aee7f561029e26cf9fbed23470
+FROM oven/bun:1.4.5-distroless@sha256:3a210956422ad81cf7532e1fc1f2eb9275d6ef4c2337a9d25d530f798e80726a
 # Its entrypoint is bun; cleared so commands name bun themselves, as deploys and
 # onboarding run them (`bun dist/migrate.js`, `bun scripts/bootstrap-admin.ts`).
 ENTRYPOINT []
