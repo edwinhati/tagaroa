@@ -70,6 +70,10 @@ test("a schedule run at startup passes once at once, then on its interval", asyn
     await job.idle();
     expect(job.run).toHaveBeenCalledTimes(1);
     expect(interval.mock.calls[0]![1]).toBe(5_000);
+
+    (interval.mock.calls[0]![0] as () => void)();
+    await job.idle();
+    expect(job.run).toHaveBeenCalledTimes(2);
   } finally {
     await job.onModuleDestroy();
     interval.mockRestore();
