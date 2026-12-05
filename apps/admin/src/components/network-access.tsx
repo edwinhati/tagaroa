@@ -1,3 +1,5 @@
+import { type Wire } from "@repo/contracts";
+import { type NetworkAccessStatus } from "@repo/contracts/netbird";
 import {
   Combobox,
   ComboboxChip,
@@ -79,14 +81,24 @@ const useNetworkGroups = () => {
 export function NetworkSyncStatus() {
   const status = useQuery(networkStatusQueryOptions);
   if (!status.data?.configured) return null;
-  const { failedAt, failure, succeededAt } = status.data;
+  // Measured against when core answered, which refetches every minute.
+  return networkStatusLine(status.data, status.dataUpdatedAt);
+}
+
+/** When the sync last succeeded, and why it is failing if it is. */
+export function networkStatusLine(
+  {
+    failedAt,
+    failure,
+    succeededAt,
+  }: Pick<Wire<NetworkAccessStatus>, "failedAt" | "failure" | "succeededAt">,
+  readAt: number,
+) {
   const failing =
     failedAt !== null &&
     (succeededAt === null || new Date(failedAt) > new Date(succeededAt));
-  // Measured against when core answered, which refetches every minute.
   const stale =
-    succeededAt === null ||
-    status.dataUpdatedAt - new Date(succeededAt).getTime() > STALE_MS;
+    succeededAt === null || readAt - new Date(succeededAt).getTime() > STALE_MS;
   const last = succeededAt
     ? `The last full pass was at ${exactTime(succeededAt)}.`
     : "No pass has succeeded yet.";
