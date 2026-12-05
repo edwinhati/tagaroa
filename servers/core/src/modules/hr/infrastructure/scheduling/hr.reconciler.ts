@@ -23,8 +23,8 @@ export const RECONCILE_LOCK = 4_701_260_001;
  */
 @Injectable()
 export class HrReconciler extends IntervalJob implements HrSync {
-  // A pass can stop after it synced departments and some people, so this must
-  // not claim nothing changed.
+  // A pass can stop after it synced departments (the employee list failed) or
+  // everyone (recording the pass failed), so this must not claim nothing changed.
   protected readonly failure =
     "HR reconciliation stopped before it finished; what it reached is synced";
 

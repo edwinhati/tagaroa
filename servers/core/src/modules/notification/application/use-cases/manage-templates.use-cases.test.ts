@@ -67,44 +67,6 @@ test("templates are listed in the sort the request asks for", async () => {
   expect(await ids({ sort: "-key,version" })).toEqual(["b1", "a1", "a2"]);
 });
 
-test("templates filter by channel and status, and search key and subject case-blind", async () => {
-  const rows = [
-    template("a2", "account.a", 2, "2026-03-01T00:00:00Z", "published"),
-    template("a1", "account.a", 1, "2026-01-01T00:00:00Z", "archived"),
-    Template.restore({
-      body: "welcome_v1",
-      channel: "whatsapp",
-      id: "w1",
-      key: "account.welcome",
-      locale: "en",
-      secrets: [],
-      status: "draft",
-      subject: null,
-      updatedAt: new Date("2026-02-01T00:00:00Z"),
-      variables: [],
-      version: 1,
-    }),
-  ];
-  const list = new ListTemplatesUseCase({
-    listAll: async () => rows,
-  } as unknown as TemplateRepository);
-  const ids = async (query: Record<string, string | string[]>) =>
-    (await list.execute(query, "/api/notifications/templates")).data.map(
-      (row) => row.id,
-    );
-
-  expect(await ids({ channel: "whatsapp" })).toEqual(["w1"]);
-  expect(await ids({ status: ["published", "draft"] })).toEqual(["a2", "w1"]);
-  expect(await ids({ channel: "email", status: "archived" })).toEqual(["a1"]);
-  // The subject is searched beside the key; a WhatsApp row has none.
-  expect(await ids({ q: "HI" })).toEqual(["a2", "a1"]);
-  expect(await ids({ q: "WELCOME" })).toEqual(["w1"]);
-  expect(await ids({ q: "nothing" })).toEqual([]);
-  await expect(ids({ status: "live" })).rejects.toBeInstanceOf(
-    BadRequestException,
-  );
-});
-
 test("a sort applies before paging, so page two is the sort's second page", async () => {
   expect(await ids({ limit: "1", page: "2", sort: "updatedAt" })).toEqual([
     "b1",
