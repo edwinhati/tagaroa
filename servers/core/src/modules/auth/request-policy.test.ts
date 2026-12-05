@@ -2,9 +2,11 @@ import { expect, test } from "bun:test";
 
 import { APIError } from "better-auth/api";
 
+import { NUL_REFUSED } from "../../platform/http/schema-validation";
 import {
   bearerToken,
   disablesActiveSuperAdmin,
+  refuseNul,
   removesSuperAdminRole,
   requestedRole,
   validateAdminUserUpdate,
@@ -287,4 +289,33 @@ test("refuses an id or address Better Auth would turn into text later", () => {
   expect(() =>
     validateTextFields("/sign-in/email", { userId: ["id"] }),
   ).not.toThrow();
+});
+
+test("refuses a NUL anywhere Better Auth would store or look it up", () => {
+  const refusal = (...values: unknown[]) => {
+    try {
+      refuseNul(...values);
+    } catch (error) {
+      return error;
+    }
+    return undefined;
+  };
+  // Body, query and route params, a key as much as a value, at any depth.
+  for (const values of [
+    [{ email: "ana\0@tagaroa.test" }, undefined, undefined],
+    [undefined, { q: "a\0" }, undefined],
+    [undefined, undefined, { id: "\0" }],
+    [{ data: { "name\0": "Ana" } }, undefined, undefined],
+    [{ data: { tags: [["ok", "no\0"]] } }, undefined, undefined],
+  ]) {
+    const error = refusal(...values);
+    expect(error).toBeInstanceOf(APIError);
+    expect((error as APIError).body).toMatchObject({
+      code: "INVALID_REQUEST_VALUE",
+      message: NUL_REFUSED,
+    });
+  }
+  expect(
+    refusal({ email: "ana@tagaroa.test", data: { n: 0 } }, {}, undefined),
+  ).toBeUndefined();
 });
