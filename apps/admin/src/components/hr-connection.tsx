@@ -80,7 +80,7 @@ export function HrSyncStatus({ canSync }: { canSync: boolean }) {
 }
 
 /** When the sync last succeeded, and why it is failing if it is. */
-function statusLine(
+export function statusLine(
   { failedAt, failure, succeededAt }: Wire<HrStatus>,
   readAt: number,
 ) {
