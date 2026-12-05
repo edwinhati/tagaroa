@@ -1,5 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
+import { ServiceUnavailableException } from "@nestjs/common";
+
 import type { LinkCompanyUseCase } from "../application/use-cases/link-company.use-case";
 import type { Employee } from "../domain/employee";
 import type { EmployeeLinkRepository } from "../domain/repositories/employee-link.repository";
@@ -137,6 +139,7 @@ describe("HrController's connection routes", () => {
         ["Tagaroa Labs", "org-2"],
       ]),
   } as unknown as EmployeeLinkRepository;
+  let asked = 0;
   const hr = (config: HrOptions, linked: unknown[][] = []) =>
     new HrController(
       {
@@ -145,9 +148,10 @@ describe("HrController's connection routes", () => {
       } as unknown as LinkCompanyUseCase,
       links,
       {
-        companies: async () => [
-          { displayName: "Tagaroa Cloud", name: "Tagaroa Cloud" },
-        ],
+        companies: async () => {
+          asked += 1;
+          return [{ displayName: "Tagaroa Cloud", name: "Tagaroa Cloud" }];
+        },
       } as unknown as EmployeeSource,
       config,
       { now: () => {} },
@@ -175,9 +179,11 @@ describe("HrController's connection routes", () => {
     expect(await hr(options).companies()).toEqual({
       data: [{ displayName: "Tagaroa Cloud", name: "Tagaroa Cloud" }],
     });
+    asked = 0;
     await expect(hr(null).companies()).rejects.toThrow(
-      "Frappe HR is not configured.",
+      ServiceUnavailableException,
     );
+    expect(asked).toBe(0);
   });
 
   const session = {
@@ -199,7 +205,7 @@ describe("HrController's connection routes", () => {
   test("an unconfigured connection refuses a link with 503 and links nothing", async () => {
     const linked: unknown[][] = [];
     await expect(hr(null, linked).replace(body, session)).rejects.toThrow(
-      "Frappe HR is not configured.",
+      ServiceUnavailableException,
     );
     expect(linked).toEqual([]);
   });
