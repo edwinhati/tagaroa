@@ -261,4 +261,24 @@ describe("planNetworkAccess", () => {
       "g-platform",
     ]);
   });
+
+  test("a suspension still standing blocks again a NetBird user unblocked by hand", () => {
+    const { changes, links } = plan({
+      links: [{ ...linked, blocked: true }],
+      people: [person({ suspended: true })],
+      users: [netbird({ groups: ["g-all", "g-eng", "g-platform"] })],
+    });
+    // Still recorded as Tagaroa's block, so a later restore lifts it.
+    expect(links).toEqual([]);
+    expect(changes).toHaveLength(1);
+    expect(changes[0]!.after.blocked).toBe(true);
+    expect(changes[0]!.lifted).toBeNull();
+  });
+
+  test("a link whose NetBird user or account is gone changes nothing", () => {
+    expect(plan({ users: [] })).toEqual({ changes: [], links: [] });
+    expect(
+      plan({ people: [person({ email: "other@acme.example", id: "u2" })] }),
+    ).toEqual({ changes: [], links: [] });
+  });
 });
