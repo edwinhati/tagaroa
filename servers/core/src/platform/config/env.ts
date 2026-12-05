@@ -171,13 +171,22 @@ export const validateEnv = (config: Record<string, unknown>): AppEnv => {
     "BETTER_AUTH_URL",
   );
   // Empty is unset and a stray comma is no entry, as for PASSKEY_ORIGINS.
-  const trustedOrigins = (optional(config, "TRUSTED_ORIGINS") ?? authUrl)
+  const trustedOrigins = (
+    optional(config, "TRUSTED_ORIGINS") ?? new URL(authUrl).origin
+  )
     .split(",")
     .map((origin) => origin.trim())
     .filter(Boolean)
     .map((origin) => validUrl(origin, "TRUSTED_ORIGINS"));
   if (trustedOrigins.length === 0) {
     throw new Error("TRUSTED_ORIGINS must list at least one origin.");
+  }
+  // Nest's CSRF guard (application.ts) takes only exact origins and refuses
+  // the rest at startup, in every environment.
+  for (const origin of trustedOrigins) {
+    if (origin !== new URL(origin).origin || origin.includes("*")) {
+      throw new Error("TRUSTED_ORIGINS must contain exact origins");
+    }
   }
   // WebAuthn origin(s). Account settings registers on the workspace; sign-in
   // asserts on the door. A single pinned door origin would reject workspace.

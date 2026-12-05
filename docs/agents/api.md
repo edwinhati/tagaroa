@@ -46,7 +46,8 @@ service. Read this before adding or changing an endpoint.
 - **Auth on every route.** `@Roles([...])` for a role-gated route, `@SessionOnly()` for any
   signed-in person (the handler must scope the result to that session), `@AllowAnonymous()` only
   for a public route or a signed webhook. See `docs/agents/authorization.md`.
-- **Browser safety.** CORS and CSRF both use `TRUSTED_ORIGINS`. CSRF excludes only `auth/*` and
+- **Browser safety.** CORS and CSRF both use `TRUSTED_ORIGINS`, so it lists exact origins in
+  every environment (`env.ts` refuses a path or wildcard). CSRF excludes only `auth/*` and
   `notifications/webhooks/*` (`application.ts`); adding to that list is a security decision.
 - **Status codes.** 400 for bad input, 401/403 for auth, 404 for a missing resource, 409 for a
   state conflict (duplicate name, stale state). A pre-check against a unique index can lose a race,

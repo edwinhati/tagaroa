@@ -288,6 +288,30 @@ test("an empty TRUSTED_ORIGINS is unset, and a stray comma is no entry", () => {
   ).toEqual(["http://localhost:3001", "http://localhost:3000"]);
 });
 
+test("TRUSTED_ORIGINS holds exact origins in every environment", () => {
+  // Nest's CSRF guard refuses anything else at startup, after this has passed.
+  const development = {
+    BETTER_AUTH_SECRET: "a".repeat(32),
+    BETTER_AUTH_URL: "http://localhost:8080",
+    DATABASE_URL: "postgresql://tagaroa:tagaroa@localhost/tagaroa",
+  };
+  for (const TRUSTED_ORIGINS of [
+    "http://localhost:3001,https://*.company.example",
+    "http://localhost:3001/app",
+    "http://localhost:3001?next=1",
+  ])
+    expect(() => validateEnv({ ...development, TRUSTED_ORIGINS })).toThrow(
+      "TRUSTED_ORIGINS must contain exact origins",
+    );
+  // Unset, it is the origin of BETTER_AUTH_URL, not the URL with its path.
+  expect(
+    validateEnv({
+      ...development,
+      BETTER_AUTH_URL: "http://localhost:8080/core",
+    }).TRUSTED_ORIGINS,
+  ).toEqual(["http://localhost:8080"]);
+});
+
 test("production names each variable it requires", () => {
   for (const TRUSTED_ORIGINS of [undefined, ""])
     expect(() => validateEnv({ ...production, TRUSTED_ORIGINS })).toThrow(
