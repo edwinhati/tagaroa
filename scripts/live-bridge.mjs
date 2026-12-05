@@ -1121,6 +1121,8 @@ const server = createServer(async (request, response) => {
       paths.map((file) => `'${file.replaceAll("'", "'\\''")}'`).join(" "),
     );
     if (!pasted.ok) {
+      // Nobody was handed their paths, so nothing will ever read or remove them.
+      for (const file of paths) unlinkSync(file);
       json(response, 409, { error: pasted.error });
       return;
     }

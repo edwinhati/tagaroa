@@ -8,6 +8,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   realpathSync,
   rmSync,
@@ -957,6 +958,31 @@ test("bridge exits when its script changes so the next process can load it", asy
   } finally {
     await stop(child);
     rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("a drop nobody can receive leaves no file behind", async () => {
+  const temp = mkdtempSync(join(tmpdir(), "live-bridge-refused-drop-"));
+  const { child, listening } = startBridge(join(scripts, "live-bridge.mjs"), {
+    TMPDIR: temp,
+  });
+  try {
+    const base = await listening;
+    const response = await fetch(`${base}/api/drop`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        files: [
+          { name: "photo.png", data: Buffer.from("x").toString("base64") },
+        ],
+      }),
+    });
+    assert.equal(response.status, 409);
+    const drops = join(temp, "tagaroa-drops");
+    assert.deepEqual(existsSync(drops) ? readdirSync(drops) : [], []);
+  } finally {
+    await stop(child);
+    rmSync(temp, { recursive: true, force: true });
   }
 });
 
