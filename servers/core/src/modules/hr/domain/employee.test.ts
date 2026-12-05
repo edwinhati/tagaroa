@@ -59,6 +59,11 @@ test("a leaver is offboarded on their relieving date, not before", () => {
   expect(
     decide({ ...leaver, relievingDate: null }, { banned: false }, today).kind,
   ).toBe("offboard");
+  // A date already past (a webhook or pass that missed the day) still offboards.
+  expect(
+    decide({ ...leaver, relievingDate: "2026-10-25" }, { banned: false }, today)
+      .kind,
+  ).toBe("offboard");
 });
 
 test("nothing happens to an account that is already offboarded or never existed", () => {
