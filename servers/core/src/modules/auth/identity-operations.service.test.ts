@@ -620,13 +620,17 @@ test("security operations require a fresh, non-impersonated MFA operator", () =>
 describe("IdentityOperationsService.revokeSession", () => {
   // The owner is read through a join, then the one row is deleted by id.
   const revoking = (owner?: { id: string; role: string }) => {
+    const looked: ReturnType<typeof predicate>[] = [];
     const deleted: ReturnType<typeof predicate>[] = [];
     const events: Parameters<AuditTrail["record"]>[0][] = [];
     const database = {
       select: () => ({
         from: () => ({
           innerJoin: () => ({
-            where: async () => (owner ? [owner] : []),
+            where: async (where: SQL) => {
+              looked.push(predicate(where));
+              return owner ? [owner] : [];
+            },
           }),
         }),
       }),
@@ -648,7 +652,7 @@ describe("IdentityOperationsService.revokeSession", () => {
       audit,
       {} as OnboardingHook,
     );
-    return { deleted, events, service };
+    return { deleted, events, looked, service };
   };
 
   test("an unknown session is not found, and nothing is deleted or audited", async () => {
@@ -685,6 +689,7 @@ describe("IdentityOperationsService.revokeSession", () => {
         actor({ id: "desk", role: "helpdesk" }),
       ),
     ).resolves.toEqual({ revoked: true });
+    expect(f.looked).toEqual([predicate(eq(session.id, "their-session"))]);
     expect(f.deleted).toEqual([predicate(eq(session.id, "their-session"))]);
     expect(f.events).toEqual([
       {
