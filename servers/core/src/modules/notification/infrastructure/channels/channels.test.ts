@@ -86,6 +86,21 @@ test("Resend sends the message id as its idempotency key", async () => {
   expect(new Headers(init.headers).get("idempotency-key")).toBe("msg_1");
 });
 
+// Unlike Twilio and WhatsApp: the idempotency key makes the retry safe, and it
+// is what recovers the id an unreadable reply lost.
+test("Resend retries a 2xx it cannot read, under the same idempotency key", async () => {
+  spyOn(globalThis, "fetch").mockResolvedValue(
+    new Response('{"id":', { status: 200 }),
+  );
+
+  const error = await senders
+    .Resend(message)
+    .catch((caught: unknown) => caught);
+
+  expect(error).toBeInstanceOf(SyntaxError);
+  expect(outcomeFor(error, 1, 5).status).toBe("pending");
+});
+
 test("Twilio sends a messaging service SID as one, and a number as From", async () => {
   const fetched = spyOn(globalThis, "fetch").mockImplementation((async () =>
     Response.json({ sid: "SM1" })) as unknown as typeof fetch);
