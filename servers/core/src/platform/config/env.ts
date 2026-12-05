@@ -206,6 +206,17 @@ export const validateEnv = (config: Record<string, unknown>): AppEnv => {
   }
   const passkeyRpId =
     optional(config, "PASSKEY_RP_ID") ?? new URL(passkeyOrigins[0]!).hostname;
+  // A stray comma is no entry, as for TRUSTED_ORIGINS; a list of nothing is refused.
+  const trustedProxies = (
+    optional(config, "AUTH_TRUSTED_PROXIES") ?? PRIVATE_RANGES
+  )
+    .split(",")
+    .map((entry) => entry.trim())
+    .filter(Boolean)
+    .map(validCidr);
+  if (trustedProxies.length === 0) {
+    throw new Error("AUTH_TRUSTED_PROXIES must list IP addresses or CIDRs");
+  }
   const signInUrl = validUrl(
     optional(config, "SIGN_IN_URL") ?? "http://localhost:3001/",
     "SIGN_IN_URL",
@@ -328,11 +339,7 @@ export const validateEnv = (config: Record<string, unknown>): AppEnv => {
     PASSKEY_RP_ID: passkeyRpId,
     SIGN_IN_URL: signInUrl,
     AUTH_APP_NAME: optional(config, "AUTH_APP_NAME"),
-    AUTH_TRUSTED_PROXIES: String(
-      optional(config, "AUTH_TRUSTED_PROXIES") ?? PRIVATE_RANGES,
-    )
-      .split(",")
-      .map((entry) => validCidr(entry.trim())),
+    AUTH_TRUSTED_PROXIES: trustedProxies,
 
     NOTIFICATION_BATCH_SIZE: positiveInteger(
       config,

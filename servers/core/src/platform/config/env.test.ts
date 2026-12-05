@@ -154,7 +154,17 @@ test("trusts private proxy hops by default and rejects a malformed one", () => {
       AUTH_TRUSTED_PROXIES: "10.0.0.1/32,fc00::/7,::1/128",
     }).AUTH_TRUSTED_PROXIES,
   ).toEqual(["10.0.0.1/32", "fc00::/7", "::1/128"]);
+  // A stray comma is no entry; empty is unset.
+  expect(
+    validateEnv({ ...production, AUTH_TRUSTED_PROXIES: "10.0.0.0/8, ," })
+      .AUTH_TRUSTED_PROXIES,
+  ).toEqual(["10.0.0.0/8"]);
+  expect(
+    validateEnv({ ...production, AUTH_TRUSTED_PROXIES: "" })
+      .AUTH_TRUSTED_PROXIES,
+  ).toContain("172.16.0.0/12");
   for (const AUTH_TRUSTED_PROXIES of [
+    ",",
     "172.18.0.0/33",
     "fc00::/129",
     "10.0.0.0/",
