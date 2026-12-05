@@ -5,6 +5,7 @@ import type { UserSession } from "@thallesp/nestjs-better-auth";
 
 import {
   isFresh,
+  isRead,
   operatorOf,
   REFUSALS,
   requireFresh,
@@ -165,4 +166,23 @@ test("a session is refused for its first unfinished step, in the door's order", 
       "POST",
     ),
   ).toBe(REFUSALS.impersonated);
+});
+
+test("an impersonated session may read but never write", () => {
+  const impersonated = {
+    session: { impersonatedBy: "operator" },
+    user: { role: "user" },
+  };
+  // A request with no method is read as a GET, the default `isRead` takes.
+  expect(isRead()).toBe(true);
+  for (const method of ["GET", "HEAD", "OPTIONS"]) {
+    expect(isRead(method)).toBe(true);
+    expect(sessionRefusal(impersonated, method)).toBeUndefined();
+  }
+  for (const method of ["POST", "PUT", "PATCH", "DELETE"]) {
+    expect(isRead(method)).toBe(false);
+    expect(sessionRefusal(impersonated, method)).toBe(REFUSALS.impersonated);
+  }
+  // Their own session writes freely.
+  expect(sessionRefusal({ user: { role: "user" } }, "POST")).toBeUndefined();
 });
