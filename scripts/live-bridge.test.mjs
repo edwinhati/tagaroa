@@ -1026,6 +1026,11 @@ test(
             name: "photo.png",
             data: Buffer.from("png-bytes").toString("base64"),
           },
+          // The name is the page's to choose: it must not climb out.
+          {
+            name: "/../../../escape.txt",
+            data: Buffer.from("climb").toString("base64"),
+          },
         ],
       });
       let dropped;
@@ -1040,6 +1045,8 @@ test(
       }
       assert.ok(dropped?.paths?.[0], "drop was not accepted");
       assert.equal(readFileSync(dropped.paths[0], "utf8"), "png-bytes");
+      assert.equal(dirname(dropped.paths[1]), join(tmpdir(), "tagaroa-drops"));
+      assert.equal(readFileSync(dropped.paths[1], "utf8"), "climb");
       const status = await (await fetch(`${base}/api/status`)).json();
       assert.match(
         status.state.history.map((item) => item.message).join("\n"),
