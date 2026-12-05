@@ -110,3 +110,46 @@ test("accepts an SMS draft and keeps no subject", () => {
     }),
   ).toMatchObject({ channel: "sms", subject: null, variables: ["code"] });
 });
+
+// A key names what happened and to what: one bare word, or an empty segment,
+// is not one.
+test("a key needs at least two segments, each non-empty", () => {
+  for (const key of ["account", "account.", ".issued", "account..issued"]) {
+    expect(() => parseTemplateDraft({ ...email, key })).toThrow(
+      "account.issued",
+    );
+  }
+  expect(parseTemplateDraft({ ...email, key: "account.issued-v2" }).key).toBe(
+    "account.issued-v2",
+  );
+});
+
+test("an email subject is stored trimmed", () => {
+  expect(
+    parseTemplateDraft({ ...email, subject: "  Your account \n" }).subject,
+  ).toBe("Your account");
+});
+
+// The repository writes `fields` after `create` returns; a caller's later edit
+// to its own arrays must not change what is written.
+test("a draft keeps its own copy of its variables and secrets", () => {
+  const variables = ["name", "password"];
+  const secrets = ["password"];
+  const draft = TemplateDraft.create({
+    ...email,
+    secrets,
+    variables,
+  } as TemplateDraftProps);
+
+  variables.push("extra");
+  secrets.length = 0;
+  draft.variables.push("other");
+  draft.fields.secrets.push("name");
+
+  expect(draft.variables).toEqual(["name", "password"]);
+  expect(draft.secrets).toEqual(["password"]);
+  expect(draft.fields).toMatchObject({
+    secrets: ["password"],
+    variables: ["name", "password"],
+  });
+});
