@@ -1,5 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
+import { ServiceUnavailableException } from "@nestjs/common";
+
 import type { LinkCompanyUseCase } from "../application/use-cases/link-company.use-case";
 import type { Employee } from "../domain/employee";
 import type { EmployeeLinkRepository } from "../domain/repositories/employee-link.repository";
@@ -120,5 +122,91 @@ describe("HrController.startPass", () => {
     );
     expect(() => hr.startPass()).toThrow("Frappe HR is not configured.");
     expect(started).toBe(0);
+  });
+});
+
+describe("HrController's connection routes", () => {
+  const status = {
+    failedAt: null,
+    failure: null,
+    succeededAt: new Date("2026-12-01T00:00:00Z"),
+  };
+  const links = {
+    status: async () => status,
+    subsidiaries: async () =>
+      new Map([
+        ["Tagaroa Cloud", "org-1"],
+        ["Tagaroa Labs", "org-2"],
+      ]),
+  } as unknown as EmployeeLinkRepository;
+  let asked = 0;
+  const hr = (config: HrOptions, linked: unknown[][] = []) =>
+    new HrController(
+      {
+        execute: async (body: unknown, actor: unknown) =>
+          void linked.push([body, actor]),
+      } as unknown as LinkCompanyUseCase,
+      links,
+      {
+        companies: async () => {
+          asked += 1;
+          return [{ displayName: "Tagaroa Cloud", name: "Tagaroa Cloud" }];
+        },
+      } as unknown as EmployeeSource,
+      config,
+      { now: () => {} },
+    );
+
+  test("the status says whether HR is configured beside how the last pass went", async () => {
+    expect(await hr(options).status()).toEqual({
+      data: { configured: true, ...status },
+    });
+    expect(await hr(null).status()).toEqual({
+      data: { configured: false, ...status },
+    });
+  });
+
+  test("the links list each company with the subsidiary it syncs into", async () => {
+    expect(await hr(options).companyLinks()).toEqual({
+      data: [
+        { company: "Tagaroa Cloud", organizationId: "org-1" },
+        { company: "Tagaroa Labs", organizationId: "org-2" },
+      ],
+    });
+  });
+
+  test("companies are read from Frappe, and an unconfigured connection answers 503 without asking", async () => {
+    expect(await hr(options).companies()).toEqual({
+      data: [{ displayName: "Tagaroa Cloud", name: "Tagaroa Cloud" }],
+    });
+    asked = 0;
+    await expect(hr(null).companies()).rejects.toThrow(
+      ServiceUnavailableException,
+    );
+    expect(asked).toBe(0);
+  });
+
+  const session = {
+    session: { createdAt: new Date(), id: "s1" },
+    user: { id: "u1", role: "super-admin", twoFactorEnabled: true },
+  } as unknown as Parameters<HrController["replace"]>[1];
+  const body = { company: "Tagaroa Cloud", organizationId: "org-1" };
+
+  test("a link is made as the signed-in operator and answers what was set", async () => {
+    const linked: unknown[][] = [];
+    expect(await hr(options, linked).replace(body, session)).toEqual({
+      data: body,
+    });
+    expect(linked).toEqual([
+      [body, expect.objectContaining({ id: "u1", sessionId: "s1" })],
+    ]);
+  });
+
+  test("an unconfigured connection refuses a link with 503 and links nothing", async () => {
+    const linked: unknown[][] = [];
+    await expect(hr(null, linked).replace(body, session)).rejects.toThrow(
+      ServiceUnavailableException,
+    );
+    expect(linked).toEqual([]);
   });
 });
