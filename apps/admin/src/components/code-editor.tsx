@@ -165,8 +165,8 @@ export function CodeEditor({
       editor.current?.dispose();
       editor.current = null;
     };
-    // Created once per mount. `value` seeds it; later changes come through the
-    // effect below, which does not reset the cursor.
+    // Created once per mount, from `value` as it is then. A later `value` is
+    // not applied, so key the component to replace its text from outside.
   }, []);
 
   useEffect(() => {
