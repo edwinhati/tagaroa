@@ -115,7 +115,12 @@ const state = (user: unknown): AccountState | null => {
   return typeof row?.id === "string"
     ? {
         banned: isSuspended({
-          banExpires: row.banExpires instanceof Date ? row.banExpires : null,
+          // An adapter may hand the expiry back as text; an unreadable one
+          // keeps the ban, as `isSuspended` compares a NaN time as unexpired.
+          banExpires:
+            row.banExpires instanceof Date || typeof row.banExpires === "string"
+              ? row.banExpires
+              : null,
           banned: row.banned === true,
         }),
         id: row.id,

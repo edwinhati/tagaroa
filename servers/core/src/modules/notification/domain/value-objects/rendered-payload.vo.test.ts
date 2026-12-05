@@ -240,3 +240,23 @@ test("values that run together into a placeholder are refused at enqueue", () =>
     ),
   ).toThrow("run together");
 });
+
+// Positional parameters go to Meta as text: `Object.prototype`'s function
+// would otherwise be sent as "function Object() { [native code] }".
+test("a WhatsApp parameter is never read from Object.prototype", () => {
+  const whatsapp = (variables: Record<string, string>) =>
+    renderTemplate(
+      {
+        body: "account_issued",
+        channel: "whatsapp",
+        secrets: [],
+        subject: null,
+        variables: ["constructor"],
+      },
+      variables,
+    );
+  expect(() => whatsapp({})).toThrow(
+    'Template variable "constructor" was not supplied',
+  );
+  expect(whatsapp({ constructor: "Ada" }).payload.variables).toEqual(["Ada"]);
+});
