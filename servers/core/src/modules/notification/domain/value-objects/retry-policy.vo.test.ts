@@ -11,6 +11,18 @@ test("backs off one minute, then doubles, then stops at an hour", () => {
   expect(nextAttemptDelaySeconds(6)).toBe(1920);
   expect(nextAttemptDelaySeconds(7)).toBe(3600);
   expect(nextAttemptDelaySeconds(20)).toBe(3600);
+  // 2 ** 1999 overflows to Infinity; the cap still holds.
+  expect(nextAttemptDelaySeconds(2000)).toBe(3600);
+});
+
+test("a reclaimed send already past the limit fails instead of waiting", () => {
+  // A stale claim is taken again and counted again, so attempts can pass the
+  // limit; an outage then must not schedule one more try.
+  const outage = new ChannelError("Twilio refused the message (503)", false);
+  expect(outcomeFor(outage, 7, 5)).toEqual({
+    delaySeconds: null,
+    status: "failed",
+  });
 });
 
 test("retries a provider outage until the attempts run out", () => {
