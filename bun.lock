@@ -252,7 +252,7 @@
     },
     "servers/core": {
       "name": "@servers/core",
-      "version": "0.4.3",
+      "version": "0.4.4",
       "dependencies": {
         "@better-auth/drizzle-adapter": "1.7.27",
         "@better-auth/oauth-provider": "1.7.27",
