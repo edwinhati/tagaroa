@@ -13,7 +13,6 @@ import {
 import { Input } from "@repo/ui/components/input";
 import { Label } from "@repo/ui/components/label";
 import { NativeSelectOption } from "@repo/ui/components/native-select";
-import { Skeleton } from "@repo/ui/components/skeleton";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, getRouteApi } from "@tanstack/react-router";
 import { useState } from "react";
@@ -22,6 +21,7 @@ import {
   Failed,
   Mark,
   MONO,
+  PanelSkeleton,
   SurfaceSection,
 } from "../../../../components/admin-surface";
 import {
@@ -76,12 +76,7 @@ function AssignmentsPage() {
         policy.isPending ||
         directory.isPending ||
         people.isPending ? (
-          <div className="gap-2 p-3.5 flex flex-col" aria-hidden="true">
-            <Skeleton className="h-8 w-48" />
-            <Skeleton className="h-10 w-full" />
-            <Skeleton className="h-10 w-full" />
-            <Skeleton className="h-10 w-full" />
-          </div>
+          <PanelSkeleton framed={false} rows={3} />
         ) : assignments.isError ||
           policy.isError ||
           directory.isError ||

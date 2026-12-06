@@ -215,11 +215,18 @@ export function Nothing({
 /**
  * Panel-shaped loading placeholder for collection screens. The shapes are
  * hidden from assistive tech; the status line says the panel is loading, so a
- * screen reader never meets a blank region.
+ * screen reader never meets a blank region. Pass `framed={false}` inside a
+ * surface that already is the panel, as with `Failed` and `Nothing`.
  */
-export function PanelSkeleton({ rows = 4 }: { rows?: number }) {
+export function PanelSkeleton({
+  framed = true,
+  rows = 4,
+}: {
+  framed?: boolean;
+  rows?: number;
+}) {
   return (
-    <div aria-busy="true" className={PANEL} role="status">
+    <div aria-busy="true" className={cn(framed && PANEL)} role="status">
       <span className="sr-only">Loading…</span>
       <div aria-hidden="true" className="gap-2 p-3.5 flex flex-col">
         <Skeleton className="h-7 max-w-44 w-[32%]" />

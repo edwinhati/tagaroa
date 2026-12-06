@@ -9,7 +9,6 @@ import {
   ChartTooltipContent,
   type ChartConfig,
 } from "@repo/ui/components/chart";
-import { Skeleton } from "@repo/ui/components/skeleton";
 import { cn } from "@repo/ui/lib/utils";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
@@ -22,6 +21,7 @@ import {
   FIGURE,
   Mark,
   PANEL,
+  PanelSkeleton,
   SECTION,
   SurfaceBanner,
 } from "../../../components/admin-surface";
@@ -58,10 +58,7 @@ function NotificationOverviewPage() {
             what="delivery overview"
           />
         ) : overview.isPending ? (
-          <>
-            <Skeleton className="h-40 w-full rounded-[var(--panel-radius)]" />
-            <Skeleton className="h-20 w-full rounded-[var(--panel-radius)]" />
-          </>
+          <PanelSkeleton rows={3} />
         ) : (
           <>
             <Channels channels={overview.data.channels} />
