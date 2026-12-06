@@ -118,7 +118,8 @@ test("account settings end one session and all other sessions while retaining th
     );
     await page
       .getByRole("dialog")
-      .getByRole("button", { name: "End", exact: true })
+      .getByRole("listitem")
+      .getByRole("button", { name: /^End / })
       .click();
     expect((await revoked).ok()).toBe(true);
     expect(
