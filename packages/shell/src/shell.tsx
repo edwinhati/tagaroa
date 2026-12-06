@@ -8,13 +8,14 @@ import type { Domain } from "./domains";
 import { ImpersonationNotice } from "./impersonation-notice";
 import { signOutTarget } from "./session";
 import { SkipLink } from "./skip-link";
-import { ADMIN_URL } from "./urls";
+import { ADMIN_URL, WORKSPACE_URL } from "./urls";
 
 const CONTENT_ID = "domain-content";
 
 /**
  * The chrome every workspace surface wears: who you are, where you can go, and
- * one rule dividing that from the domain's own page. The domains are separate
+ * one rule dividing that from the domain's own page. The mark leads home to the
+ * workspace, as it does in `AppShell`. The domains are separate
  * apps behind Turborepo's proxy, so their links are plain anchors — a router
  * navigation would look for a route this app does not have.
  */
@@ -42,7 +43,13 @@ export function WorkspaceShell({
       <SkipLink target={CONTENT_ID} />
       {impersonating ? <ImpersonationNotice operator={operator} /> : null}
       <header className="gap-4 px-5 py-3.5 lg:px-7 flex items-center justify-between border-b border-border">
-        <Logo size={18} />
+        <a
+          aria-label="Tagaroa workspace"
+          className="-m-3 p-3 inline-flex rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          href={WORKSPACE_URL}
+        >
+          <Logo size={18} />
+        </a>
         <div className="gap-1 min-w-0 flex items-center">
           <span className="px-2 text-xs truncate text-muted-foreground">
             {operator}
