@@ -1,4 +1,5 @@
 import { AppTrail, Page } from "@repo/shell/app-shell";
+import { Button } from "@repo/ui/components/button";
 import { Input } from "@repo/ui/components/input";
 import {
   NativeSelect,
@@ -8,7 +9,7 @@ import { relativeTime } from "@repo/ui/lib/relative-time";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { SearchIcon } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 
 import {
   Failed,
@@ -33,6 +34,9 @@ function RecentActivity() {
   const dashboard = useQuery(dashboardQueryOptions);
   const [query, setQuery] = useState("");
   const [kind, setKind] = useState<"all" | "change" | "sign-in">("all");
+  const filtered = query !== "" || kind !== "all";
+  // Clear removes itself, so focus goes back to the search it emptied.
+  const search = useRef<HTMLInputElement>(null);
   const events = useMemo(() => {
     return (dashboard.data?.events ?? []).filter((event) => {
       const matchesKind =
@@ -78,6 +82,7 @@ function RecentActivity() {
                   data-bare
                   onChange={(event) => setQuery(event.target.value)}
                   placeholder="Find an actor, action, or target"
+                  ref={search}
                   value={query}
                 />
               </div>
@@ -101,10 +106,25 @@ function RecentActivity() {
                   </NativeSelectOption>
                 </NativeSelect>
               </label>
+              {filtered ? (
+                <Button
+                  onClick={() => {
+                    setQuery("");
+                    setKind("all");
+                    search.current?.focus();
+                  }}
+                  size="sm"
+                  variant="ghost"
+                >
+                  Clear
+                </Button>
+              ) : null}
             </div>
             {events.length === 0 ? (
               <p className="px-4 py-10 text-center text-[13px] text-muted-foreground">
-                No recent activity matches these filters.
+                {filtered
+                  ? "No activity fits those filters."
+                  : "No sign-in or account change has been recorded yet."}
               </p>
             ) : (
               <ul className="px-3 py-1">
