@@ -47,10 +47,12 @@ import {
   standingOf,
   useReissueHold,
 } from "../../../lib/people";
+import { screenHead } from "../../../lib/screen-head";
 
 export const Route = createFileRoute(
   "/_shell/identity-access/people/$personId",
 )({
+  head: () => screenHead("Person"),
   component: PersonRoute,
 });
 

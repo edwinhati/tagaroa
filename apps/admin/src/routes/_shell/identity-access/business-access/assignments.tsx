@@ -40,12 +40,14 @@ import {
 } from "../../../../lib/business-access";
 import { directoryQueryOptions } from "../../../../lib/directory";
 import { everyPersonQueryOptions } from "../../../../lib/people";
+import { screenHead } from "../../../../lib/screen-head";
 
 const shellRoute = getRouteApi("/_shell");
 
 export const Route = createFileRoute(
   "/_shell/identity-access/business-access/assignments",
 )({
+  head: () => screenHead("Role assignments"),
   component: AssignmentsPage,
 });
 

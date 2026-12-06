@@ -22,8 +22,10 @@ import {
 import { TeamList } from "../../components/subsidiary-teams";
 import { directoryQueryOptions } from "../../lib/directory";
 import { everyPersonQueryOptions } from "../../lib/people";
+import { screenHead } from "../../lib/screen-head";
 
 export const Route = createFileRoute("/_shell/subsidiaries")({
+  head: () => screenHead("Subsidiaries"),
   validateSearch: (search: Record<string, unknown>): { id?: string } =>
     typeof search.id === "string" ? { id: search.id } : {},
   component: Subsidiaries,

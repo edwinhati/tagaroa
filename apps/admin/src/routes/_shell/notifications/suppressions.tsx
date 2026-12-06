@@ -49,8 +49,10 @@ import {
   suppressionsQueryOptions,
   validateSuppressionSearch,
 } from "../../../lib/notifications";
+import { screenHead } from "../../../lib/screen-head";
 
 export const Route = createFileRoute("/_shell/notifications/suppressions")({
+  head: () => screenHead("Suppressions"),
   validateSearch: validateSuppressionSearch,
   component: SuppressionsPage,
 });

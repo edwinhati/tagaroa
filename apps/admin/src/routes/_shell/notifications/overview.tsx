@@ -35,8 +35,10 @@ import {
   overviewQueryOptions,
   overviewSummary,
 } from "../../../lib/notifications";
+import { screenHead } from "../../../lib/screen-head";
 
 export const Route = createFileRoute("/_shell/notifications/overview")({
+  head: () => screenHead("Notifications"),
   component: NotificationOverviewPage,
 });
 
