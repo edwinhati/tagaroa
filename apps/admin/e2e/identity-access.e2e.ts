@@ -196,7 +196,7 @@ test("remaining account profile and sessions recover from failed reads", async (
   await dialog.getByRole("button", { name: "Try again" }).focus();
   await page.keyboard.press("Enter");
   await expect(
-    dialog.getByRole("button", { name: "Manage", exact: true }),
+    dialog.getByRole("button", { name: "Manage sign-in", exact: true }),
   ).toBeVisible();
   await expect(dialog.getByRole("alert")).toHaveCount(0);
   await page.route("**/api/auth/list-sessions", (route) =>
