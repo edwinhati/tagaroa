@@ -108,6 +108,23 @@ test("a company that is not synced makes no units", async () => {
   expect(synced.units.size).toBe(0);
 });
 
+test("with no company linked, Frappe's departments are not read", async () => {
+  // A failed read here would mark every pass as failed, even though nothing is
+  // linked yet, so no department could matter.
+  const departments = async (): Promise<Department[]> => {
+    throw new Error("Frappe answered 503");
+  };
+  const sync = new SyncDepartmentsUseCase(
+    { departments } as unknown as EmployeeSource,
+    {
+      subsidiaries: async () => new Map(),
+    } as unknown as EmployeeLinkRepository,
+    world([]).org,
+  );
+
+  await expect(sync.execute()).resolves.toBeUndefined();
+});
+
 test("a refused parent is logged and the rest still sync", async () => {
   const synced = world(
     [
