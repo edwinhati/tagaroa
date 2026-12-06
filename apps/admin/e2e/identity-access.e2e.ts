@@ -1440,7 +1440,7 @@ test("membership, scoped assignment, emergency access, impersonation and deletio
         response.url().endsWith(`/subsidiaries/${organizationId}/members`) &&
         response.request().method() === "POST",
     );
-    await page.getByRole("option", { name: email, exact: true }).click();
+    await page.getByRole("option", { name: email }).click();
     expect((await failedAdd).status()).toBe(503);
     await expect(
       page.getByRole("button", { name: `Remove ${email} from Engineering` }),
@@ -1457,7 +1457,7 @@ test("membership, scoped assignment, emergency access, impersonation and deletio
     const membership = page.waitForResponse((response) =>
       response.url().endsWith(`/subsidiaries/${organizationId}/members`),
     );
-    await page.getByRole("option", { name: email, exact: true }).click();
+    await page.getByRole("option", { name: email }).click();
     expect((await membership).status()).toBe(201);
     await expect(
       page.getByRole("button", { name: `Remove ${email} from Engineering` }),
@@ -1498,7 +1498,7 @@ test("membership, scoped assignment, emergency access, impersonation and deletio
           response.url(),
         ),
     );
-    await page.getByRole("option", { name: email, exact: true }).click();
+    await page.getByRole("option", { name: email }).click();
     expect((await readded).ok()).toBe(true);
     await expect(
       page.getByRole("button", { name: `Remove ${email} from Engineering` }),
@@ -2216,7 +2216,7 @@ test("business reviews, independent factor recovery and offboarding work through
         exact: true,
       })
       .click();
-    await page.getByRole("option", { name: targetEmail, exact: true }).click();
+    await page.getByRole("option", { name: targetEmail }).click();
     await expect(
       page.getByRole("button", {
         name: `Remove ${targetEmail} from ${teamName}`,
