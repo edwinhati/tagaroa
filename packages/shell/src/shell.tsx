@@ -55,12 +55,15 @@ export function WorkspaceShell({
             {operator}
           </span>
           {admin ? (
-            <a
-              className="min-h-11 px-2 py-1 text-xs ease-out inline-flex items-center text-muted-foreground transition-colors duration-150 outline-none hover:text-foreground focus-visible:text-foreground focus-visible:underline"
-              href={ADMIN_URL}
+            <Button
+              data-tone="muted"
+              nativeButton={false}
+              render={<a href={ADMIN_URL} />}
+              size="sm"
+              variant="ghost"
             >
               Admin
-            </a>
+            </Button>
           ) : null}
           <SignOut />
           <ThemeToggle />
@@ -104,7 +107,9 @@ function DomainBar({
                   aria-current={active ? "page" : undefined}
                   className={cn(
                     "min-h-11 px-3 py-2.5 text-xs ease-out -mb-px flex items-center border-b border-transparent transition-colors duration-150 outline-none",
-                    "focus-visible:border-ring focus-visible:text-foreground",
+                    // A 1px underline tint is not a focus ring; on the current
+                    // domain it is barely a change at all.
+                    "focus-visible:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
                     active
                       ? "border-foreground text-foreground"
                       : "text-muted-foreground hover:text-foreground",
