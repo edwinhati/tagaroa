@@ -45,3 +45,27 @@ test("the domain chrome's mark leads back to the workspace home", () => {
   expect(mark).toContain(`href="${WORKSPACE_URL}"`);
   expect(header).toContain(`${mark}<svg`);
 });
+
+test("every link in the domain chrome draws a focus ring", () => {
+  const html = renderToStaticMarkup(
+    <ThemeProvider>
+      <WorkspaceShell
+        admin
+        current="engineering"
+        domains={[
+          { slug: "engineering", label: "Engineering", live: true },
+          { slug: "finance", label: "Finance", live: true },
+        ]}
+        operator="ada@example.com"
+      >
+        <p>Page</p>
+      </WorkspaceShell>
+    </ThemeProvider>,
+  );
+
+  const chrome = html.slice(html.indexOf("<header"), html.indexOf("<main"));
+  const links = chrome.match(/<a[^>]*>/g) ?? [];
+  // The mark, Admin and both domains.
+  expect(links).toHaveLength(4);
+  for (const link of links) expect(link).toMatch(/focus-visible:ring-\d/);
+});
