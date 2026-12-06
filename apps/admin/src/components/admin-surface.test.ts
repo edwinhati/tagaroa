@@ -13,6 +13,9 @@ test("a loading panel tells assistive tech it is loading, and hides its shapes",
   expect(markup).toContain('role="status"');
   expect(markup).toContain('aria-busy="true"');
   expect(markup).toContain("Loading…");
-  expect(markup).toContain('aria-hidden="true"');
+  // Nothing around the status line hides it; only the shapes after it are hidden.
+  const [beforeStatus, afterStatus] = markup.split("Loading…");
+  expect(beforeStatus).not.toContain("aria-hidden");
+  expect(afterStatus).toContain('aria-hidden="true"');
   expect(markup).not.toContain("<style");
 });
