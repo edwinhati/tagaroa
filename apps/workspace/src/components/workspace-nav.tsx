@@ -45,7 +45,7 @@ export function WorkspaceContextNav({
 
       <div className="mt-3">
         <p className="px-4 pb-1 font-medium text-[0.6875rem] text-muted-foreground">
-          Work areas
+          Domains
         </p>
         <DomainList domains={domains} onNavigate={onNavigate} />
       </div>
@@ -81,7 +81,7 @@ export function WorkspaceMobileNav({
       </SidebarGroup>
 
       <SidebarGroup className="mt-3 px-2 py-0">
-        <SidebarGroupLabel>Work areas</SidebarGroupLabel>
+        <SidebarGroupLabel>Domains</SidebarGroupLabel>
         <SidebarGroupContent>
           <DomainList domains={domains} onNavigate={onNavigate} />
         </SidebarGroupContent>
@@ -100,7 +100,7 @@ function DomainList({
   if (domains.length === 0) {
     return (
       <p className="px-4 py-2 text-[0.75rem] text-muted-foreground">
-        No work areas assigned yet.
+        No domains assigned yet.
       </p>
     );
   }
@@ -121,7 +121,7 @@ function DomainList({
             <SidebarMenuButton aria-disabled size="sm">
               <span className="min-w-0 flex-1 truncate">{domain.label}</span>
               <span className="text-[0.6875rem] text-muted-foreground">
-                Soon
+                Coming soon
               </span>
             </SidebarMenuButton>
           )}
