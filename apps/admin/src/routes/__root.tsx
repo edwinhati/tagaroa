@@ -8,12 +8,14 @@ import {
 } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 
+import { APP_TITLE } from "../lib/screen-head";
+
 import appCss from "../styles/app.css?url";
 
 export const Route = createRootRouteWithContext<{
   queryClient: QueryClient;
 }>()({
-  head: () => documentHead("Admin - Tagaroa", appCss),
+  head: () => documentHead(APP_TITLE, appCss),
   component: RootComponent,
   shellComponent: RootDocument,
 });

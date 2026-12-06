@@ -39,8 +39,10 @@ import {
   messagesQueryOptions,
   validateDeliverySearch,
 } from "../../../lib/notifications";
+import { screenHead } from "../../../lib/screen-head";
 
 export const Route = createFileRoute("/_shell/notifications/delivery")({
+  head: () => screenHead("Delivery log"),
   validateSearch: validateDeliverySearch,
   component: DeliveryLogPage,
 });

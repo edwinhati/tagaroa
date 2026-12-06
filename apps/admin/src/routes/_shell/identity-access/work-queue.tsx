@@ -29,8 +29,10 @@ import {
   isVisibleAttention,
   type VisibleAttentionKind,
 } from "../../../lib/identity-operations";
+import { screenHead } from "../../../lib/screen-head";
 
 export const Route = createFileRoute("/_shell/identity-access/work-queue")({
+  head: () => screenHead("Work queue"),
   component: WorkQueue,
 });
 

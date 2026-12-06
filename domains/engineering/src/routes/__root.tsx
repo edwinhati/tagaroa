@@ -13,7 +13,7 @@ import appCss from "../styles/app.css?url";
 export const Route = createRootRouteWithContext<{
   queryClient: QueryClient;
 }>()({
-  head: () => documentHead("Engineering — Tagaroa", appCss),
+  head: () => documentHead("Engineering · Tagaroa", appCss),
   component: RootComponent,
   shellComponent: RootDocument,
 });

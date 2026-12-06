@@ -31,12 +31,14 @@ import {
 } from "../../../lib/directory";
 import { type VisibleAttentionKind } from "../../../lib/identity-operations";
 import { type RecoveryRequest } from "../../../lib/people";
+import { screenHead } from "../../../lib/screen-head";
 
 const isTeamGap = (
   issue: IdentityIssue,
 ): issue is IdentityIssue & { kind: "no-team" } => issue.kind === "no-team";
 
 export const Route = createFileRoute("/_shell/identity-access/reviews")({
+  head: () => screenHead("Reviews"),
   component: Reviews,
 });
 

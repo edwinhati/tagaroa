@@ -45,8 +45,10 @@ import {
   templatesQueryOptions,
   NOTIFICATIONS_QUERY_KEY,
 } from "../../../lib/notifications";
+import { screenHead } from "../../../lib/screen-head";
 
 export const Route = createFileRoute("/_shell/notifications/templates")({
+  head: () => screenHead("Templates"),
   component: TemplatesPage,
 });
 

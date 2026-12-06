@@ -38,11 +38,13 @@ import {
   standingOf,
   useReissueHold,
 } from "../../../../lib/people";
+import { screenHead } from "../../../../lib/screen-head";
 
 const visibleAttention = (attention: AttentionKind[]) =>
   attention.filter(isVisibleAttention);
 
 export const Route = createFileRoute("/_shell/identity-access/people/")({
+  head: () => screenHead("People"),
   component: People,
 });
 

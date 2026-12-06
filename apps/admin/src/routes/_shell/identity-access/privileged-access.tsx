@@ -34,10 +34,12 @@ import {
   type Person,
   accessPolicyQueryOptions,
 } from "../../../lib/people";
+import { screenHead } from "../../../lib/screen-head";
 
 export const Route = createFileRoute(
   "/_shell/identity-access/privileged-access",
 )({
+  head: () => screenHead("Privileged access"),
   component: PrivilegedAccess,
 });
 

@@ -22,8 +22,10 @@ import {
 } from "../../../components/admin-surface";
 import { dashboardQueryOptions } from "../../../lib/directory";
 import { eventAction, matchesEvent } from "../../../lib/identity-operations";
+import { screenHead } from "../../../lib/screen-head";
 
 export const Route = createFileRoute("/_shell/identity-access/activity")({
+  head: () => screenHead("Recent activity"),
   component: RecentActivity,
 });
 

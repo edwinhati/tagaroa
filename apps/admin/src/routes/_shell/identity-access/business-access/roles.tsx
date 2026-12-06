@@ -40,12 +40,14 @@ import {
   refreshBusinessAccess,
   updateBusinessRole,
 } from "../../../../lib/business-access";
+import { screenHead } from "../../../../lib/screen-head";
 
 const shellRoute = getRouteApi("/_shell");
 
 export const Route = createFileRoute(
   "/_shell/identity-access/business-access/roles",
 )({
+  head: () => screenHead("Business roles"),
   component: RolesPage,
 });
 
