@@ -41,9 +41,15 @@ test("a group without an id is dropped, and one without a name is shown by its i
 });
 
 test("a missing list fails rather than reading as nobody", async () => {
-  spyOn(globalThis, "fetch").mockResolvedValue(Response.json({ message: "x" }));
+  spyOn(globalThis, "fetch").mockImplementation((async () =>
+    Response.json({ message: "x" })) as unknown as typeof fetch);
   const directory = netbirdDirectory({ token: "t", url: "https://nb.example" });
   await expect(directory.users()).rejects.toThrow("no list");
+  // Read as no groups, nothing would be managed and every group Tagaroa gave
+  // would be taken away.
+  await expect(directory.groups()).rejects.toThrow(
+    "NetBird returned no list for /api/groups",
+  );
 });
 
 test("an update sends the user's role, groups and block with the token", async () => {
