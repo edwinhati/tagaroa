@@ -245,7 +245,7 @@ export function ProfileSection({
   });
 
   return (
-    <div className="gap-3 flex flex-col outline-none" role="tabpanel">
+    <div className="gap-3 flex flex-col">
       <SettingsGroup>
         <DisplayNameRow name={name} />
       </SettingsGroup>

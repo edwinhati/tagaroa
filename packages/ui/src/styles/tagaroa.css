@@ -512,6 +512,13 @@ a {
   --tw-shadow: 0 0 #0000;
 }
 
+/* A tab panel is a tab stop (Base UI gives the open one tabIndex 0), and its stock
+   `outline-none` left that stop invisible. Ring it like any other control. */
+[data-slot="tabs-content"]:focus-visible {
+  border-radius: var(--radius-md);
+  box-shadow: 0 0 0 3px color-mix(in oklch, var(--ring) 50%, transparent);
+}
+
 /* data-tone="muted": a secondary action that recedes until hovered or focused. */
 [data-slot="button"][data-tone="muted"] {
   color: var(--muted-foreground);
