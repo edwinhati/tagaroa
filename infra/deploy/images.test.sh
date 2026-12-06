@@ -21,7 +21,7 @@ trap cleanup EXIT
 docker network create "$id" >/dev/null
 docker run -d --rm --name "$id-db" --network "$id" --network-alias postgres \
   --tmpfs /var/lib/postgresql -e POSTGRES_PASSWORD=fixture-password \
-  -e POSTGRES_DB=tagaroa postgres:18-alpine >/dev/null
+  -e POSTGRES_DB=tagaroa postgres:19-alpine >/dev/null
 deadline=$((SECONDS + 90))
 until docker exec "$id-db" pg_isready -U postgres >/dev/null 2>&1; do
   (( SECONDS < deadline )) || { echo 'Fixture DB timed out'; exit 1; }
