@@ -265,8 +265,9 @@ a {
   transition-property:
     background-color, border-color, color, box-shadow, transform, scale,
     translate, opacity;
+  /* Drop stock shadow-xs only. A `box-shadow` here is unlayered, so it would beat
+     the focus-visible ring utility and leave a button only its 1px border on focus. */
   --tw-shadow: 0 0 #0000;
-  box-shadow: none;
 }
 
 [data-slot="button"].h-8,
