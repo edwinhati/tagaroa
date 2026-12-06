@@ -72,7 +72,7 @@ export function SessionsSection() {
 
   if (sessions.isPending) {
     return (
-      <div className="gap-3 flex flex-col outline-none" role="tabpanel">
+      <div className="gap-3 flex flex-col">
         <SettingsLoading label="Loading sessions…">
           <Skeleton className="h-12 w-full" />
           <Skeleton className="h-12 w-full" />
@@ -82,7 +82,7 @@ export function SessionsSection() {
   }
   if (sessions.isError) {
     return (
-      <div className="gap-3 flex flex-col outline-none" role="tabpanel">
+      <div className="gap-3 flex flex-col">
         <SettingsRetry
           error={sessions.error}
           onRetry={() => void sessions.refetch()}
@@ -97,7 +97,7 @@ export function SessionsSection() {
   ).length;
 
   return (
-    <div className="gap-3 flex flex-col outline-none" role="tabpanel">
+    <div className="gap-3 flex flex-col">
       {sessions.data.sessions.length === 0 ? (
         <SettingsGroup>
           <div className="gap-3 p-3.5 flex flex-col">

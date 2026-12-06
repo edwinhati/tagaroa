@@ -7,7 +7,12 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@repo/ui/components/dialog";
-import { Tabs, TabsList, TabsTrigger } from "@repo/ui/components/tabs";
+import {
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from "@repo/ui/components/tabs";
 import { useState } from "react";
 
 import { ProfileSection } from "./account-profile";
@@ -101,22 +106,23 @@ export function AccountSettingsDialog({
           </TabsList>
 
           <div className="px-5 pt-4 pb-5 max-h-[min(28rem,70dvh)] overflow-y-auto overscroll-contain">
-            {section === "profile" ? (
+            {/* Only the open panel mounts, so a section reads its data when shown. */}
+            <TabsContent value="profile">
               <ProfileSection
                 mfaEnabled={mfaEnabled}
                 name={name}
                 onManageSignIn={() => setSection("security")}
               />
-            ) : null}
-            {section === "security" ? (
-              <div className="outline-none" role="tabpanel">
-                <AccountSecurityPanel
-                  onTwoFactorChange={setMfaEnabled}
-                  twoFactorEnabled={mfaEnabled}
-                />
-              </div>
-            ) : null}
-            {section === "sessions" ? <SessionsSection /> : null}
+            </TabsContent>
+            <TabsContent value="security">
+              <AccountSecurityPanel
+                onTwoFactorChange={setMfaEnabled}
+                twoFactorEnabled={mfaEnabled}
+              />
+            </TabsContent>
+            <TabsContent value="sessions">
+              <SessionsSection />
+            </TabsContent>
           </div>
         </Tabs>
       </DialogContent>
