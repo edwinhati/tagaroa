@@ -46,7 +46,9 @@ test("the session being ended says so; the others wait", () => {
   expect(button(row({ busy: true, ending: true }))).toContain(">Ending…<");
   const other = button(row({ busy: true }));
   expect(other).toContain(">End<");
-  expect(other).toContain("disabled");
+  // The attribute, not the `disabled:` classes every Button carries.
+  expect(other).toContain(' disabled=""');
+  expect(button(row())).not.toContain(' disabled=""');
 });
 
 test("this device offers no End button", () => {
