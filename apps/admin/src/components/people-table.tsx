@@ -98,7 +98,7 @@ const columns = columnHelper.columns([
     ),
     cell: ({ row }) => (
       <div className="min-w-0">
-        <p className="text-[13px] text-[var(--sea)]">
+        <p className="text-[13px] text-foreground">
           {primaryRoleLabel(row.original.role)}
         </p>
         <p className="mt-0.5 truncate text-[12.5px] text-muted-foreground">
