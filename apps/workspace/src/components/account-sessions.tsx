@@ -11,7 +11,7 @@ import { Button } from "@repo/ui/components/button";
 import { Skeleton } from "@repo/ui/components/skeleton";
 import { relativeTime } from "@repo/ui/lib/relative-time";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useId, useState } from "react";
 
 export async function readSessions() {
   const [listed, current] = await Promise.all([
@@ -36,6 +36,7 @@ const SESSIONS_QUERY_KEY = ["account", "sessions"];
 
 export function SessionsSection() {
   const queryClient = useQueryClient();
+  const rowId = useId();
   const [message, setMessage] = useState("");
   const sessions = useQuery({
     queryKey: SESSIONS_QUERY_KEY,
@@ -119,52 +120,19 @@ export function SessionsSection() {
         <>
           <SettingsGroup>
             <ul>
-              {sessions.data.sessions.map((session) => {
-                const parsed = parseUserAgent(session.userAgent);
-                const current = session.token === currentToken;
-                const ip = session.ipAddress?.trim();
-
-                return (
-                  <li
-                    className="gap-3 px-3.5 py-3 flex items-center justify-between border-b border-border/70 last:border-b-0"
-                    key={session.id}
-                  >
-                    <div className="min-w-0 gap-2.5 flex items-start">
-                      <SessionDeviceMarks
-                        browser={parsed.browser}
-                        platform={parsed.platform}
-                      />
-                      <div className="min-w-0">
-                        <p className="text-sm font-medium leading-snug">
-                          {parsed.label}
-                          {current ? (
-                            <span className="font-normal text-muted-foreground">
-                              {" "}
-                              · this device
-                            </span>
-                          ) : null}
-                        </p>
-                        <p className="mt-0.5 text-[0.8125rem] text-muted-foreground tabular-nums">
-                          {ip ? `${ip} · ` : ""}
-                          {relativeTime(session.updatedAt)}
-                        </p>
-                      </div>
-                    </div>
-                    {current ? null : (
-                      <Button
-                        className="shrink-0"
-                        disabled={revokeOne.isPending}
-                        onClick={() => revokeOne.mutate(session.token)}
-                        size="sm"
-                        type="button"
-                        variant="ghost"
-                      >
-                        End
-                      </Button>
-                    )}
-                  </li>
-                );
-              })}
+              {sessions.data.sessions.map((session) => (
+                <SessionRow
+                  busy={revokeOne.isPending}
+                  current={session.token === currentToken}
+                  ending={
+                    revokeOne.isPending && revokeOne.variables === session.token
+                  }
+                  id={`${rowId}-${session.id}`}
+                  key={session.id}
+                  onEnd={() => revokeOne.mutate(session.token)}
+                  session={session}
+                />
+              ))}
             </ul>
           </SettingsGroup>
 
@@ -193,5 +161,77 @@ export function SessionsSection() {
         </>
       )}
     </div>
+  );
+}
+
+type ListedSession = Awaited<
+  ReturnType<typeof readSessions>
+>["sessions"][number];
+
+/**
+ * One signed-in device. Its End button is named by the row it sits in, so a
+ * list of them reads "End Chrome on macOS …" rather than "End, End, End".
+ */
+export function SessionRow({
+  busy,
+  current,
+  ending,
+  id,
+  onEnd,
+  session,
+}: {
+  /** A session is being ended; one at a time. */
+  busy: boolean;
+  current: boolean;
+  /** This is the session being ended. */
+  ending: boolean;
+  id: string;
+  onEnd: () => void;
+  session: ListedSession;
+}) {
+  const parsed = parseUserAgent(session.userAgent);
+  const ip = session.ipAddress?.trim();
+
+  return (
+    <li className="gap-3 px-3.5 py-3 flex items-center justify-between border-b border-border/70 last:border-b-0">
+      <div className="min-w-0 gap-2.5 flex items-start">
+        <SessionDeviceMarks
+          browser={parsed.browser}
+          platform={parsed.platform}
+        />
+        <div className="min-w-0">
+          <p className="text-sm font-medium leading-snug" id={`${id}-device`}>
+            {parsed.label}
+            {current ? (
+              <span className="font-normal text-muted-foreground">
+                {" "}
+                · this device
+              </span>
+            ) : null}
+          </p>
+          <p
+            className="mt-0.5 text-[0.8125rem] text-muted-foreground tabular-nums"
+            id={`${id}-seen`}
+          >
+            {ip ? `${ip} · ` : ""}
+            {relativeTime(session.updatedAt)}
+          </p>
+        </div>
+      </div>
+      {current ? null : (
+        <Button
+          aria-labelledby={`${id}-end ${id}-device ${id}-seen`}
+          className="shrink-0"
+          disabled={busy}
+          id={`${id}-end`}
+          onClick={onEnd}
+          size="sm"
+          type="button"
+          variant="ghost"
+        >
+          {ending ? "Ending…" : "End"}
+        </Button>
+      )}
+    </li>
   );
 }
