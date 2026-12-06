@@ -118,12 +118,12 @@ function DomainList({
               <span>{domain.label}</span>
             </SidebarMenuButton>
           ) : (
-            <SidebarMenuButton aria-disabled size="sm">
-              <span className="min-w-0 flex-1 truncate">{domain.label}</span>
-              <span className="text-[0.6875rem] text-muted-foreground">
-                Coming soon
-              </span>
-            </SidebarMenuButton>
+            // A planned domain is information, not a control: no tab stop,
+            // and muted rather than dimmed so it stays readable.
+            <div className="h-7 gap-2 px-2 text-xs flex items-center text-muted-foreground">
+              <span className="min-w-0 flex-1 truncate">{domain.label}</span>{" "}
+              <span className="text-[0.6875rem]">Coming soon</span>
+            </div>
           )}
         </SidebarMenuItem>
       ))}
