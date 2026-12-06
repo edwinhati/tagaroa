@@ -18,9 +18,17 @@ import {
 import { Avatar, AvatarFallback } from "@repo/ui/components/avatar";
 import { Button } from "@repo/ui/components/button";
 import {
+  Combobox,
+  ComboboxContent,
+  ComboboxEmpty,
+  ComboboxInput,
+  ComboboxItem,
+  ComboboxList,
+} from "@repo/ui/components/combobox";
+import { InputGroupAddon } from "@repo/ui/components/input-group";
+import {
   Select,
   SelectContent,
-  SelectGroup,
   SelectItem,
   SelectTrigger,
   SelectValue,
@@ -108,7 +116,7 @@ function TeamRow({
   teamId: string;
 }) {
   const queryClient = useQueryClient();
-  const [adding, setAdding] = useState("");
+  const [query, setQuery] = useState("");
   const bindings = useQuery(teamDomainBindingsQueryOptions);
   const networkConfigured = useNetworkConfigured();
   const domainSlug =
@@ -155,7 +163,6 @@ function TeamRow({
           ),
     onError: announce.failed,
     onSuccess: () => {
-      setAdding("");
       announce.done(`Added to ${name}`);
       void refresh();
     },
@@ -256,41 +263,23 @@ function TeamRow({
 
       {roster.length > 0 ? (
         <ul className="divide-y divide-border">
-          {roster.map((person) => {
-            const named = person.name && person.name !== person.email;
-            return (
-              <li
-                className="gap-3 px-4 py-2.5 flex items-center"
-                key={person.id}
-              >
-                <Avatar size="sm">
-                  <AvatarFallback>
-                    {(person.name || person.email)
-                      .trim()
-                      .charAt(0)
-                      .toUpperCase()}
-                  </AvatarFallback>
-                </Avatar>
-                <span className="min-w-0 flex-1">
-                  <span className="font-medium block truncate text-[13px] text-foreground">
-                    {named ? person.name : person.email}
-                  </span>
-                  {named ? (
-                    <span className="font-mono block truncate text-[11px] text-muted-foreground">
-                      {person.email}
-                    </span>
-                  ) : null}
-                </span>
-                {canManage ? (
-                  <RemoveMember
-                    email={person.email}
-                    onRemove={() => remove.mutate(person.id)}
-                    team={name}
-                  />
-                ) : null}
-              </li>
-            );
-          })}
+          {roster.map((person) => (
+            <li className="gap-3 px-4 py-2.5 flex items-center" key={person.id}>
+              <Avatar size="sm">
+                <AvatarFallback>
+                  {(person.name || person.email).trim().charAt(0).toUpperCase()}
+                </AvatarFallback>
+              </Avatar>
+              <PersonLabel person={person} />
+              {canManage ? (
+                <RemoveMember
+                  email={person.email}
+                  onRemove={() => remove.mutate(person.id)}
+                  team={name}
+                />
+              ) : null}
+            </li>
+          ))}
         </ul>
       ) : (
         <p className="px-4 py-6 text-center text-[13px] text-muted-foreground">
@@ -302,34 +291,64 @@ function TeamRow({
 
       {canManage && outsiders.length > 0 ? (
         <footer className="px-4 py-2.5 border-t border-border">
-          <Select
-            onValueChange={(userId) => {
-              if (userId) add.mutate(userId);
+          {/* Searchable: the list is everyone in the group not yet here. */}
+          <Combobox
+            disabled={add.isPending}
+            itemToStringLabel={(person: Person) =>
+              `${person.name} ${person.email}`
+            }
+            items={outsiders}
+            // An action, not a value: nothing stays selected or in the input.
+            inputValue={query}
+            onInputValueChange={(value, { reason }) =>
+              setQuery(reason === "item-press" ? "" : value)
+            }
+            onValueChange={(person: Person | null) => {
+              if (person) add.mutate(person.id);
             }}
-            value={adding}
+            value={null}
           >
-            <SelectTrigger
+            <ComboboxInput
               aria-label={`Add someone to ${name}`}
-              className="w-56 border-dashed"
+              className="w-64"
               disabled={add.isPending}
-              size="sm"
+              placeholder="Add someone"
             >
-              <PlusIcon aria-hidden="true" strokeWidth={1.5} />
-              <SelectValue placeholder="Add someone" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectGroup>
-                {outsiders.map((person) => (
-                  <SelectItem key={person.id} value={person.id}>
-                    {person.email}
-                  </SelectItem>
-                ))}
-              </SelectGroup>
-            </SelectContent>
-          </Select>
+              <InputGroupAddon>
+                <PlusIcon aria-hidden="true" strokeWidth={1.5} />
+              </InputGroupAddon>
+            </ComboboxInput>
+            <ComboboxContent>
+              <ComboboxEmpty>Nobody by that name or email.</ComboboxEmpty>
+              <ComboboxList>
+                {(person: Person) => (
+                  <ComboboxItem key={person.id} value={person}>
+                    <PersonLabel person={person} />
+                  </ComboboxItem>
+                )}
+              </ComboboxList>
+            </ComboboxContent>
+          </Combobox>
         </footer>
       ) : null}
     </section>
+  );
+}
+
+/** A person's name over their address, or the address alone when that is all there is. */
+function PersonLabel({ person }: { person: Person }) {
+  const named = person.name && person.name !== person.email;
+  return (
+    <span className="min-w-0 flex-1">
+      <span className="font-medium block truncate text-[13px] text-foreground">
+        {named ? person.name : person.email}
+      </span>
+      {named ? (
+        <span className="font-mono block truncate text-[11px] text-muted-foreground">
+          {person.email}
+        </span>
+      ) : null}
+    </span>
   );
 }
 
