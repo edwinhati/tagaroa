@@ -261,23 +261,19 @@ export function ProfileSection({
           onRetry={() => void profile.refetch()}
         />
       ) : (
-        <dl>
-          <SettingsGroup>
+        <SettingsGroup>
+          <dl>
             <SettingsRow
               action={
-                <button
-                  className={cn(
-                    "font-medium text-[0.8125rem] text-foreground",
-                    "min-h-10 px-1.5 -mx-1.5 rounded-md",
-                    "inline-flex items-center",
-                    "hover:bg-foreground/5",
-                    "focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none",
-                  )}
+                <Button
+                  aria-label="Manage sign-in"
                   onClick={onManageSignIn}
+                  size="sm"
                   type="button"
+                  variant="ghost"
                 >
                   Manage
-                </button>
+                </Button>
               }
               label="Sign-in"
             >
@@ -310,8 +306,8 @@ export function ProfileSection({
                 </span>
               </SettingsRow>
             ))}
-          </SettingsGroup>
-        </dl>
+          </dl>
+        </SettingsGroup>
       )}
     </div>
   );
