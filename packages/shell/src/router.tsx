@@ -37,6 +37,35 @@ function RouteError() {
 }
 
 /**
+ * What a path no route matches shows. The workspace is the proxy's default
+ * application, so a mistyped or stale address anywhere lands here.
+ */
+function RouteNotFound() {
+  // A plain link: each app's `/` takes its own search params, which this
+  // shared page cannot name.
+  const { basepath } = useRouter();
+  return (
+    <div className="flex min-h-svh">
+      <Empty>
+        <EmptyHeader>
+          <EmptyTitle aria-level={1} role="heading">
+            There's no page at this address
+          </EmptyTitle>
+          <EmptyDescription>
+            The link may be mistyped or out of date.
+          </EmptyDescription>
+        </EmptyHeader>
+        <EmptyContent>
+          <Button nativeButton={false} render={<a href={basepath} />}>
+            Go to the home page
+          </Button>
+        </EmptyContent>
+      </Empty>
+    </div>
+  );
+}
+
+/**
  * Every app's router. No `basepath`: TanStack Start takes it from Vite's
  * `base`, so a domain mounted under a path names it once, in its Vite config.
  */
@@ -57,6 +86,7 @@ export function createAppRouter<TRouteTree extends AnyRoute>(
     scrollRestoration: true,
     defaultPreload: "intent",
     defaultErrorComponent: RouteError,
+    defaultNotFoundComponent: RouteNotFound,
     Wrap: ({ children }) => {
       // A page being left still runs its reads' failure handlers in some
       // browsers; cancelled, they settle quietly instead of reporting errors.
