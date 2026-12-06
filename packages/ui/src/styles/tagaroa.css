@@ -530,6 +530,12 @@ a {
   color: var(--foreground);
 }
 
+/* A muted link button that is the current page (a view switch) stays filled. */
+[data-slot="button"][data-tone="muted"][aria-current="page"] {
+  background: var(--muted);
+  color: var(--foreground);
+}
+
 /* data-bare: a search field inside a toolbar that already draws the edge. */
 [data-slot="input"][data-bare] {
   border-width: 0;

@@ -1,7 +1,13 @@
 import { AppTrail, Page } from "@repo/shell/app-shell";
+import { Button } from "@repo/ui/components/button";
 import { NativeSelect } from "@repo/ui/components/native-select";
 import { Link } from "@tanstack/react-router";
 import { type ReactNode } from "react";
+
+const VIEWS = [
+  { label: "Assignments", to: "/identity-access/business-access/assignments" },
+  { label: "Roles", to: "/identity-access/business-access/roles" },
+] as const;
 
 /** The frame both business access pages share: the header, and the switch between them. */
 export function BusinessAccessPage({
@@ -27,18 +33,21 @@ export function BusinessAccessPage({
     >
       <nav aria-label="Business access views" className="mb-1">
         <div className="gap-1 flex">
-          <Link
-            className="px-2.5 py-1.5 aria-[current=page]:font-medium rounded-md text-[13px] text-muted-foreground transition-colors hover:text-foreground aria-[current=page]:bg-muted aria-[current=page]:text-foreground"
-            to="/identity-access/business-access/assignments"
-          >
-            Assignments
-          </Link>
-          <Link
-            className="px-2.5 py-1.5 aria-[current=page]:font-medium rounded-md text-[13px] text-muted-foreground transition-colors hover:text-foreground aria-[current=page]:bg-muted aria-[current=page]:text-foreground"
-            to="/identity-access/business-access/roles"
-          >
-            Roles
-          </Link>
+          {VIEWS.map((view) => (
+            // A ghost button, so the switch takes the system focus ring and,
+            // on touch, the 44px control height. The router sets aria-current
+            // on the current view, which the muted tone fills.
+            <Button
+              data-tone="muted"
+              key={view.to}
+              nativeButton={false}
+              render={<Link to={view.to} />}
+              size="sm"
+              variant="ghost"
+            >
+              {view.label}
+            </Button>
+          ))}
         </div>
       </nav>
       {children}
