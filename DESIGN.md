@@ -366,6 +366,9 @@ Ink fill, bone text, `--radius` (8px), control height, no shadow. Names the outc
 - **Ghost:** no fill; hover washes to `wash`.
 - **Destructive:** a tint, not a solid red block: `destructive` at 10% fill (20% dark), destructive text.
 - **Link:** primary text, underline on hover.
+- **Muted tone** (`data-tone="muted"`): muted text that turns ink on hover or focus, for a quiet
+  secondary action. On a link that is the current page (`aria-current="page"`) it fills with `wash`
+  and stays ink: a ghost view switch (Business access) uses this rather than restyled links.
 - **Hover** on the primary dims the ink fill to 80%. **Focus-visible** is a 3px ring of `sea` at 50% plus a
   `sea` border. **Invalid** swaps both to destructive. **Disabled** is 50% opacity with no pointer events.
 - **Sizes:** default and `sm` are both the 28px control height; `xs` is 24px; icon buttons are
