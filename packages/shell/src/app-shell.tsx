@@ -55,6 +55,7 @@ import { createPortal } from "react-dom";
 
 import { ImpersonationNotice } from "./impersonation-notice";
 import { signOutTarget } from "./session";
+import { SkipLink } from "./skip-link";
 
 export type AppShellIcon = ComponentType<{
   className?: string;
@@ -155,12 +156,7 @@ export function AppShell({
       }
     >
       <TrailHostProvider>
-        <a
-          className="left-3 top-3 -translate-y-20 px-3 py-2 text-sm font-medium focus:translate-y-0 fixed z-50 rounded-md border border-border bg-background shadow-none outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          href={`#${contentId}`}
-        >
-          Skip to content
-        </a>
+        <SkipLink target={contentId} />
         <div className="min-h-0 flex w-full flex-1">
           <AppNavigation
             activeGroupKey={activeGroupKey}

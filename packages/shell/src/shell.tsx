@@ -7,7 +7,10 @@ import { type ReactNode } from "react";
 import type { Domain } from "./domains";
 import { ImpersonationNotice } from "./impersonation-notice";
 import { signOutTarget } from "./session";
+import { SkipLink } from "./skip-link";
 import { ADMIN_URL } from "./urls";
+
+const CONTENT_ID = "domain-content";
 
 /**
  * The chrome every workspace surface wears: who you are, where you can go, and
@@ -36,6 +39,7 @@ export function WorkspaceShell({
 }) {
   return (
     <div className="grid min-h-svh grid-rows-[auto_auto_1fr]">
+      <SkipLink target={CONTENT_ID} />
       {impersonating ? <ImpersonationNotice operator={operator} /> : null}
       <header className="gap-4 px-5 py-3.5 lg:px-7 flex items-center justify-between border-b border-border">
         <Logo size={18} />
@@ -62,7 +66,13 @@ export function WorkspaceShell({
         <div className="border-b border-border" />
       )}
 
-      <main className="px-5 py-8 lg:px-7 lg:py-10">{children}</main>
+      <main
+        className="px-5 py-8 lg:px-7 lg:py-10"
+        id={CONTENT_ID}
+        tabIndex={-1}
+      >
+        {children}
+      </main>
     </div>
   );
 }
