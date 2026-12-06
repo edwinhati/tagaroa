@@ -1,8 +1,11 @@
 import { expect, test } from "bun:test";
 
+import { ServiceUnavailableException } from "@nestjs/common";
+
 import type { NetworkDirectory } from "../domain/network-directory.port";
 import type { NetworkAccessRepository } from "../domain/repositories/network-access.repository";
 import { NetworkAccessQueries } from "./network-access.queries";
+import { NOT_CONFIGURED } from "./use-cases/assign-groups.use-case";
 
 const queries = new NetworkAccessQueries(
   { configured: true } as NetworkDirectory,
@@ -67,5 +70,38 @@ test("someone unknown has no link and no grants", async () => {
     blockedByTagaroa: false,
     grants: [],
     netbirdUserIds: [],
+  });
+});
+
+test("NetBird's groups are refused with a 503 until NetBird is configured", async () => {
+  const unconfigured = new NetworkAccessQueries(
+    {
+      configured: false,
+      groups: async () => {
+        throw new Error("NetBird must not be called");
+      },
+    } as unknown as NetworkDirectory,
+    {} as NetworkAccessRepository,
+  );
+  expect(() => unconfigured.groups()).toThrow(ServiceUnavailableException);
+  expect(() => unconfigured.groups()).toThrow(NOT_CONFIGURED);
+});
+
+test("the status says whether NetBird is configured beside the last pass", async () => {
+  const status = new NetworkAccessQueries(
+    { configured: false } as NetworkDirectory,
+    {
+      status: async () => ({
+        failedAt: null,
+        failure: null,
+        succeededAt: null,
+      }),
+    } as unknown as NetworkAccessRepository,
+  );
+  expect(await status.status()).toEqual({
+    configured: false,
+    failedAt: null,
+    failure: null,
+    succeededAt: null,
   });
 });
