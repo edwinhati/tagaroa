@@ -300,8 +300,8 @@ function PasskeysSection() {
           <Skeleton className="h-8 w-full" />
         </SettingsLoading>
       ) : passkeys.data?.length ? (
-        <ul>
-          <SettingsGroup>
+        <SettingsGroup>
+          <ul>
             {passkeys.data.map((passkey) => (
               <li
                 className="gap-2 px-3.5 py-3 flex items-center justify-between border-b border-border/70 last:border-b-0"
@@ -330,12 +330,15 @@ function PasskeysSection() {
                 </Button>
               </li>
             ))}
-          </SettingsGroup>
-        </ul>
+          </ul>
+        </SettingsGroup>
       ) : null}
 
       {passkeys.isError ? (
-        <FormError>{passkeys.error.message}</FormError>
+        <SettingsRetry
+          error={passkeys.error}
+          onRetry={() => void passkeys.refetch()}
+        />
       ) : null}
 
       {passkeyMessage ? (
