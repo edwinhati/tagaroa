@@ -19,3 +19,13 @@ test("a loading panel tells assistive tech it is loading, and hides its shapes",
   expect(afterStatus).toContain('aria-hidden="true"');
   expect(markup).not.toContain("<style");
 });
+
+test("an unframed loading panel still announces, without a second panel", () => {
+  const markup = renderToStaticMarkup(
+    createElement(PanelSkeleton, { framed: false, rows: 2 }),
+  );
+
+  expect(markup).toContain('role="status"');
+  expect(markup).toContain("Loading…");
+  expect(markup).not.toContain("panel-shadow");
+});

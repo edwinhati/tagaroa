@@ -18,14 +18,17 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@repo/ui/components/dropdown-menu";
-import { Skeleton } from "@repo/ui/components/skeleton";
 import { relativeTime } from "@repo/ui/lib/relative-time";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { EllipsisIcon } from "lucide-react";
 import { useState } from "react";
 
-import { Failed, Nothing } from "../../../components/admin-surface";
+import {
+  Failed,
+  Nothing,
+  PanelSkeleton,
+} from "../../../components/admin-surface";
 import {
   ChannelName,
   channelLabel,
@@ -114,7 +117,7 @@ function TemplateList({
     },
   });
 
-  if (templates.isPending) return <Skeleton className="h-64 w-full" />;
+  if (templates.isPending) return <PanelSkeleton />;
   if (templates.isError)
     return (
       <Failed

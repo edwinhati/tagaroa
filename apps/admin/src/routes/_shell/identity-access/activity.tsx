@@ -4,9 +4,7 @@ import {
   NativeSelect,
   NativeSelectOption,
 } from "@repo/ui/components/native-select";
-import { Skeleton } from "@repo/ui/components/skeleton";
 import { relativeTime } from "@repo/ui/lib/relative-time";
-import { cn } from "@repo/ui/lib/utils";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { SearchIcon } from "lucide-react";
@@ -17,6 +15,7 @@ import {
   Mark,
   FIGURE,
   PANEL,
+  PanelSkeleton,
   TOOLBAR,
   COLLECTION,
 } from "../../../components/admin-surface";
@@ -57,12 +56,7 @@ function RecentActivity() {
     >
       <div className={COLLECTION}>
         {dashboard.isPending ? (
-          <div className={cn(PANEL, "gap-2 px-3 py-4 flex flex-col")}>
-            <Skeleton className="h-8" />
-            <Skeleton className="h-10" />
-            <Skeleton className="h-10" />
-            <Skeleton className="h-10" />
-          </div>
+          <PanelSkeleton rows={3} />
         ) : dashboard.isError ? (
           <Failed
             error={dashboard.error}

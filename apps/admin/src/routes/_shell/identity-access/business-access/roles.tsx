@@ -16,7 +16,6 @@ import {
 } from "@repo/ui/components/dialog";
 import { Input } from "@repo/ui/components/input";
 import { Label } from "@repo/ui/components/label";
-import { Skeleton } from "@repo/ui/components/skeleton";
 import { Textarea } from "@repo/ui/components/textarea";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, getRouteApi } from "@tanstack/react-router";
@@ -27,6 +26,7 @@ import {
   Failed,
   Mark,
   MONO,
+  PanelSkeleton,
   PANEL,
   SurfaceSection,
 } from "../../../../components/admin-surface";
@@ -79,12 +79,7 @@ function RolesPage() {
         }
       >
         {policy.isPending ? (
-          <div className="gap-2 p-3.5 flex flex-col" aria-hidden="true">
-            <Skeleton className="h-8 w-40" />
-            <Skeleton className="h-10 w-full" />
-            <Skeleton className="h-10 w-full" />
-            <Skeleton className="h-10 w-full" />
-          </div>
+          <PanelSkeleton framed={false} rows={3} />
         ) : policy.isError || !policy.data ? (
           <Failed
             error={

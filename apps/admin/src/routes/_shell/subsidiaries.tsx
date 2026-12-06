@@ -1,10 +1,14 @@
 import { mayRun } from "@repo/contracts/identity";
 import { AppTrail, Page } from "@repo/shell/app-shell";
-import { Skeleton } from "@repo/ui/components/skeleton";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, getRouteApi } from "@tanstack/react-router";
 
-import { Failed, Nothing, PANEL } from "../../components/admin-surface";
+import {
+  Failed,
+  Nothing,
+  PANEL,
+  PanelSkeleton,
+} from "../../components/admin-surface";
 import { HrCompanyPicker, HrSyncStatus } from "../../components/hr-connection";
 import {
   NetBirdLogo,
@@ -86,10 +90,7 @@ function Subsidiaries() {
       title={shown?.name ?? "Subsidiaries"}
     >
       {directory.isPending || people.isPending ? (
-        <div className="gap-3 flex flex-col">
-          <Skeleton className="h-6 w-40" />
-          <Skeleton className="h-24" />
-        </div>
+        <PanelSkeleton rows={2} />
       ) : shown && people.data ? (
         <div className="gap-4 flex flex-col">
           <HrSyncStatus canSync={canLinkCompany} />
