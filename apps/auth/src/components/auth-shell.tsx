@@ -155,7 +155,13 @@ export function Field({
   error?: string;
   id: string;
 }) {
-  const describedBy = error ? `${id}-error` : undefined;
+  // A text hint states a rule ("12 characters minimum"), so the input carries
+  // it before anyone breaks it. A link in that slot is a control of its own,
+  // not a description of the field.
+  const hintId = typeof hint === "string" ? `${id}-hint` : undefined;
+  const describedBy =
+    [hintId, error ? `${id}-error` : undefined].filter(Boolean).join(" ") ||
+    undefined;
 
   return (
     <FieldPrimitive className="gap-1.5" data-invalid={error ? true : undefined}>
@@ -164,7 +170,9 @@ export function Field({
           {label}
         </FieldLabel>
         {hint ? (
-          <span className="text-2xs text-muted-foreground">{hint}</span>
+          <span className="text-2xs text-muted-foreground" id={hintId}>
+            {hint}
+          </span>
         ) : null}
       </div>
 

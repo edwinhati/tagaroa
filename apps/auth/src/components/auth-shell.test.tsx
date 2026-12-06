@@ -42,9 +42,20 @@ describe("Field", () => {
     expect(html).toContain('id="password"');
   });
 
-  test("shows the hint beside the label", () => {
-    expect(render({ hint: "From your welcome email" })).toContain(
-      "From your welcome email",
-    );
+  test("a text hint describes the input, before any error", () => {
+    const html = render({
+      hint: "12 characters minimum",
+      error: "Use at least 12 characters.",
+    });
+    expect(html).toContain('id="email-hint"');
+    expect(html).toContain("12 characters minimum");
+    expect(html).toContain('aria-describedby="email-hint email-error"');
+  });
+
+  test("a link in the hint slot does not describe the input", () => {
+    const html = render({ hint: <a href="/locked-out">Forgot password?</a> });
+    expect(html).toContain("Forgot password?");
+    expect(html).not.toContain("aria-describedby=");
+    expect(html).not.toContain("email-hint");
   });
 });
