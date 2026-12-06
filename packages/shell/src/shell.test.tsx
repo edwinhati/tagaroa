@@ -43,5 +43,5 @@ test("the domain chrome's mark leads back to the workspace home", () => {
   const header = html.slice(html.indexOf("<header"));
   const mark = header.match(/<a[^>]*aria-label="Tagaroa workspace"[^>]*>/)?.[0];
   expect(mark).toContain(`href="${WORKSPACE_URL}"`);
-  expect(header.indexOf(mark ?? "")).toBeLessThan(header.indexOf("<svg"));
+  expect(header).toContain(`${mark}<svg`);
 });
