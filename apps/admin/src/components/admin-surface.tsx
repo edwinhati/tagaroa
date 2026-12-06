@@ -212,60 +212,24 @@ export function Nothing({
   );
 }
 
-/** Panel-shaped loading placeholder for collection screens. */
+/**
+ * Panel-shaped loading placeholder for collection screens. The shapes are
+ * hidden from assistive tech; the status line says the panel is loading, so a
+ * screen reader never meets a blank region.
+ */
 export function PanelSkeleton({ rows = 4 }: { rows?: number }) {
   return (
-    <div data-impeccable-carbonize="8d88c751" style={{ display: "contents" }}>
-      {/* impeccable-carbonize-start 8d88c751 */}
-      <style data-impeccable-css="8d88c751">{`
-      @scope ([data-impeccable-variant="1"]) {
-      :scope > .ps-table {
-      display: flex;
-      flex-direction: column;
-      gap: calc(0.35rem + (1 - var(--p-density, 0.55)) * 0.45rem);
-      padding: calc(0.65rem + (1 - var(--p-density, 0.55)) * 0.45rem);
-      }
-      :scope > .ps-table [data-skeleton-part="head"] {
-      height: 1.75rem;
-      max-width: 11rem;
-      width: 32%;
-      }
-      :scope > .ps-table .ps-table-row {
-      display: flex;
-      align-items: center;
-      gap: 0.75rem;
-      }
-      :scope > .ps-table [data-skeleton-part="mark"] {
-      height: 0.625rem;
-      width: 0.625rem;
-      flex-shrink: 0;
-      border-radius: 50%;
-      }
-      :scope > .ps-table [data-skeleton-part="body"] {
-      height: 2.25rem;
-      flex: 1;
-      min-width: 0;
-      }
-      :scope > .ps-table [data-skeleton-part="meta"] {
-      height: 0.875rem;
-      width: 3.5rem;
-      flex-shrink: 0;
-      }
-      }
-      `}</style>
-      {/* impeccable-param-values 8d88c751: {"density":0.55} */}
-      {/* impeccable-carbonize-end 8d88c751 */}
-      <div data-impeccable-variant="1" style={{ display: "contents" }}>
-        <div className={cn(PANEL, "ps-table")} aria-hidden="true">
-          <Skeleton data-skeleton-part="head" />
-          {Array.from({ length: rows }, (_, index) => (
-            <div className="ps-table-row" key={index}>
-              <Skeleton data-skeleton-part="mark" />
-              <Skeleton data-skeleton-part="body" />
-              <Skeleton data-skeleton-part="meta" />
-            </div>
-          ))}
-        </div>
+    <div aria-busy="true" className={PANEL} role="status">
+      <span className="sr-only">Loading…</span>
+      <div aria-hidden="true" className="gap-2 p-3.5 flex flex-col">
+        <Skeleton className="h-7 max-w-44 w-[32%]" />
+        {Array.from({ length: rows }, (_, index) => (
+          <div className="gap-3 flex items-center" key={index}>
+            <Skeleton className="size-2.5 shrink-0 rounded-full" />
+            <Skeleton className="h-9 min-w-0 flex-1" />
+            <Skeleton className="h-3.5 w-14 shrink-0" />
+          </div>
+        ))}
       </div>
     </div>
   );
