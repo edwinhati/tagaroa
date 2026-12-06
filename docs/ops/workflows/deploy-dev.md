@@ -130,10 +130,7 @@ One-time setup (needs root on `168.144.104.237`):
   the file. That project is separate from prod's "Tagaroa" because Infisical's free plan
   can't limit an identity to one environment.
 - `compose.dev.yml`, project name `tagaroa-dev`:
-  - `postgres`: `postgres:19-alpine`, named volume, healthcheck. Dev is one major ahead of
-    prod, which stays on the shared OCI server's 18 until that server is upgraded, so
-    don't use anything new in 19 until then. The move to 19 started dev on an empty
-    database: 18's data is still in the volume under `/var/lib/postgresql/18`, unused.
+  - `postgres`: `postgres:18-alpine` (same major as prod), named volume, healthcheck.
   - `migrate`: core image, `bun dist/migrate.js`, after postgres is healthy.
   - `preflight`: core image, `bun scripts/security-preflight.ts`, after migrate.
   - `core`: core image, healthcheck as above, `restart: unless-stopped`, also on the
